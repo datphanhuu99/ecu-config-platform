@@ -2,6 +2,7 @@ from textual.screen import Screen
 from textual.widgets import Select, Button, Label, Header, Footer, DataTable
 from textual.containers import Vertical, Horizontal, ScrollableContainer
 from ui.widgets import FieldInput
+from ui.select_utils import blank_select_value
 import os
 
 class MonitorScreen(Screen):
@@ -20,7 +21,7 @@ class MonitorScreen(Screen):
             with Vertical(id="left_panel"):
                 yield Label("[bold cyan]Command Sender (TX)[/bold cyan]\n")
                 yield Label("Select Command:")
-                yield Select([], id="cmd_select", prompt="Choose Command", allow_blank=True)
+                yield Select([], value=blank_select_value(), id="cmd_select", prompt="Choose Command", allow_blank=True)
                 yield Label("\nPayload Fields:")
                 yield ScrollableContainer(id="fields_container")
                 yield Button("Send Command", id="send_btn", variant="primary")
@@ -116,7 +117,13 @@ class MonitorScreen(Screen):
         values = {}
         for field_input in self.query(FieldInput):
             raw_val = field_input.get_value()
+            if raw_val is None or raw_val == "":
+                self.app.notify(f"Missing value for {field_input.field_name}", severity="error")
+                return
             mapped_val = self.app.controller.value_mapper.unmap_value(raw_val, field_input.field_def)
+            if mapped_val is None:
+                self.app.notify(f"Invalid value for {field_input.field_name}: {raw_val}", severity="error")
+                return
             values[field_input.field_name] = mapped_val
             
         self.app.send_command(cmd_name, values)

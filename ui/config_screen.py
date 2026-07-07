@@ -2,6 +2,7 @@ from textual.screen import Screen
 from textual.widgets import Select, Button, Label, Header, Footer
 from textual.containers import Horizontal, ScrollableContainer
 from ui.widgets import FieldInput
+from ui.select_utils import blank_select_value
 import yaml
 import os
 
@@ -16,11 +17,11 @@ class ConfigScreen(Screen):
             
         with Horizontal(id="cmd_select_area"):
             yield Label("Select Command: ")
-            yield Select([], id="cmd_select", allow_blank=True)
+            yield Select([], value=blank_select_value(), id="cmd_select", allow_blank=True)
         
         with Horizontal(id="preset_select_area"):
             yield Label("Select Preset:  ")
-            yield Select([], id="preset_select", allow_blank=True)
+            yield Select([], value=blank_select_value(), id="preset_select", allow_blank=True)
         
         yield ScrollableContainer(id="fields_container")
         
@@ -113,7 +114,13 @@ class ConfigScreen(Screen):
         values = {}
         for field_input in self.query(FieldInput):
             raw_val = field_input.get_value()
+            if raw_val is None or raw_val == "":
+                self.app.notify(f"Missing value for {field_input.field_name}", severity="error")
+                return
             mapped_val = self.app.controller.value_mapper.unmap_value(raw_val, field_input.field_def)
+            if mapped_val is None:
+                self.app.notify(f"Invalid value for {field_input.field_name}: {raw_val}", severity="error")
+                return
             values[field_input.field_name] = mapped_val
             
         self.app.send_command(cmd_name, values)
