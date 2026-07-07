@@ -133,6 +133,48 @@
     type: uint8
     enum:
       0: INFO
+- name: IMU_RAW_SAMPLE
+  msg_id: 64
+  direction: tx
+  payload:
+  - name: target_id
+    type: uint8
+    enum:
+      0: ECU
+  - name: op
+    type: uint8
+    enum:
+      1: GET
+  - name: param_id
+    type: uint8
+    enum:
+      0: RAW_SAMPLE
+- name: IMU_RAW_STREAM_CTRL
+  msg_id: 65
+  direction: tx
+  payload:
+  - name: target_id
+    type: uint8
+    enum:
+      0: ECU
+  - name: op
+    type: uint8
+    enum:
+      2: SET
+  - name: param_id
+    type: uint8
+    enum:
+      0: RAW_STREAM
+  - name: enable
+    type: uint8
+    enum:
+      0: disabled
+      1: enabled
+    description: Enable or disable IMU raw stream.
+  - name: period_ms
+    type: uint16
+    endian: big
+    description: Stream period in milliseconds. Firmware accepts 20..1000 when enabled.
 - name: CAN_PING_PONG_STATUS
   msg_id: 240
   direction: tx
