@@ -1,20 +1,11 @@
 import struct
+from protocol.type_registry import get_scalar_format, endian_prefix
 
 class Parser:
     """
     Deserializes raw binary data payloads into structured dictionaries
     containing parsed field variables.
     """
-    TYPE_MAP = {
-        'uint8': ('B', 1),
-        'int8': ('b', 1),
-        'uint16': ('H', 2),
-        'int16': ('h', 2),
-        'uint32': ('I', 4),
-        'int32': ('i', 4),
-        'float': ('f', 4),
-    }
-
     def _parse_scalar(self, field: dict, payload: bytes, offset: int):
         type_str = field['type']
         endian = field.get('endian', 'little')
@@ -28,14 +19,14 @@ class Parser:
                 )
             return payload[offset:offset + size], size
 
-        fmt, size = self.TYPE_MAP.get(type_str, ('B', 1))
+        fmt, size = get_scalar_format(type_str)
         if offset + size > len(payload):
             raise ValueError(
                 f"Field '{field['name']}' requires {size} bytes at offset {offset}, "
                 f"but payload has only {len(payload) - offset} bytes remaining"
             )
 
-        prefix = '<' if endian == 'little' else '>'
+        prefix = endian_prefix(endian)
         return struct.unpack_from(f"{prefix}{fmt}", payload, offset)[0], size
 
     def parse(self, msg_def: dict, payload: bytes) -> dict:
@@ -76,7 +67,7 @@ class Parser:
                     if f['type'] == 'bytes':
                         record_size += f.get('length', 0)
                     else:
-                        record_size += self.TYPE_MAP.get(f['type'], ('B', 1))[1]
+                        record_size += get_scalar_format(f['type'])[1]
 
                 while record_count is None or len(results[name]) < record_count:
                     if offset + record_size > len(payload):

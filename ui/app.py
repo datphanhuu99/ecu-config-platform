@@ -176,8 +176,8 @@ class UARTToolApp(App):
         """
         Send formatted command structured payload through the controller.
         """
-        self.controller.send_command(cmd_name, values)
-        self.notify(f"Sent {cmd_name}")
+        if self.controller.send_command(cmd_name, values):
+            self.notify(f"Sent {cmd_name}")
 
     def on_message_received(self, msg_id: int, msg_def: dict, mapped_values: dict) -> None:
         """
@@ -241,4 +241,3 @@ class UARTToolApp(App):
         Thread-safe helper to schedule UI operations on the main Textual event loop.
         """
         self.call_later(func, *args, **kwargs)
-

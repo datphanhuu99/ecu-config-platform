@@ -31,3 +31,25 @@
 - [ ] Chạy thử nghiệm thực tế công cụ để đảm bảo không phát sinh lỗi hiển thị TUI.
 - [ ] Xây dựng bộ test case tự động (Unit test) cho `UARTController` và `FrameCodec` để kiểm tra khả năng đóng/mở gói dữ liệu độc lập không cần UI.
 - [ ] Cập nhật tài liệu kiến trúc chính thức cho dự án.
+
+---
+
+## 4. Cập nhật phiên 2026-07-02
+*   **UI stability:**
+    *   Sửa hướng xử lý `Select` blank value để tránh crash `InvalidSelectValueError: Illegal select value None`
+        trên các phiên bản Textual mới.
+    *   Giữ đúng giá trị enum `0` khi render `FieldInput`, thay vì xem là giá trị rỗng.
+*   **Protocol/type safety:**
+    *   Thêm type registry dùng chung cho packer/parser/UI.
+    *   `Packer` không còn fallback âm thầm unknown type hoặc out-of-range value về `0`; lỗi được báo lên UI qua
+        `UARTController`.
+    *   Parser tiếp tục hỗ trợ `bytes` và `array`, nhưng unknown scalar type sẽ fail rõ ràng.
+*   **Command Manager:**
+    *   Hiển thị tất cả RX variants theo `msg_id` + `payload_len`, bao gồm `STREAM_IMU_DATA`.
+    *   Chặn edit trực tiếp schema `array` cho tới khi có editor riêng để tránh ghi hỏng YAML.
+*   **Verification:**
+    *   Đã thêm `unittest` cho Select blank handling, FrameCodec COBS round-trip, Packer validation, Parser array,
+        và FormatLoader RX variant persistence.
+*   **Known gaps:**
+    *   Chưa test TUI thực tế với terminal/ECU hardware.
+    *   Chưa có editor đầy đủ cho RX `array` payload.

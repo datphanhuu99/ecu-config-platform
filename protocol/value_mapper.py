@@ -44,6 +44,11 @@ class ValueMapper:
         Returns:
             Mapped numeric representation.
         """
+        if value_str is None:
+            return None
+        if isinstance(value_str, (int, float)):
+            return value_str
+
         if 'enum' in field_def:
             enum_map = field_def['enum']
             # Reverse lookup
@@ -54,7 +59,7 @@ class ValueMapper:
             try:
                 return int(value_str)
             except (ValueError, TypeError):
-                return 0
+                return None
                 
         if 'map' in field_def:
             map_name = field_def['map']
@@ -65,7 +70,7 @@ class ValueMapper:
             try:
                 return int(value_str, 0) # handles 0x prefixes
             except (ValueError, TypeError):
-                return 0
+                return None
 
         try:
             return int(value_str, 0)
@@ -73,5 +78,4 @@ class ValueMapper:
             try:
                 return float(value_str)
             except (ValueError, TypeError):
-                return 0
-
+                return None

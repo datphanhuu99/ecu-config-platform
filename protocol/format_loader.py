@@ -47,6 +47,7 @@ class FormatLoader:
                 msg_id: [msg]
                 for msg_id, msg in rx_list.items()
             }
+        self.rebuild_rx_messages()
 
     def _load_yaml(self, filename: str):
         """
@@ -88,6 +89,16 @@ class FormatLoader:
         """
         return self.maps.get(map_name, {})
 
+    def rebuild_rx_messages(self):
+        """
+        Rebuild primary RX lookup from the variant table.
+        """
+        self.rx_messages = {
+            msg_id: variants[0]
+            for msg_id, variants in self.rx_message_variants.items()
+            if variants
+        }
+
     def save_all(self):
         """
         Save current commands and rx_messages definitions to YAML files.
@@ -105,4 +116,3 @@ class FormatLoader:
             rx_list.extend(variants)
         with open(rx_path, 'w') as f:
             yaml.safe_dump(rx_list, f, sort_keys=False)
-

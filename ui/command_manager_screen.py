@@ -1,6 +1,7 @@
 from textual.screen import Screen
 from textual.widgets import Select, Button, Label, Header, Footer, Input, ListView, ListItem, Static
 from textual.containers import Vertical, Horizontal, ScrollableContainer
+from protocol.type_registry import FIELD_TYPES
 import os
 import yaml
 
@@ -59,10 +60,11 @@ class CommandManagerScreen(Screen):
             self.commands_list.append(cmd_copy)
             
         # RX
-        for msg_id, rx in self.app.controller.format_loader.rx_messages.items():
-            rx_copy = dict(rx)
-            rx_copy['direction'] = 'rx'
-            self.commands_list.append(rx_copy)
+        for variants in self.app.controller.format_loader.rx_message_variants.values():
+            for rx in variants:
+                rx_copy = dict(rx)
+                rx_copy['direction'] = 'rx'
+                self.commands_list.append(rx_copy)
             
         # Sort by direction then name
         self.commands_list.sort(key=lambda x: (x['direction'], x['name']))
@@ -77,7 +79,10 @@ class CommandManagerScreen(Screen):
         for cmd in self.commands_list:
             if filter_val == "all" or cmd['direction'] == filter_val:
                 self.filtered_cmds.append(cmd)
-                label = f"{cmd['name']} (ID: 0x{cmd['msg_id']:02X}) [{cmd['direction'].upper()}]"
+                variant = ""
+                if cmd['direction'] == "rx" and "payload_len" in cmd:
+                    variant = f" len:{cmd['payload_len']}"
+                label = f"{cmd['name']} (ID: 0x{cmd['msg_id']:02X}{variant}) [{cmd['direction'].upper()}]"
                 list_view.append(ListItem(Label(label)))
 
     async def on_select_changed(self, event: Select.Changed):
@@ -173,6 +178,12 @@ class CommandManagerScreen(Screen):
         if not is_new and not self.selected_cmd:
             self.app.notify("No command selected to edit", severity="error")
             return
+        if not is_new and self._has_array_field(self.selected_cmd):
+            self.app.notify(
+                "Array payload editing needs a dedicated editor. This RX schema is view-only for now.",
+                severity="warning",
+            )
+            return
         self.is_editing = True
         container = self.query_one("#details_container")
         await container.query("*").remove()
@@ -235,12 +246,7 @@ class CommandManagerScreen(Screen):
         field_name_input.styles.width = "2fr"
         
         # Type Select
-        type_options = [
-            ("uint8", "uint8"), ("int8", "int8"),
-            ("uint16", "uint16"), ("int16", "int16"),
-            ("uint32", "uint32"), ("int32", "int32"),
-            ("float", "float")
-        ]
+        type_options = [(type_name, type_name) for type_name in FIELD_TYPES if type_name != "array"]
         initial_type = field_def['type'] if field_def else "uint8"
         type_select = Select(type_options, value=initial_type, classes="field-type-sel", allow_blank=True)
         type_select.styles.width = "1fr"
@@ -259,6 +265,12 @@ class CommandManagerScreen(Screen):
         initial_desc = field_def.get('description', '') if field_def else ''
         desc_input = Input(value=initial_desc, placeholder="Description / Hint (optional)", classes="field-desc-in")
         desc_input.styles.width = "1fr"
+
+        initial_len = ""
+        if field_def and field_def.get("type") == "bytes":
+            initial_len = str(field_def.get("length", ""))
+        len_input = Input(value=initial_len, placeholder="Length for bytes", classes="field-len-in")
+        len_input.styles.width = "1fr"
         
         attrs_row = Horizontal(
             field_name_input,
@@ -272,6 +284,7 @@ class CommandManagerScreen(Screen):
         
         desc_row = Horizontal(
             desc_input,
+            len_input,
             classes="form-field-desc-row"
         )
         desc_row.styles.height = "auto"
@@ -315,8 +328,7 @@ class CommandManagerScreen(Screen):
             if name in self.app.controller.format_loader.commands:
                 del self.app.controller.format_loader.commands[name]
         else:
-            if msg_id in self.app.controller.format_loader.rx_messages:
-                del self.app.controller.format_loader.rx_messages[msg_id]
+            self._remove_rx_variant(msg_id, name, cmd.get("payload_len"))
                 
         # Save back to file
         self.app.controller.format_loader.save_all()
@@ -355,15 +367,33 @@ class CommandManagerScreen(Screen):
             f_type = row.query_one(".field-type-sel").value
             f_endian = row.query_one(".field-endian-sel").value
             f_desc = row.query_one(".field-desc-in").value.strip()
+            f_len = row.query_one(".field-len-in").value.strip()
             
             if not f_name:
                 continue
+            if f_type not in FIELD_TYPES or f_type == "array":
+                self.app.notify(f"Unsupported field type for {f_name}: {f_type}", severity="error")
+                return
+            if f_endian not in {"little", "big"}:
+                self.app.notify(f"Unsupported endian for {f_name}: {f_endian}", severity="error")
+                return
+            if f_type == "bytes":
+                try:
+                    length = int(f_len, 0)
+                except ValueError:
+                    self.app.notify(f"Invalid bytes length for field {f_name}", severity="error")
+                    return
+                if length < 0:
+                    self.app.notify(f"Bytes length for field {f_name} must be >= 0", severity="error")
+                    return
                 
             field_entry = {
                 'name': f_name,
                 'type': f_type,
                 'endian': f_endian
             }
+            if f_type == "bytes":
+                field_entry["length"] = length
             if f_desc:
                 field_entry['description'] = f_desc
             payload.append(field_entry)
@@ -381,8 +411,7 @@ class CommandManagerScreen(Screen):
                 if old_name in self.app.controller.format_loader.commands:
                     del self.app.controller.format_loader.commands[old_name]
             else:
-                if old_id in self.app.controller.format_loader.rx_messages:
-                    del self.app.controller.format_loader.rx_messages[old_id]
+                self._remove_rx_variant(old_id, old_name, self.selected_cmd.get("payload_len"))
                     
         # Construct command definition
         new_def = {
@@ -391,12 +420,16 @@ class CommandManagerScreen(Screen):
             'direction': direction,
             'payload': payload
         }
+        if direction == "rx" and self.selected_cmd and "payload_len" in self.selected_cmd:
+            new_def["payload_len"] = self.selected_cmd["payload_len"]
         
         # Add to correct list
         if direction == 'tx':
             self.app.controller.format_loader.commands[name_input] = new_def
         else:
-            self.app.controller.format_loader.rx_messages[msg_id] = new_def
+            variants = self.app.controller.format_loader.rx_message_variants.setdefault(msg_id, [])
+            variants.append(new_def)
+            self.app.controller.format_loader.rebuild_rx_messages()
             
         # Save back to file
         self.app.controller.format_loader.save_all()
@@ -421,6 +454,24 @@ class CommandManagerScreen(Screen):
             config_scr.update_commands()
         except Exception:
             pass
+
+    def _has_array_field(self, cmd):
+        return any(field.get("type") == "array" for field in cmd.get("payload", []))
+
+    def _remove_rx_variant(self, msg_id, name, payload_len):
+        variants = self.app.controller.format_loader.rx_message_variants.get(msg_id, [])
+        remaining = [
+            variant for variant in variants
+            if not (
+                variant.get("name") == name
+                and variant.get("payload_len") == payload_len
+            )
+        ]
+        if remaining:
+            self.app.controller.format_loader.rx_message_variants[msg_id] = remaining
+        else:
+            self.app.controller.format_loader.rx_message_variants.pop(msg_id, None)
+        self.app.controller.format_loader.rebuild_rx_messages()
         try:
             monitor_scr = self.app.get_screen("monitor")
             monitor_scr.update_commands()

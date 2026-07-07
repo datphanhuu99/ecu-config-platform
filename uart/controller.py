@@ -94,7 +94,7 @@ class UARTController:
         self.serial_manager.send_raw(data)
         self._notify_status("TX", text, "blue")
 
-    def send_command(self, cmd_name: str, values: Dict[str, Any]) -> None:
+    def send_command(self, cmd_name: str, values: Dict[str, Any]) -> bool:
         """
         Pack command arguments defined by name in YAML rules into bytes,
         frame them with FrameCodec, and transmit them via SerialManager.
@@ -102,12 +102,18 @@ class UARTController:
         cmd_def = self.format_loader.get_command(cmd_name)
         if not cmd_def:
             self._notify_status("ERROR", f"Command definition '{cmd_name}' not found", "red")
-            return
+            return False
             
-        payload = self.packer.pack(cmd_def, values)
+        try:
+            payload = self.packer.pack(cmd_def, values)
+        except ValueError as exc:
+            self._notify_status("ERROR", f"Cannot pack '{cmd_name}': {exc}", "red")
+            return False
+
         frame = self.frame_codec.pack(cmd_def['msg_id'], payload)
         self.serial_manager.send_raw(frame)
         self._notify_status("TX", f"Command: {cmd_name} | Values: {values}", "blue")
+        return True
 
     def set_protocol_config(self, mode: str, crc_type: str, endian: str) -> None:
         """
