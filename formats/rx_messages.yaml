@@ -1,223 +1,145 @@
-- name: RESP_ST_BOOT
-  msg_id: 1
+- name: RESP_PING
+  msg_id: 0
   direction: rx
+  payload_len: 8
   payload:
-  - name: boot_count
-    type: uint32
-    endian: big
-- name: RESP_ST_CFG_GET
-  msg_id: 2
-  direction: rx
-  payload:
-  - name: device_id
-    type: uint32
-    endian: little
-  - name: feature_flags
-    type: uint32
-    endian: little
-  - name: undervoltage_mv
-    type: uint16
-    endian: little
-  - name: overvoltage_mv
-    type: uint16
-    endian: little
-  - name: overcurrent_ma
-    type: uint16
-    endian: little
-  - name: overtemp_cdeg
-    type: int16
-    endian: little
-  - name: reserved
-    type: bytes
-    length: 24
-- name: RESP_ST_CFG_DEFAULT
-  msg_id: 3
-  direction: rx
-  payload:
+  - name: target_id
+    type: uint8
+    enum:
+      0: ECU
+  - name: response_op
+    type: uint8
+    enum:
+      129: RESP_OK
+      130: RESP_ERROR
+  - name: param_id
+    type: uint8
+    enum:
+      1: PONG
   - name: status
     type: uint8
     enum:
-      0: success
-      1: error
-- name: RESP_ST_CFG_EXAMPLE
-  msg_id: 4
-  direction: rx
-  payload:
-  - name: status
-    type: uint8
-    enum:
-      0: success
-      1: error
-- name: RESP_ST_CFG_SET
-  msg_id: 5
-  direction: rx
-  payload:
-  - name: status
-    type: uint8
-    enum:
-      0: success
-      1: error
-      2: len_too_short
-      3: invalid_field
-- name: RESP_ST_FAULT_ADD
-  msg_id: 6
-  direction: rx
-  payload:
-  - name: status
-    type: uint8
-    enum:
-      0: success
-      1: error
-      2: len_too_short
-- name: RESP_ST_FAULT_LIST
-  msg_id: 7
-  direction: rx
-  payload:
-  - name: count
-    type: uint8
-  - name: faults
-    type: array
-    count_field: count
-    fields:
-    - name: fault_code
-      type: uint16
-      endian: little
-    - name: reserved0
-      type: uint16
-      endian: little
-    - name: boot_count
-      type: uint32
-      endian: little
-    - name: timestamp_ms
-      type: uint32
-      endian: little
-- name: RESP_IMU_WHOAMI
-  msg_id: 8
-  direction: rx
-  payload:
-  - name: status
-    type: uint8
-    enum:
-      0: success
-      1: read_error
-  - name: who_am_i
-    type: uint8
-- name: RESP_IMU_PWR
-  msg_id: 9
-  direction: rx
-  payload:
-  - name: status
-    type: uint8
-    enum:
-      0: success
-      1: read_error
-  - name: power_mode
-    type: uint8
-- name: RESP_IMU_STATUS
-  msg_id: 10
-  direction: rx
-  payload:
-  - name: status
-    type: uint8
-    enum:
-      0: success
-      1: read_error
-  - name: int_status
-    type: uint8
-- name: RESP_IMU_RAWHEX
-  msg_id: 11
-  direction: rx
-  payload:
-  - name: status
-    type: uint8
-    enum:
-      0: success
-      1: read_error
-  - name: accel_x
-    type: int16
-    endian: big
-  - name: accel_y
-    type: int16
-    endian: big
-  - name: accel_z
-    type: int16
-    endian: big
-  - name: gyro_x
-    type: int16
-    endian: big
-  - name: gyro_y
-    type: int16
-    endian: big
-  - name: gyro_z
-    type: int16
-    endian: big
-- name: RESP_IMU_RAW_STREAM
-  msg_id: 12
-  direction: rx
-  payload_len: 4
-  payload:
-  - name: status
-    type: uint8
-    enum:
-      0: success
-      1: sensor_error
-      2: len_too_short
-      3: invalid_duration
-  - name: power_mode
-    type: uint8
-  - name: accel_config0
-    type: uint8
-  - name: gyro_config0
-    type: uint8
-- name: STREAM_IMU_DATA
-  msg_id: 12
-  direction: rx
-  payload_len: 12
-  payload:
-  - name: accel_x
-    type: int16
-    endian: big
-  - name: accel_y
-    type: int16
-    endian: big
-  - name: accel_z
-    type: int16
-    endian: big
-  - name: gyro_x
-    type: int16
-    endian: big
-  - name: gyro_y
-    type: int16
-    endian: big
-  - name: gyro_z
-    type: int16
-    endian: big
-- name: RESP_IMU_RAW_STREAM_STOP
-  msg_id: 140
-  direction: rx
-  payload_len: 1
-  payload:
-  - name: reason
-    type: uint8
-    enum:
-      1: duration_elapsed
-      2: sensor_error
-- name: RESP_HEARTBEAT
-  msg_id: 14
-  direction: rx
-  payload:
+      0: OK
+      1: UNSUPPORTED
+      2: INVALID_LENGTH
+      3: INVALID_OP
+      4: ERROR
+      5: UNKNOWN_CMD
+      6: INVALID_PARAM
   - name: uptime_ms
     type: uint32
     endian: big
-- name: RESP_ST_FAULT_EXPORT
-  msg_id: 15
+- name: RESP_PING_ERROR
+  msg_id: 0
   direction: rx
+  payload_len: 4
   payload:
+  - name: target_id
+    type: uint8
+    enum:
+      0: ECU
+  - name: response_op
+    type: uint8
+    enum:
+      129: RESP_OK
+      130: RESP_ERROR
+  - name: param_id
+    type: uint8
   - name: status
     type: uint8
+    enum:
+      0: OK
+      1: UNSUPPORTED
+      2: INVALID_LENGTH
+      3: INVALID_OP
+      4: ERROR
+      5: UNKNOWN_CMD
+      6: INVALID_PARAM
+- name: RESP_GET_STATUS_ERROR
+  msg_id: 2
+  direction: rx
+  payload_len: 4
+  payload:
+  - name: target_id
+    type: uint8
+    enum:
+      0: ECU
+  - name: response_op
+    type: uint8
+    enum:
+      130: RESP_ERROR
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum:
+      1: UNSUPPORTED
+- name: RESP_RESET_POWER_ERROR
+  msg_id: 5
+  direction: rx
+  payload_len: 4
+  payload:
+  - name: target_id
+    type: uint8
+    enum:
+      0: ECU
+  - name: response_op
+    type: uint8
+    enum:
+      130: RESP_ERROR
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum:
+      1: UNSUPPORTED
+- name: RESP_CONFIG_ERROR
+  msg_id: 6
+  direction: rx
+  payload_len: 4
+  payload:
+  - name: target_id
+    type: uint8
+    enum:
+      0: ECU
+  - name: response_op
+    type: uint8
+    enum:
+      130: RESP_ERROR
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum:
+      1: UNSUPPORTED
+- name: RESP_GET_ERROR
+  msg_id: 7
+  direction: rx
+  payload:
+  - name: target_id
+    type: uint8
+    enum:
+      0: ECU
+  - name: response_op
+    type: uint8
+    enum:
+      129: RESP_OK
+      130: RESP_ERROR
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum:
+      0: OK
+      1: UNSUPPORTED
+      2: INVALID_LENGTH
+      3: INVALID_OP
+      4: ERROR
+      5: UNKNOWN_CMD
+      6: INVALID_PARAM
   - name: count
     type: uint8
-  - name: faults
+  - name: records
     type: array
     count_field: count
     fields:
@@ -230,3 +152,235 @@
     - name: timestamp_ms
       type: uint32
       endian: big
+- name: RESP_GET_ERROR_ERROR
+  msg_id: 7
+  direction: rx
+  payload_len: 4
+  payload:
+  - name: target_id
+    type: uint8
+    enum:
+      0: ECU
+  - name: response_op
+    type: uint8
+    enum:
+      130: RESP_ERROR
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum:
+      1: UNSUPPORTED
+      2: INVALID_LENGTH
+      3: INVALID_OP
+      4: ERROR
+      6: INVALID_PARAM
+- name: RESP_GET_UPTIME
+  msg_id: 9
+  direction: rx
+  payload_len: 8
+  payload:
+  - name: target_id
+    type: uint8
+    enum:
+      0: ECU
+  - name: response_op
+    type: uint8
+    enum:
+      129: RESP_OK
+      130: RESP_ERROR
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum:
+      0: OK
+      1: UNSUPPORTED
+      2: INVALID_LENGTH
+      3: INVALID_OP
+      4: ERROR
+      5: UNKNOWN_CMD
+      6: INVALID_PARAM
+  - name: uptime_ms
+    type: uint32
+    endian: big
+- name: RESP_GET_UPTIME_ERROR
+  msg_id: 9
+  direction: rx
+  payload_len: 4
+  payload:
+  - name: target_id
+    type: uint8
+    enum:
+      0: ECU
+  - name: response_op
+    type: uint8
+    enum:
+      130: RESP_ERROR
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum:
+      1: UNSUPPORTED
+      2: INVALID_LENGTH
+      3: INVALID_OP
+      4: ERROR
+      6: INVALID_PARAM
+- name: RESP_DEBUG_ERROR
+  msg_id: 10
+  direction: rx
+  payload_len: 4
+  payload:
+  - name: target_id
+    type: uint8
+    enum:
+      0: ECU
+  - name: response_op
+    type: uint8
+    enum:
+      130: RESP_ERROR
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum:
+      1: UNSUPPORTED
+- name: RESP_GET_INFO
+  msg_id: 11
+  direction: rx
+  payload:
+  - name: target_id
+    type: uint8
+    enum:
+      0: ECU
+  - name: response_op
+    type: uint8
+    enum:
+      129: RESP_OK
+      130: RESP_ERROR
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum:
+      0: OK
+      1: UNSUPPORTED
+      2: INVALID_LENGTH
+      3: INVALID_OP
+      4: ERROR
+      5: UNKNOWN_CMD
+      6: INVALID_PARAM
+  - name: protocol_major
+    type: uint8
+  - name: protocol_minor
+    type: uint8
+  - name: protocol_patch
+    type: uint8
+  - name: fw_version_len
+    type: uint8
+  - name: fw_version
+    type: array
+    count_field: fw_version_len
+    fields:
+    - name: ascii
+      type: uint8
+- name: RESP_GET_INFO_ERROR
+  msg_id: 11
+  direction: rx
+  payload_len: 4
+  payload:
+  - name: target_id
+    type: uint8
+    enum:
+      0: ECU
+  - name: response_op
+    type: uint8
+    enum:
+      130: RESP_ERROR
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum:
+      1: UNSUPPORTED
+      2: INVALID_LENGTH
+      3: INVALID_OP
+      4: ERROR
+      6: INVALID_PARAM
+- name: RESP_CAN_PING_PONG_STATUS
+  msg_id: 240
+  direction: rx
+  payload_len: 35
+  payload:
+  - name: target_id
+    type: uint8
+    enum:
+      0: ECU
+  - name: response_op
+    type: uint8
+    enum:
+      129: RESP_OK
+      130: RESP_ERROR
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum:
+      0: OK
+      1: UNSUPPORTED
+      2: INVALID_LENGTH
+      3: INVALID_OP
+      4: ERROR
+      5: UNKNOWN_CMD
+      6: INVALID_PARAM
+  - name: pass
+    type: uint8
+  - name: test_sequence
+    type: uint32
+    endian: big
+  - name: can1_ping_tx_count
+    type: uint32
+    endian: big
+  - name: can2_ping_rx_count
+    type: uint32
+    endian: big
+  - name: can2_pong_tx_count
+    type: uint32
+    endian: big
+  - name: can1_pong_rx_count
+    type: uint32
+    endian: big
+  - name: can1_tx_error_count
+    type: uint32
+    endian: big
+  - name: can2_tx_error_count
+    type: uint32
+    endian: big
+  - name: can1_last_error
+    type: uint8
+  - name: can2_last_error
+    type: uint8
+- name: RESP_CAN_PING_PONG_STATUS_ERROR
+  msg_id: 240
+  direction: rx
+  payload_len: 4
+  payload:
+  - name: target_id
+    type: uint8
+    enum:
+      0: ECU
+  - name: response_op
+    type: uint8
+    enum:
+      130: RESP_ERROR
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum:
+      1: UNSUPPORTED
+      2: INVALID_LENGTH
+      3: INVALID_OP
+      4: ERROR
+      6: INVALID_PARAM
