@@ -135,6 +135,8 @@ class CommandManagerScreen(Screen):
                     field_str += f" | Enum: {field['enum']}"
                 if 'map' in field:
                     field_str += f" | Map: {field['map']}"
+                if 'default' in field:
+                    field_str += f" | Default: {field['default']}"
                 widgets_to_mount.append(Label(field_str))
                 if 'description' in field and field['description']:
                     widgets_to_mount.append(Label(f"    └ Hint: {field['description']}", classes="field-detail-desc"))
@@ -228,6 +230,8 @@ class CommandManagerScreen(Screen):
             Label("\nDirection:"),
             Select([("TX (Command to ECU)", "tx"), ("RX (Response from ECU)", "rx")], value=initial_dir, id="form_dir"),
             Label("\n[bold]Payload Fields:[/bold]"),
+            Label("Field row: name | type | endian | delete"),
+            Label("Details row: description | bytes length | enum options | ★ default raw value"),
             fields_scroll,
             Button("Add Field", variant="default", id="add_field_btn"),
             ctrl_area,
@@ -271,6 +275,24 @@ class CommandManagerScreen(Screen):
             initial_len = str(field_def.get("length", ""))
         len_input = Input(value=initial_len, placeholder="Length for bytes", classes="field-len-in")
         len_input.styles.width = "1fr"
+
+        initial_enum = ""
+        if field_def and "enum" in field_def:
+            initial_enum = self._format_enum(field_def["enum"])
+        enum_input = Input(
+            value=initial_enum,
+            placeholder="Enum options: 0=ECU, 1=GET",
+            classes="field-enum-in",
+        )
+        enum_input.styles.width = "2fr"
+
+        initial_default = "" if field_def is None else str(field_def.get("default", ""))
+        default_input = Input(
+            value=initial_default,
+            placeholder="★ Default raw value",
+            classes="field-default-in",
+        )
+        default_input.styles.width = "1fr"
         
         attrs_row = Horizontal(
             field_name_input,
@@ -285,6 +307,8 @@ class CommandManagerScreen(Screen):
         desc_row = Horizontal(
             desc_input,
             len_input,
+            enum_input,
+            default_input,
             classes="form-field-desc-row"
         )
         desc_row.styles.height = "auto"
@@ -368,6 +392,8 @@ class CommandManagerScreen(Screen):
             f_endian = row.query_one(".field-endian-sel").value
             f_desc = row.query_one(".field-desc-in").value.strip()
             f_len = row.query_one(".field-len-in").value.strip()
+            f_enum = row.query_one(".field-enum-in").value.strip()
+            f_default = row.query_one(".field-default-in").value.strip()
             
             if not f_name:
                 continue
@@ -396,6 +422,17 @@ class CommandManagerScreen(Screen):
                 field_entry["length"] = length
             if f_desc:
                 field_entry['description'] = f_desc
+            if f_enum:
+                try:
+                    field_entry["enum"] = self._parse_enum(f_enum)
+                except ValueError as exc:
+                    self.app.notify(f"Invalid enum for field {f_name}: {exc}", severity="error")
+                    return
+            if f_default:
+                try:
+                    field_entry["default"] = int(f_default, 0)
+                except ValueError:
+                    field_entry["default"] = f_default
             payload.append(field_entry)
             
         # If we are editing, delete the old one first in case name or ID changed
@@ -457,6 +494,37 @@ class CommandManagerScreen(Screen):
 
     def _has_array_field(self, cmd):
         return any(field.get("type") == "array" for field in cmd.get("payload", []))
+
+    def _format_enum(self, enum_map):
+        return ", ".join(f"{key}={value}" for key, value in enum_map.items())
+
+    def _parse_enum(self, text):
+        enum_map = {}
+        chunks = text.replace("\n", ",").split(",")
+        for chunk in chunks:
+            item = chunk.strip()
+            if not item:
+                continue
+            if "=" in item:
+                raw_key, label = item.split("=", 1)
+            elif ":" in item:
+                raw_key, label = item.split(":", 1)
+            else:
+                raise ValueError(f"'{item}' must use raw=LABEL")
+
+            raw_key = raw_key.strip()
+            label = label.strip()
+            if not raw_key or not label:
+                raise ValueError(f"'{item}' must include both raw value and label")
+            try:
+                key = int(raw_key, 0)
+            except ValueError as exc:
+                raise ValueError(f"raw value '{raw_key}' is not an integer") from exc
+            enum_map[key] = label
+
+        if not enum_map:
+            raise ValueError("enum is empty")
+        return enum_map
 
     def _remove_rx_variant(self, msg_id, name, payload_len):
         variants = self.app.controller.format_loader.rx_message_variants.get(msg_id, [])

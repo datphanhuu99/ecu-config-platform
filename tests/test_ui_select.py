@@ -36,7 +36,7 @@ class TestSelectHandling(unittest.IsolatedAsyncioTestCase):
             select = app.query_one(Select)
             self.assertEqual(select.value, blank_select_value())
 
-    async def test_enum_field_without_initial_value_mounts_blank(self):
+    async def test_enum_field_without_default_mounts_blank(self):
         field = {
             "name": "mode",
             "type": "uint8",
@@ -51,10 +51,29 @@ class TestSelectHandling(unittest.IsolatedAsyncioTestCase):
             field_input = app.query_one(FieldInput)
             self.assertIsNone(field_input.get_value())
 
+    async def test_enum_field_uses_starred_default(self):
+        field = {
+            "name": "mode",
+            "type": "uint8",
+            "default": 1,
+            "enum": {
+                0: "sleep",
+                1: "standby",
+            },
+        }
+        app = SelectApp(FieldInput(field, DummyValueMapper()))
+
+        async with app.run_test():
+            select = app.query_one(Select)
+            field_input = app.query_one(FieldInput)
+            self.assertIn(("★ standby", "standby"), select._options)
+            self.assertEqual(field_input.get_value(), "standby")
+
     async def test_enum_field_preserves_zero_initial_value(self):
         field = {
             "name": "mode",
             "type": "uint8",
+            "default": 1,
             "enum": {
                 0: "sleep",
                 1: "standby",

@@ -308,6 +308,105 @@
       3: INVALID_OP
       4: ERROR
       6: INVALID_PARAM
+- name: RESP_CONFIG_IMU
+  msg_id: 32
+  direction: rx
+  payload_len: 12
+  payload:
+  - name: target_id
+    type: uint8
+    enum:
+      0: ECU
+  - name: response_op
+    type: uint8
+    enum:
+      129: RESP_OK
+      130: RESP_ERROR
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum:
+      0: OK
+      1: UNSUPPORTED
+      2: INVALID_LENGTH
+      3: INVALID_OP
+      4: ERROR
+      5: UNKNOWN_CMD
+      6: INVALID_PARAM
+  - name: read_source
+    type: uint8
+    enum:
+      0: FIFO_STREAM
+      1: DIRECT_UI_DATA
+  - name: power_mode
+    type: uint8
+    enum:
+      0: SLEEP
+      1: STANDBY
+      2: ACCEL_LP
+      3: GYRO_LP
+      4: SIX_AXIS_LP
+      5: ACCEL_LN
+      6: GYRO_LN
+      7: SIX_AXIS_LN
+  - name: accel_fsr
+    type: uint8
+    enum:
+      1: 16G
+      2: 8G
+      3: 4G
+      4: 2G
+  - name: gyro_fsr
+    type: uint8
+    enum:
+      1: 2000_DPS
+      2: 1000_DPS
+      3: 500_DPS
+      4: 250_DPS
+  - name: accel_odr
+    type: uint8
+    enum:
+      8: 200_HZ
+      9: 100_HZ
+      10: 50_HZ
+      11: 25_HZ
+      12: 12_5_HZ
+  - name: gyro_odr
+    type: uint8
+    enum:
+      8: 200_HZ
+      9: 100_HZ
+      10: 50_HZ
+      11: 25_HZ
+      12: 12_5_HZ
+  - name: accel_cfg
+    type: uint8
+  - name: gyro_cfg
+    type: uint8
+- name: RESP_CONFIG_IMU_ERROR
+  msg_id: 32
+  direction: rx
+  payload_len: 4
+  payload:
+  - name: target_id
+    type: uint8
+    enum:
+      0: ECU
+  - name: response_op
+    type: uint8
+    enum:
+      130: RESP_ERROR
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum:
+      1: UNSUPPORTED
+      2: INVALID_LENGTH
+      3: INVALID_OP
+      4: ERROR
+      6: INVALID_PARAM
 - name: RESP_IMU_RAW_SAMPLE
   msg_id: 64
   direction: rx

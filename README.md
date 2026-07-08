@@ -43,6 +43,8 @@ python main.py --port /dev/ttyUSB0 --baudrate 115200
 
 ### Commands (TX)
 Edit `formats/commands.yaml` to define your ECU commands.
+For enum/map fields, add `default: <raw_value>` to preselect a preferred option in the command sender.
+The selected default is marked with `★` in the UI.
 
 ### RX Messages
 Edit `formats/rx_messages.yaml` to define how incoming frames should be parsed.

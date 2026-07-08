@@ -4,16 +4,19 @@
   payload:
   - name: target_id
     type: uint8
+    default: 0
     enum:
       0: ECU
     description: Request target. Current firmware supports ECU only.
   - name: op
     type: uint8
+    default: 1
     enum:
       1: GET
     description: Request operation. Current public system API supports GET.
   - name: param_id
     type: uint8
+    default: 0
     enum:
       0: PING
     description: PING request parameter; response uses PONG.
@@ -23,14 +26,17 @@
   payload:
   - name: target_id
     type: uint8
+    default: 0
     enum:
       0: ECU
   - name: op
     type: uint8
+    default: 1
     enum:
       1: GET
   - name: param_id
     type: uint8
+    default: 0
     enum:
       0: STATUS
     description: Reserved; current firmware returns unsupported.
@@ -40,14 +46,17 @@
   payload:
   - name: target_id
     type: uint8
+    default: 0
     enum:
       0: ECU
   - name: op
     type: uint8
+    default: 1
     enum:
       1: GET
   - name: param_id
     type: uint8
+    default: 0
     enum:
       0: DEFAULT
     description: Recognized command; current firmware returns unsupported.
@@ -57,14 +66,17 @@
   payload:
   - name: target_id
     type: uint8
+    default: 0
     enum:
       0: ECU
   - name: op
     type: uint8
+    default: 1
     enum:
       1: GET
   - name: param_id
     type: uint8
+    default: 0
     enum:
       0: DEFAULT
     description: Recognized command; current firmware returns unsupported.
@@ -74,14 +86,17 @@
   payload:
   - name: target_id
     type: uint8
+    default: 0
     enum:
       0: ECU
   - name: op
     type: uint8
+    default: 1
     enum:
       1: GET
   - name: param_id
     type: uint8
+    default: 0
     enum:
       0: ERROR_HISTORY
 - name: GET_UPTIME
@@ -90,14 +105,17 @@
   payload:
   - name: target_id
     type: uint8
+    default: 0
     enum:
       0: ECU
   - name: op
     type: uint8
+    default: 1
     enum:
       1: GET
   - name: param_id
     type: uint8
+    default: 0
     enum:
       0: UPTIME
 - name: DEBUG
@@ -106,14 +124,17 @@
   payload:
   - name: target_id
     type: uint8
+    default: 0
     enum:
       0: ECU
   - name: op
     type: uint8
+    default: 1
     enum:
       1: GET
   - name: param_id
     type: uint8
+    default: 0
     enum:
       0: DEFAULT
     description: Recognized command; current firmware returns unsupported.
@@ -123,30 +144,121 @@
   payload:
   - name: target_id
     type: uint8
+    default: 0
     enum:
       0: ECU
   - name: op
     type: uint8
+    default: 1
     enum:
       1: GET
   - name: param_id
     type: uint8
+    default: 0
     enum:
       0: INFO
+- name: CONFIG_IMU_GET
+  msg_id: 32
+  direction: tx
+  payload:
+  - name: target_id
+    type: uint8
+    default: 0
+    enum:
+      0: ECU
+  - name: op
+    type: uint8
+    default: 1
+    enum:
+      1: GET
+  - name: param_id
+    type: uint8
+    default: 0
+    enum:
+      0: IMU_CONFIG
+- name: CONFIG_IMU_SET
+  msg_id: 32
+  direction: tx
+  payload:
+  - name: target_id
+    type: uint8
+    default: 0
+    enum:
+      0: ECU
+  - name: op
+    type: uint8
+    default: 2
+    enum:
+      2: SET
+  - name: param_id
+    type: uint8
+    default: 0
+    enum:
+      0: IMU_CONFIG
+  - name: read_source
+    type: uint8
+    enum:
+      0: FIFO_STREAM
+      1: DIRECT_UI_DATA
+  - name: power_mode
+    type: uint8
+    default: 7
+    enum:
+      0: SLEEP
+      1: STANDBY
+      2: ACCEL_LP
+      3: GYRO_LP
+      4: SIX_AXIS_LP
+      5: ACCEL_LN
+      6: GYRO_LN
+      7: SIX_AXIS_LN
+  - name: accel_fsr
+    type: uint8
+    enum:
+      1: 16G
+      2: 8G
+      3: 4G
+      4: 2G
+  - name: gyro_fsr
+    type: uint8
+    enum:
+      1: 2000_DPS
+      2: 1000_DPS
+      3: 500_DPS
+      4: 250_DPS
+  - name: accel_odr
+    type: uint8
+    enum:
+      8: 200_HZ
+      9: 100_HZ
+      10: 50_HZ
+      11: 25_HZ
+      12: 12_5_HZ
+  - name: gyro_odr
+    type: uint8
+    enum:
+      8: 200_HZ
+      9: 100_HZ
+      10: 50_HZ
+      11: 25_HZ
+      12: 12_5_HZ
 - name: IMU_RAW_SAMPLE
   msg_id: 64
   direction: tx
   payload:
   - name: target_id
     type: uint8
+    default: 0
     enum:
       0: ECU
   - name: op
     type: uint8
+    default: 1
     enum:
       1: GET
   - name: param_id
     type: uint8
+    default: 0
     enum:
       0: RAW_SAMPLE
 - name: IMU_RAW_STREAM_CTRL
@@ -155,14 +267,17 @@
   payload:
   - name: target_id
     type: uint8
+    default: 0
     enum:
       0: ECU
   - name: op
     type: uint8
+    default: 2
     enum:
       2: SET
   - name: param_id
     type: uint8
+    default: 0
     enum:
       0: RAW_STREAM
   - name: enable
@@ -181,14 +296,17 @@
   payload:
   - name: target_id
     type: uint8
+    default: 0
     enum:
       0: ECU
   - name: op
     type: uint8
+    default: 1
     enum:
       1: GET
   - name: param_id
     type: uint8
+    default: 0
     enum:
       0: CAN_PING_PONG_STATUS
-    description: Bench/debug command; firmware documentation marks response size as unstable.
+    description: Bench/debug command; response payload is defined by the implemented firmware protocol.
