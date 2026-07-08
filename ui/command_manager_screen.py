@@ -33,12 +33,12 @@ class CommandManagerScreen(Screen):
     async def on_mount(self):
         # Style layout
         left_panel = self.query_one("#left_panel")
-        left_panel.styles.width = "40%"
+        left_panel.styles.width = "28%"
         left_panel.styles.border_right = ("solid", "gray")
         left_panel.styles.padding = 1
         
         right_panel = self.query_one("#right_panel")
-        right_panel.styles.width = "60%"
+        right_panel.styles.width = "72%"
         right_panel.styles.padding = 1
         
         filter_area = self.query_one("#filter_area")
@@ -207,7 +207,7 @@ class CommandManagerScreen(Screen):
             field_rows.append(row)
             
         fields_scroll = ScrollableContainer(*field_rows, id="form_fields_list")
-        fields_scroll.styles.max_height = "15"
+        fields_scroll.styles.height = "1fr"
         fields_scroll.styles.border = ("solid", "gray")
         fields_scroll.styles.padding = 1
         
@@ -237,6 +237,7 @@ class CommandManagerScreen(Screen):
             ctrl_area,
             id="edit_form"
         )
+        form.styles.height = "100%"
         
         await container.mount(form)
 
@@ -284,7 +285,7 @@ class CommandManagerScreen(Screen):
             placeholder="Enum options: 0=ECU, 1=GET",
             classes="field-enum-in",
         )
-        enum_input.styles.width = "2fr"
+        enum_input.styles.width = "4fr"
 
         initial_default = "" if field_def is None else str(field_def.get("default", ""))
         default_input = Input(
