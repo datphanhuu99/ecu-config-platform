@@ -242,6 +242,46 @@
       10: 50_HZ
       11: 25_HZ
       12: 12_5_HZ
+- name: CONFIG_IMU_SAVE
+  msg_id: 32
+  direction: tx
+  payload:
+  - name: target_id
+    type: uint8
+    default: 0
+    enum:
+      0: ECU
+  - name: op
+    type: uint8
+    default: 3
+    enum:
+      3: EXEC
+  - name: param_id
+    type: uint8
+    default: 1
+    enum:
+      1: SAVE
+    description: Save current runtime IMU config to EEPROM.
+- name: CONFIG_IMU_RESTORE
+  msg_id: 32
+  direction: tx
+  payload:
+  - name: target_id
+    type: uint8
+    default: 0
+    enum:
+      0: ECU
+  - name: op
+    type: uint8
+    default: 3
+    enum:
+      3: EXEC
+  - name: param_id
+    type: uint8
+    default: 2
+    enum:
+      2: RESTORE
+    description: Restore EEPROM IMU config to the runtime config.
 - name: IMU_RAW_SAMPLE
   msg_id: 64
   direction: tx
