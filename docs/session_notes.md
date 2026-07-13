@@ -53,3 +53,21 @@
 *   **Known gaps:**
     *   Chưa test TUI thực tế với terminal/ECU hardware.
     *   Chưa có editor đầy đủ cho RX `array` payload.
+
+---
+
+## 5. Cập nhật phiên 2026-07-13
+
+*   **UART TX reliability:**
+    *   Pyserial write có timeout mặc định `0.5` giây và kiểm tra số byte thực sự đã ghi.
+    *   Gửi khi disconnected, write timeout, partial write hoặc driver error trả về failure; UI không còn
+        ghi nhận `TX/Sent` sai.
+*   **RX worker lifecycle:**
+    *   Worker dùng stop event với interruptible wait.
+    *   Connect/disconnect được tuần tự hóa; disconnect đóng serial và join worker có giới hạn.
+    *   Reconnect tạo worker mới và từ chối mở reader thứ hai nếu worker cũ chưa dừng.
+*   **Verification:**
+    *   Bổ sung regression tests cho write timeout/result contract, TX status, idempotent disconnect,
+        immediate reconnect và stale-worker guard.
+*   **Known gap:**
+    *   Chưa xác minh trên ECU/serial loopback thật hoặc tình huống RTS/CTS bị giữ khiến write timeout.

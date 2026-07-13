@@ -1,4 +1,5 @@
 import logging
+import threading
 from typing import Callable, Dict, Any, Tuple, Optional
 from uart.serial_manager import SerialManager
 from uart.frame_codec import FrameCodec
@@ -14,6 +15,8 @@ class UARTController:
     Acts as an intermediary/orchestrator layer between the TUI presentation (UI)
     and underlying components like SerialManager, FrameCodec, and Packer/Parser.
     """
+
+    WORKER_JOIN_TIMEOUT = 0.5
 
     def __init__(self, port: Optional[str] = None, baudrate: int = 115200, rtscts: bool = False, formats_dir: str = "formats"):
         """
@@ -34,9 +37,13 @@ class UARTController:
         self.on_message_received_cb: Optional[Callable[[int, Dict[str, Any], Dict[str, Any]], None]] = None
         self.on_raw_received_cb: Optional[Callable[[bytes], None]] = None
         self.on_status_changed_cb: Optional[Callable[[str, str, str], None]] = None
+        self._lifecycle_lock = threading.RLock()
         
-        # Spawn the rx worker thread, passing serial_manager, frame_codec, and internal callbacks
-        self.rx_worker = RXWorker(
+        self.rx_worker = self._create_rx_worker()
+
+    def _create_rx_worker(self) -> RXWorker:
+        """Create an RX worker bound to the controller's current transport."""
+        return RXWorker(
             serial_manager=self.serial_manager,
             codec=self.frame_codec,
             on_message_received=self._internal_on_message_received,
@@ -60,39 +67,68 @@ class UARTController:
         """
         Establish serial connection and start the receiver background thread.
         """
-        success, msg = self.serial_manager.connect()
-        if success:
-            self._notify_status("STATUS", f"Connected to {self.serial_manager.port}", "green")
-            # Start RXWorker thread if not already running
-            if not self.rx_worker.is_alive():
-                # Re-instantiate RXWorker if stopped previously
-                if not self.rx_worker.running and self.rx_worker._started.is_set():
-                    self.rx_worker = RXWorker(
-                        serial_manager=self.serial_manager,
-                        codec=self.frame_codec,
-                        on_message_received=self._internal_on_message_received,
-                        on_raw_received=self._internal_on_raw_received
-                    )
+        with self._lifecycle_lock:
+            if self.rx_worker.is_alive():
+                if self.serial_manager.is_connected and self.rx_worker.running:
+                    return True, "Already connected"
+                msg = "Previous RX worker is still stopping"
+                self._notify_status("ERROR", f"Failed to connect: {msg}", "red")
+                return False, msg
+
+            success, msg = self.serial_manager.connect()
+            if not success:
+                self._notify_status("ERROR", f"Failed to connect: {msg}", "red")
+                return False, msg
+
+            self.rx_worker = self._create_rx_worker()
+            try:
                 self.rx_worker.start()
-        else:
-            self._notify_status("ERROR", f"Failed to connect: {msg}", "red")
-        return success, msg
+            except Exception as exc:
+                self.serial_manager.disconnect()
+                msg = f"Failed to start RX worker: {exc}"
+                self._notify_status("ERROR", msg, "red")
+                return False, msg
 
-    def disconnect(self) -> None:
-        """
-        Stop the receiver thread and close serial connection.
-        """
-        self.rx_worker.stop()
-        self.serial_manager.disconnect()
-        self._notify_status("STATUS", "Disconnected", "yellow")
+            self._notify_status("STATUS", f"Connected to {self.serial_manager.port}", "green")
+            return True, msg
 
-    def send_text(self, text: str) -> None:
+    def disconnect(self) -> bool:
+        """
+        Stop the receiver thread and close serial connection within a bounded wait.
+        """
+        with self._lifecycle_lock:
+            self.rx_worker.stop()
+            serial_success, serial_msg = self.serial_manager.disconnect()
+
+            if self.rx_worker.is_alive() and self.rx_worker is not threading.current_thread():
+                self.rx_worker.join(self.WORKER_JOIN_TIMEOUT)
+
+            if self.rx_worker.is_alive():
+                self._notify_status(
+                    "ERROR",
+                    f"RX worker did not stop within {self.WORKER_JOIN_TIMEOUT:.1f}s",
+                    "red",
+                )
+                return False
+
+            if not serial_success:
+                self._notify_status("ERROR", serial_msg, "red")
+                return False
+
+            self._notify_status("STATUS", "Disconnected", "yellow")
+            return True
+
+    def send_text(self, text: str) -> bool:
         """
         Send raw ASCII text terminated with carriage return and newline.
         """
         data = text.encode('utf-8') + b'\r\n'
-        self.serial_manager.send_raw(data)
+        success, msg = self.serial_manager.send_raw(data)
+        if not success:
+            self._notify_status("ERROR", f"Cannot send text: {msg}", "red")
+            return False
         self._notify_status("TX", text, "blue")
+        return True
 
     def send_command(self, cmd_name: str, values: Dict[str, Any]) -> bool:
         """
@@ -111,7 +147,10 @@ class UARTController:
             return False
 
         frame = self.frame_codec.pack(cmd_def['msg_id'], payload)
-        self.serial_manager.send_raw(frame)
+        success, msg = self.serial_manager.send_raw(frame)
+        if not success:
+            self._notify_status("ERROR", f"Cannot send '{cmd_name}': {msg}", "red")
+            return False
         self._notify_status("TX", f"Command: {cmd_name} | Values: {values}", "blue")
         return True
 

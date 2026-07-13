@@ -1,0 +1,26 @@
+{
+  "planPath": "docs/superpowers/plans/2026-07-13-uart-worker-reliability.md",
+  "tasks": [
+    {
+      "id": 0,
+      "subject": "Task 1: Bounded serial send contract",
+      "status": "completed",
+      "description": "Add regression tests and implement bounded pyserial writes with explicit results propagated through UARTController.\n\n```json:metadata\n{\"files\":[\"uart/serial_manager.py\",\"uart/controller.py\",\"tests/test_uart_lifecycle.py\"],\"verifyCommand\":\"rtk python -m unittest tests.test_uart_lifecycle -v\",\"acceptanceCriteria\":[\"write_timeout defaults to 0.5 seconds\",\"failed writes never emit TX\",\"send methods return transport result\"]}\n```"
+    },
+    {
+      "id": 1,
+      "subject": "Task 2: Deterministic RX worker lifecycle",
+      "status": "completed",
+      "blockedBy": [0],
+      "description": "Use a stop event, lifecycle lock, fresh worker factory, and bounded join to fix immediate reconnect.\n\n```json:metadata\n{\"files\":[\"uart/rx_worker.py\",\"uart/controller.py\",\"tests/test_uart_lifecycle.py\"],\"verifyCommand\":\"rtk python -m unittest tests.test_uart_lifecycle -v\",\"acceptanceCriteria\":[\"disconnect joins within 0.5 seconds\",\"immediate reconnect has one fresh live worker\",\"stale live worker blocks reconnect\"]}\n```"
+    },
+    {
+      "id": 2,
+      "subject": "Task 3: Runtime documentation and final verification",
+      "status": "completed",
+      "blockedBy": [1],
+      "description": "Update architecture/session notes and run full verification.\n\n```json:metadata\n{\"files\":[\"docs/architecture/README.md\",\"docs/session_notes.md\"],\"verifyCommand\":\"rtk python -m unittest discover -v\",\"acceptanceCriteria\":[\"all automated tests pass\",\"hardware verification gap is documented\",\"protocol contracts are unchanged\"]}\n```"
+    }
+  ],
+  "lastUpdated": "2026-07-13T00:00:00+07:00"
+}

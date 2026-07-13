@@ -1,0 +1,245 @@
+import os
+import serial
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+
+import yaml
+
+from uart.controller import UARTController
+from uart.serial_manager import SerialManager
+
+
+class FakePort:
+    def __init__(self, write_result=None, write_error=None):
+        self.is_open = True
+        self.write_result = write_result
+        self.write_error = write_error
+        self.closed = False
+
+    def write(self, data):
+        if self.write_error:
+            raise self.write_error
+        return len(data) if self.write_result is None else self.write_result
+
+    def close(self):
+        self.closed = True
+        self.is_open = False
+
+
+class FakeSerialManager:
+    def __init__(self):
+        self.is_connected = False
+        self.port = "FAKE"
+        self.send_result = (True, "Sent")
+        self.connect_count = 0
+        self.disconnect_count = 0
+        self.read_entered = threading.Event()
+        self._read_release = threading.Event()
+
+    def connect(self):
+        self.connect_count += 1
+        self.is_connected = True
+        self.read_entered = threading.Event()
+        self._read_release = threading.Event()
+        return True, "Connected"
+
+    def disconnect(self):
+        self.disconnect_count += 1
+        self.is_connected = False
+        self._read_release.set()
+        return True, "Disconnected"
+
+    def send_raw(self, _data):
+        return self.send_result
+
+    def read(self, _size):
+        release = self._read_release
+        self.read_entered.set()
+        release.wait(1)
+        return b""
+
+    def log(self, _message):
+        pass
+
+    def log_hex(self, _tag, _data):
+        pass
+
+
+class NonReleasingSerialManager(FakeSerialManager):
+    def disconnect(self):
+        self.disconnect_count += 1
+        self.is_connected = False
+        return True, "Disconnected"
+
+
+def make_controller(formats_dir):
+    for filename, content in (
+        ("maps.yaml", {}),
+        (
+            "commands.yaml",
+            [{"name": "PING", "msg_id": 1, "direction": "tx", "payload": []}],
+        ),
+        ("rx_messages.yaml", []),
+    ):
+        with open(os.path.join(formats_dir, filename), "w") as file:
+            yaml.safe_dump(content, file)
+    return UARTController(formats_dir=formats_dir)
+
+
+class TestSerialManager(unittest.TestCase):
+    def test_connect_configures_bounded_write_timeout(self):
+        with tempfile.TemporaryDirectory() as log_dir:
+            manager = SerialManager("FAKE", log_dir=log_dir)
+            fake_port = FakePort()
+
+            with patch("uart.serial_manager.serial.Serial", return_value=fake_port) as serial_ctor:
+                success, _message = manager.connect()
+
+            self.assertTrue(success)
+            serial_ctor.assert_called_once_with(
+                "FAKE",
+                115200,
+                rtscts=False,
+                timeout=0.1,
+                write_timeout=0.5,
+            )
+
+    def test_send_raw_rejects_disconnected_transport(self):
+        with tempfile.TemporaryDirectory() as log_dir:
+            manager = SerialManager("FAKE", log_dir=log_dir)
+
+            success, message = manager.send_raw(b"abc")
+
+            self.assertFalse(success)
+            self.assertIn("not connected", message.lower())
+
+    def test_send_raw_requires_complete_write(self):
+        with tempfile.TemporaryDirectory() as log_dir:
+            manager = SerialManager("FAKE", log_dir=log_dir)
+            manager.ser = FakePort(write_result=2)
+            manager.is_connected = True
+
+            success, message = manager.send_raw(b"abc")
+
+            self.assertFalse(success)
+            self.assertIn("2 of 3", message)
+
+    def test_send_raw_reports_write_timeout(self):
+        with tempfile.TemporaryDirectory() as log_dir:
+            manager = SerialManager("FAKE", log_dir=log_dir)
+            manager.ser = FakePort(write_error=serial.SerialTimeoutException("blocked"))
+            manager.is_connected = True
+
+            success, message = manager.send_raw(b"abc")
+
+            self.assertFalse(success)
+            self.assertIn("timed out", message.lower())
+
+
+class TestUARTControllerLifecycle(unittest.TestCase):
+    def test_successful_send_emits_one_tx_status(self):
+        with tempfile.TemporaryDirectory() as formats_dir:
+            controller = make_controller(formats_dir)
+            transport = FakeSerialManager()
+            controller.serial_manager = transport
+            statuses = []
+            controller.on_status_changed_cb = lambda *status: statuses.append(status)
+
+            success = controller.send_command("PING", {})
+
+            self.assertTrue(success)
+            self.assertEqual(
+                [tag for tag, _message, _color in statuses],
+                ["TX"],
+            )
+
+    def test_failed_send_does_not_emit_tx_status(self):
+        with tempfile.TemporaryDirectory() as formats_dir:
+            controller = make_controller(formats_dir)
+            transport = FakeSerialManager()
+            transport.send_result = (False, "Serial port is not connected")
+            controller.serial_manager = transport
+            statuses = []
+            controller.on_status_changed_cb = lambda *status: statuses.append(status)
+
+            success = controller.send_command("PING", {})
+
+            self.assertFalse(success)
+            self.assertTrue(any(tag == "ERROR" for tag, _message, _color in statuses))
+            self.assertFalse(any(tag == "TX" for tag, _message, _color in statuses))
+
+    def test_disconnect_then_immediate_reconnect_starts_fresh_worker(self):
+        with tempfile.TemporaryDirectory() as formats_dir:
+            controller = make_controller(formats_dir)
+            transport = FakeSerialManager()
+            controller.serial_manager = transport
+
+            try:
+                self.assertTrue(controller.connect()[0])
+                first_worker = controller.rx_worker
+                self.assertTrue(transport.read_entered.wait(0.5))
+
+                self.assertTrue(controller.disconnect())
+                self.assertFalse(first_worker.is_alive())
+
+                self.assertTrue(controller.connect()[0])
+                second_worker = controller.rx_worker
+                self.assertIsNot(first_worker, second_worker)
+                self.assertTrue(second_worker.is_alive())
+            finally:
+                controller.disconnect()
+
+    def test_repeated_connect_keeps_single_worker_and_port(self):
+        with tempfile.TemporaryDirectory() as formats_dir:
+            controller = make_controller(formats_dir)
+            transport = FakeSerialManager()
+            controller.serial_manager = transport
+
+            try:
+                self.assertTrue(controller.connect()[0])
+                worker = controller.rx_worker
+
+                success, message = controller.connect()
+
+                self.assertTrue(success)
+                self.assertEqual(message, "Already connected")
+                self.assertIs(controller.rx_worker, worker)
+                self.assertEqual(transport.connect_count, 1)
+            finally:
+                controller.disconnect()
+
+    def test_repeated_disconnect_is_safe(self):
+        with tempfile.TemporaryDirectory() as formats_dir:
+            controller = make_controller(formats_dir)
+            transport = FakeSerialManager()
+            controller.serial_manager = transport
+
+            self.assertTrue(controller.disconnect())
+            self.assertTrue(controller.disconnect())
+
+    def test_live_stopping_worker_blocks_reconnect(self):
+        with tempfile.TemporaryDirectory() as formats_dir:
+            controller = make_controller(formats_dir)
+            controller.WORKER_JOIN_TIMEOUT = 0.01
+            transport = NonReleasingSerialManager()
+            controller.serial_manager = transport
+
+            self.assertTrue(controller.connect()[0])
+            worker = controller.rx_worker
+            self.assertTrue(transport.read_entered.wait(0.5))
+
+            try:
+                self.assertFalse(controller.disconnect())
+                success, message = controller.connect()
+                self.assertFalse(success)
+                self.assertIn("still stopping", message)
+                self.assertEqual(transport.connect_count, 1)
+            finally:
+                transport._read_release.set()
+                worker.join(0.5)
+
+
+if __name__ == "__main__":
+    unittest.main()

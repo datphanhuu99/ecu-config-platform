@@ -82,3 +82,17 @@ graph TD
 *   **`SerialManager`:** Quản lý kết nối vật lý với cổng Serial, đọc ghi dữ liệu thô và ghi log tập tin.
 *   **`FrameCodec`:** Đảm nhận việc đóng khung dữ liệu truyền đi và gom các byte nhận được thành gói tin hoàn chỉnh dựa theo thuật toán (Legacy Header/CRC16 Modbus hoặc COBS Encoding).
 *   **`RXWorker`:** Một luồng chạy ngầm độc lập (Thread) chuyên trách việc liên tục đọc dữ liệu từ cổng Serial và đẩy vào bộ giải khung `FrameCodec`.
+
+---
+
+## 3. UART runtime lifecycle
+
+*   `SerialManager` giới hạn mỗi lần đọc ở `0.1` giây và mỗi lần ghi ở `0.5` giây. Hàm gửi trả về
+    kết quả rõ ràng; Controller chỉ phát sự kiện `TX` sau khi pyserial xác nhận đã ghi đủ frame.
+*   `RXWorker` dùng stop event và các khoảng chờ có thể ngắt, thay vì dựa vào một cờ vòng lặp kết hợp
+    với sleep không thể đánh thức.
+*   `UARTController` tuần tự hóa connect/disconnect bằng lifecycle lock. Disconnect đóng cổng để giải
+    phóng read đang chờ và join worker tối đa `0.5` giây. Một kết nối mới chỉ được mở khi worker cũ đã
+    dừng, sau đó luôn dùng một worker mới gắn với transport hiện tại.
+*   Các giới hạn trên bảo vệ TUI khỏi write hoặc shutdown vô hạn; chúng không thay đổi framing, CRC,
+    byte order hay payload contract với ECU firmware.

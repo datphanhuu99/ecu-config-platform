@@ -3,13 +3,16 @@ import logging
 import os
 from datetime import datetime
 
+logger = logging.getLogger(__name__)
+
+
 class SerialManager:
     """
     Manages serial port operations and communications.
     Handles establishing connections, disconnection, transmission,
     reception, and logging of hexadecimal and ASCII operations to log files.
     """
-    def __init__(self, port=None, baudrate=115200, rtscts=False, log_dir="logs"):
+    def __init__(self, port=None, baudrate=115200, rtscts=False, log_dir="logs", write_timeout=0.5):
         """
         Initialize SerialManager settings.
         
@@ -18,12 +21,14 @@ class SerialManager:
             baudrate: Port baudrate speed (default 115200).
             rtscts: Enable hardware RTS/CTS flow control.
             log_dir: Directory to save connection log output.
+            write_timeout: Maximum seconds to wait for a serial write.
         """
         self.ser = None
         self.port = port
         self.baudrate = baudrate
         self.rtscts = rtscts
         self.log_dir = log_dir
+        self.write_timeout = write_timeout
         self.is_connected = False
         
         if not os.path.exists(log_dir):
@@ -39,22 +44,49 @@ class SerialManager:
             A tuple of (success_boolean, status_message_string).
         """
         try:
-            self.ser = serial.Serial(self.port, self.baudrate, rtscts=self.rtscts, timeout=0.1)
+            self.ser = serial.Serial(
+                self.port,
+                self.baudrate,
+                rtscts=self.rtscts,
+                timeout=0.1,
+                write_timeout=self.write_timeout,
+            )
             self.is_connected = True
-            self.log(f"[STATUS] Connected to {self.port} at {self.baudrate} baud (RTS/CTS: {self.rtscts})")
+            try:
+                self.log(f"[STATUS] Connected to {self.port} at {self.baudrate} baud (RTS/CTS: {self.rtscts})")
+            except OSError as exc:
+                logger.warning("Connected to %s but could not write the connection log: %s", self.port, exc)
             return True, "Connected"
         except Exception as e:
             self.is_connected = False
+            if self.ser and getattr(self.ser, "is_open", False):
+                try:
+                    self.ser.close()
+                except Exception:
+                    pass
             return False, str(e)
 
     def disconnect(self):
         """
         Safely disconnect from the active serial interface.
         """
-        if self.ser and self.ser.is_open:
-            self.ser.close()
-        self.is_connected = False
-        self.log("[STATUS] Disconnected")
+        close_error = None
+        try:
+            if self.ser and getattr(self.ser, "is_open", False):
+                self.ser.close()
+        except Exception as exc:
+            close_error = exc
+        finally:
+            self.is_connected = False
+
+        try:
+            self.log("[STATUS] Disconnected")
+        except OSError as exc:
+            logger.warning("Could not write the disconnection log: %s", exc)
+
+        if close_error:
+            return False, f"Failed to close serial port: {close_error}"
+        return True, "Disconnected"
 
     def send_raw(self, data: bytes):
         """
@@ -63,9 +95,24 @@ class SerialManager:
         Args:
             data: Raw byte content to transmit.
         """
-        if self.is_connected and self.ser:
-            self.ser.write(data)
+        if not self.is_connected or not self.ser or not getattr(self.ser, "is_open", True):
+            return False, "Serial port is not connected"
+
+        try:
+            written = self.ser.write(data)
+        except serial.SerialTimeoutException as exc:
+            return False, f"Serial write timed out: {exc}"
+        except Exception as exc:
+            return False, f"Serial write failed: {exc}"
+
+        if written != len(data):
+            return False, f"Serial write incomplete: wrote {written} of {len(data)} bytes"
+
+        try:
             self.log_hex("[TX]", data)
+        except OSError as exc:
+            logger.warning("Sent %d byte(s) but could not write the TX log: %s", written, exc)
+        return True, f"Sent {written} byte(s)"
 
     def read(self, size=1024):
         """
@@ -103,4 +150,3 @@ class SerialManager:
         """
         hex_str = ' '.join([f'{b:02X}' for b in data])
         self.log(f"{tag} {hex_str}")
-
