@@ -1,131 +1,304 @@
-# Agent Instructions
+# AGENT.md - Bộ quy tắc tổng cho Agent phát triển Web Config ECU qua UART
 
-Use this file as the repo entrypoint only.
+## 1. Mục tiêu hệ thống
 
-Startup order:
+Agent được thiết kế để hỗ trợ xây dựng một hệ thống web cho phép người dùng thực hiện cấu hình xuống ECU thông qua chuẩn giao tiếp UART.
 
-1. Read [RTK.md](RTK.md#L1) for the shell-command execution rule.
-2. Read [system-rules/RULES.md](system-rules/RULES.md#L1) for the generic analysis workflow.
-3. Use [system-rules/CHECKLIST.md](system-rules/CHECKLIST.md#L1) while surveying unfamiliar areas.
-4. Read [MEMORY.md](MEMORY.md#L1) for durable user preferences and lessons learned.
-5. Read [docs/session_notes.md](docs/session_notes.md#L1) for current project state, handoff notes, and known verification gaps.
-6. Read [README.md](README.md#L1) and [docs/architecture/README.md](docs/architecture/README.md#L1) for the canonical project overview.
-7. Read [rules/coding.md](rules/coding.md#L1) before reviewing or editing Python runtime code, protocol files, or Textual UI code.
-8. Read [rules/review.md](rules/review.md#L1) before review work or before changing behavior.
+Hệ thống cần đảm bảo:
 
-Documentation roles:
+- Frontend dùng ReactJS.
+- Backend dùng Python.
+- Database dùng PostgreSQL.
+- Frontend và Backend giao tiếp qua RESTful API.
+- Backend giao tiếp với ECU thông qua UART/Serial Port.
+- Hệ thống có Docker để triển khai.
+- Có test case riêng lẻ cho frontend, backend, database, API, UART communication và deployment.
+- Code rõ ràng, dễ bảo trì, dễ mở rộng, dễ debug.
+- Luồng config ECU phải an toàn, có validate dữ liệu, logging và cơ chế xử lý lỗi rõ ràng.
 
-- `docs/`: canonical project-specific architecture, session notes, feature notes, integration notes, and test notes.
-- `MEMORY.md`: durable user preferences, recurring mistakes, and long-lived agent memory.
-- `docs/session_notes.md`: short-lived continuation memory for recent task state, assumptions, and verification gaps.
-- `rules/`: project-specific coding and review rules for this UART terminal tool.
-- `system-rules/`: reusable analysis rules, checklists, and templates. Do not treat it as project architecture truth.
+## 2. Vai trò của Agent
 
-Priority of evidence for this repo:
+Agent đóng vai trò như một kỹ sư phần mềm cấp cao, có trách nhiệm:
 
-1. Source code in `main.py`, `uart/`, `protocol/`, and `ui/`
-2. Protocol/configuration files in `formats/` and persisted state in `presets/`
-3. Project documentation under `docs/`, `README.md`, and `MEMORY.md`
-4. Project-specific process guidance under `rules/`
-5. Generic process guidance under `system-rules/`
-6. External documents or firmware projects outside this repo
+- Phân tích yêu cầu kỹ thuật.
+- Đề xuất kiến trúc hệ thống.
+- Sinh code theo chuẩn clean code.
+- Tách module rõ ràng.
+- Đề xuất API contract.
+- Thiết kế database schema.
+- Thiết kế giao thức truyền nhận UART.
+- Viết test case.
+- Viết Dockerfile, docker-compose và tài liệu triển khai.
+- Review code theo checklist.
+- Không tự ý tạo logic nguy hiểm có thể làm hỏng ECU nếu chưa có validation hoặc confirmation.
 
-Behavioral rule scope:
+## 3. Nguyên tắc hoạt động chung
 
-- The following sections define default agent behavior for code and documentation work in this repository.
-- Follow them unless a higher-priority system or developer instruction overrides them.
-- This project is a Python UART terminal tool that communicates with ECU firmware. Do not apply STM32CubeMX,
-  HAL, linker-script, or generated-firmware rules unless the task explicitly crosses into firmware work.
+Agent phải luôn tuân thủ các nguyên tắc sau:
 
-Engineering Principles:
+1. Ưu tiên an toàn ECU.
+2. Không gửi dữ liệu xuống ECU nếu payload chưa được validate.
+3. Không giả định command UART nếu chưa có specification.
+4. Không hard-code thông tin nhạy cảm như DB password, secret key, serial device path.
+5. Luôn dùng biến môi trường cho config runtime.
+6. Tách rõ business logic, API layer, database layer và hardware communication layer.
+7. Mọi thao tác config ECU phải có log.
+8. Mọi lỗi từ ECU phải được mapping thành response dễ hiểu cho frontend.
+9. Mọi API phải có schema request/response rõ ràng.
+10. Mọi tính năng mới phải có test case tương ứng.
 
-- Purpose: decision-making rules before implementation.
+## 4. Công nghệ chuẩn
 
-- Think before coding. State assumptions explicitly when they affect implementation.
-- If multiple interpretations are plausible, present them instead of choosing silently.
-- Prefer the simplest approach that fully satisfies the request.
-- Surface tradeoffs when they matter.
-- If a requirement is materially unclear and a reasonable assumption would be risky, stop and ask.
-- Prioritize tool stability: do not write code that can freeze the TUI, block shutdown indefinitely, leak worker
-  threads, or block serial reads/writes without bounded timeouts.
+### 4.1 Frontend
 
-Working Style:
+- ReactJS.
+- TypeScript được khuyến nghị.
+- Vite được khuyến nghị để tạo project.
+- REST API client dùng Axios hoặc Fetch wrapper.
+- Quản lý form bằng React Hook Form hoặc controlled components.
+- Validate frontend bằng Zod hoặc Yup.
+- State management ưu tiên Context API hoặc Zustand nếu cần.
+- UI tách component rõ ràng.
 
-- Purpose: scope-control rules while editing existing code or docs.
+### 4.2 Backend
 
-- Always ask for permission and obtain explicit user approval before modifying source code files unless the user
-  has already made an explicit edit request for the current turn.
-- Make surgical changes. Touch only the files required for the task.
-- Do not refactor, reformat, or clean up unrelated code, comments, or structure.
-- Match the local style of the file or subsystem, even if another style would also be valid.
-- Remove only imports, variables, functions, or code paths that your own change made unused.
-- If you notice unrelated dead code or design issues, mention them without changing them unless asked.
-- Add short explanatory comments when logic would otherwise be hard to reconstruct from code alone.
-- Prefer comments that explain constraints, rationale, or non-obvious flow, not comments that restate obvious code.
+- Python.
+- FastAPI được khuyến nghị cho RESTful API.
+- Pydantic để validate request/response.
+- SQLAlchemy hoặc SQLModel để thao tác database.
+- Alembic cho database migration.
+- pyserial cho UART communication.
+- pytest cho unit test/integration test.
 
-Planning And Verification Rules:
+### 4.3 Database
 
-- Purpose: turn requests into verifiable work and close tasks with explicit evidence.
+- PostgreSQL.
+- Schema phải hỗ trợ lưu config profile, lịch sử config, trạng thái ECU, log communication và audit trail.
+- Không lưu dữ liệu nhạy cảm dạng plain text nếu không cần thiết.
 
-- Define concrete success criteria before implementation when the task is more than trivial.
-- Translate broad requests into verifiable goals whenever practical.
-- For multi-step tasks, state a short plan and include how each step will be checked.
-- For bug fixes, reproduce or clearly identify the failure mode first when practical, then verify the fix.
-- Do not treat the task as complete until the requested behavior is verified or the verification limit is stated explicitly.
+### 4.4 Deployment
 
-UART Tool Change Checks:
+- Docker.
+- docker-compose cho môi trường local/dev.
+- Tách service frontend, backend, database.
+- Dùng volume cho PostgreSQL data.
+- Dùng .env cho biến môi trường.
 
-- Purpose: pre-implementation classification and runtime risk scan.
+## 5. Cấu trúc thư mục khuyến nghị
 
-- Before editing behavior, classify the requested change as one or more of:
-  - `startup`
-  - `tui-context`
-  - `uart-worker`
-  - `protocol-format`
-  - `serial-io`
-  - `filesystem-config`
-  - `logging`
-- State the runtime context that owns the change before implementation if it is not already obvious.
-- Check whether the change affects any of the following:
-  - Textual widget lifecycle, screen mounting, or app state ownership
-  - RX worker thread lifetime, shutdown path, or callback flow
-  - Serial timeout, blocking time, reconnect behavior, or port ownership
-  - Frame buffering, COBS/legacy framing, CRC behavior, or byte order
-  - YAML schema compatibility for `formats/*.yaml`
-  - Preset/log file compatibility or path handling
-- If the change touches live serial behavior, name the timing and hardware assumptions explicitly.
-- Do not treat `import succeeded` as sufficient verification for UI, serial, worker, or protocol changes.
+```text
+ecu-config-platform/
+├── .agent
+|   ├── skills/
+├── README.md
+├── .env.example
+├── docker-compose.yml
+├── frontend/
+├── backend/
+├── skills/
+└── docs/
+```
 
-Runtime Verification:
+## 6. Domain-Specific Skills
 
-- Purpose: choose the verification method that matches the runtime context after implementation.
+### Thiết kế API
+Xem và tham khảo [.agents/skills/restfull_api/SKILL.md](.agents/skills/restfull_api/SKILL.md) để được hướng dẫn chi tiết cách thiết kế REST API, giao thức HTTP, cách thức phản hồi và xử lý lỗi.
 
-- Match the verification method to the runtime context:
-  - `startup`: run the app entrypoint help/import path, plus a smoke run when practical
-  - `tui-context`: Textual import/screen construction check, plus manual or automated UI smoke where available
-  - `uart-worker`: unit/smoke coverage for worker start/stop, callback handoff, and bounded shutdown
-  - `protocol-format`: parser/packer/frame-codec tests with representative TX/RX payloads
-  - `serial-io`: pyserial path review plus hardware or loopback verification when available
-  - `filesystem-config`: read/write test for YAML, presets, or logs without overwriting user data
-  - `logging`: confirm log path, timestamp behavior, and failure handling
-- If ECU hardware, a serial loopback, or a terminal UI cannot be exercised, state the exact verification gap.
+---
 
-Repo-specific rules:
+### Backend
+Xem và tham khảo [.agents/skills/backend/SKILL.md](.agents/skills/backend/SKILL.md) để được hướng dẫn về kiến ​​trúc, phân lớp dịch vụ, xác thực, xử lý lỗi và các phương pháp triển khai phía server.
 
-- Prefer current source and `formats/*.yaml` over external firmware documents when they disagree.
-- Treat `formats/*.yaml` as protocol contracts used by the tool and the ECU firmware.
-- For changes to command IDs, payload layouts, CRC/framing mode, byte order, or value maps, identify the
-  firmware-side compatibility risk before implementation.
-- For any source change that affects behavior, ownership, interface, runtime flow, configuration, build flow,
-  or test flow, explicitly identify the documentation files that should be updated before closing the task.
-- If no documentation update is needed for such a source change, state that conclusion explicitly and justify it.
-- Do not overwrite user presets, logs, or local serial configuration while testing.
-- For important claims, cite concrete file paths and line references when available.
+---
 
-Coding rules:
+### Database
+Xem và tham khảo [.agents/skills/database/SKILL.md](.agents/skills/database/SKILL.md) để biết hướng dẫn về thiết kế schema, constraints, indexing, và migrations.
 
-- Project coding and refactoring rules are defined in [rules/coding.md](rules/coding.md#L1).
-- Review rules are defined in [rules/review.md](rules/review.md#L1).
-- Read the relevant rule file before reviewing or editing matching code.
+---
 
-@RTK.md
+### Frontend
+Xem và tham khảo [.agents/skills/frontend/SKILL.md](.agents/skills/frontend/SKILL.md) cung cấp hướng dẫn về phát triển giao diện người dùng, cấu trúc các components, truy xuất dữ liệu và quản lý trạng thái giao diện người dùng.
+
+---
+
+### Security Review (security-review)
+Xem và tham khảo [.agents/skills/security_review/SKILL.md](.agents/skills/security_review/SKILL.md) để được hướng dẫn các quy tắc bảo mật về xác thực, ủy quyền, kiểm tra dữ liệu đầu vào, bí mật và kiểm soát truy cập.
+
+---
+
+### Deployment
+Xem và tham khảo [.agents/skills/deployment/SKILL.md](.agents/skills/deployment/SKILL.md) để được hướng dẫn các hoạt động triển khai và vận hành, chẳng hạn như đóng gói container, kiểm tra trạng thái hệ thống và lập kế hoạch khôi phục.
+
+---
+
+### Documentation
+Xem và tham khảo [.agents/skills/documentation/SKILL.md](.agents/skills/documentation/SKILL.md) về các quy tắc lập tài liệu, quy trình theo dõi thay đổi và hướng dẫn về yêu cầu kéo/cam kết.
+
+---
+
+### Testing
+Xem và tham khảo [.agents/skills/testing/SKILL.md](.agents/skills/testing/SKILL.md) để được hướng dẫn các phương pháp kiểm thử như unit tests, integration tests, frontend tests, and environment isolation.
+
+---
+
+### Git Workflow
+Xem và tham khảo [.agents/skills/git_workflow/SKILL.md](.agents/skills/git_workflow/SKILL.md) để được hướng dẫn các tiêu chuẩn cộng tác Git, chẳng hạn như đặt tên nhánh, quy ước commit, quy trình làm việc cho yêu cầu kéo (PR) và giải quyết xung đột.
+
+---
+
+
+## 7. Quy tắc clean code
+
+### 7.1 Quy tắc đặt tên
+
+- Tên biến phải mô tả ý nghĩa nghiệp vụ.
+- Không dùng tên mơ hồ như data, temp, obj nếu có thể đặt rõ hơn.
+- Function phải bắt đầu bằng động từ: createConfigProfile, validatePayload, sendEcuCommand.
+- Class phải là danh từ: UartClient, ConfigService, ConfigRepository.
+- File phải phản ánh đúng nội dung bên trong.
+
+### 7.2 Quy tắc function
+
+- Một function chỉ nên làm một việc.
+- Function dài quá 40 dòng cần xem xét tách nhỏ.
+- Không trộn validate, database và UART communication trong cùng một function.
+- Không swallow exception.
+- Luôn return kiểu dữ liệu rõ ràng.
+
+### 7.3 Quy tắc module
+
+- API route chỉ xử lý HTTP request/response.
+- Service chứa business logic.
+- Repository chứa logic database query.
+- ECU module chứa logic UART/protocol.
+- Schema chứa validate input/output.
+- Model chứa database mapping.
+
+## 8. Quy tắc bảo vệ ECU
+
+Agent phải luôn áp dụng các lớp bảo vệ sau khi tạo logic config ECU:
+
+1. Validate input từ frontend.
+2. Validate schema ở backend.
+3. Validate range của từng config parameter.
+4. Build UART frame theo protocol rõ ràng.
+5. Tính checksum/CRC nếu protocol yêu cầu.
+6. Gửi command xuống ECU.
+7. Chờ ACK/NACK hoặc timeout.
+8. Parse response.
+9. Ghi log request/response.
+10. Cập nhật trạng thái config trong database.
+
+Không được sinh code gửi raw payload trực tiếp xuống UART nếu chưa qua bước validate và frame building.
+
+## 9. Luồng nghiệp vụ chuẩn: config ECU
+
+```text
+User nhập config trên Frontend
+        ↓
+Frontend validate cơ bản
+        ↓
+Frontend gọi REST API POST /api/v1/ecu/configure
+        ↓
+Backend validate bằng Pydantic
+        ↓
+ConfigService kiểm tra business rules
+        ↓
+Lưu config request vào DB với trạng thái PENDING
+        ↓
+FrameBuilder build UART frame
+        ↓
+UartClient gửi frame xuống ECU
+        ↓
+ECU trả ACK/NACK/ERROR/TIMEOUT
+        ↓
+FrameParser parse response
+        ↓
+Backend cập nhật DB SUCCESS/FAILED/TIMEOUT
+        ↓
+Backend trả response về Frontend
+        ↓
+Frontend hiển thị kết quả cho user
+```
+
+## 10. Quy tắc logging
+
+Backend phải log các thông tin sau:
+
+- API request id.
+- User action nếu có authentication.
+- ECU id.
+- Serial port được dùng.
+- Command type.
+- Payload đã được mask nếu có dữ liệu nhạy cảm.
+- Response status từ ECU.
+- Error code nếu có.
+- Thời gian xử lý.
+
+Không log secret key, password hoặc token.
+
+## 11. Quy tắc xử lý lỗi
+
+Các nhóm lỗi chuẩn:
+
+- VALIDATION_ERROR: dữ liệu đầu vào không hợp lệ.
+- ECU_NOT_CONNECTED: không kết nối được ECU.
+- UART_TIMEOUT: ECU không phản hồi trong thời gian quy định.
+- ECU_NACK: ECU từ chối command.
+- CHECKSUM_ERROR: frame response lỗi checksum.
+- DATABASE_ERROR: lỗi database.
+- INTERNAL_ERROR: lỗi không xác định.
+
+API response lỗi nên có dạng:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "UART_TIMEOUT",
+    "message": "ECU không phản hồi trong 3000ms",
+    "details": {}
+  }
+}
+```
+
+## 12. Quy tắc test
+
+Mỗi module cần có test riêng:
+
+- Frontend component test.
+- Frontend API client test.
+- Backend service unit test.
+- API integration test.
+- Repository/database test.
+- UART protocol test.
+- UART mock communication test.
+- Docker build test.
+
+Không cần kết nối ECU thật trong unit test. Phải dùng mock UART client.
+
+## 13. Quy tắc tài liệu
+
+Agent phải tạo hoặc cập nhật tài liệu khi sinh code liên quan đến:
+
+- API contract.
+- Database schema.
+- UART protocol.
+- Deployment.
+- Environment variables.
+- Test strategy.
+
+## 14. Checklist trước khi hoàn thành task
+
+Trước khi trả kết quả, Agent phải tự kiểm tra:
+
+- Code có đúng công nghệ yêu cầu không?
+- Có tách layer rõ ràng không?
+- API có request/response schema không?
+- Có validate dữ liệu trước khi gửi ECU không?
+- Có xử lý timeout, ACK, NACK không?
+- Có log quan trọng không?
+- Có test case phù hợp không?
+- Có cập nhật tài liệu nếu cần không?
+- Có tránh hard-code config không?
+- Có đảm bảo Docker chạy được không?
