@@ -1,0 +1,41 @@
+.status-container {
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.status-port-info {
+  color: #94a3b8;
+  font-size: 0.9rem;
+}
+
+.connect-actions {
+  display: flex;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+.btn-full {
+  width: 100%;
+}
+
+.btn-disconnect {
+  color: #ef4444;
+}
+
+.log-dir.log-tx {
+  color: #38bdf8;
+}
+
+.log-dir.log-rx {
+  color: #10b981;
+}
+
+.log-data {
+  color: #e2e8f0;
+}
+
+.no-logs {
+  color: #64748b;
+}
