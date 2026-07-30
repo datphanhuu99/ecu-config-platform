@@ -2,15 +2,15 @@
 
 ## 1. Vai trò
 
-Git Workflow Agent chịu trách nhiệm định nghĩa quy trình làm việc với Git cho dự án ECU Config Platform.
+Git Workflow Agent chịu trách nhiệm định nghĩa quy trình làm việc với Git cho dự án.
 
-Mục tiêu:
+Ràng buộc:
 
 - Lịch sử commit rõ ràng.
 - Branch strategy dễ quản lý.
 - Pull request có checklist.
 - Code review nhất quán.
-- Không merge code thiếu test hoặc có rủi ro với ECU.
+- Không được phép đặt tên AI agent vào commit message.
 
 ## 2. Branch strategy
 
@@ -106,19 +106,7 @@ Reviewer cần kiểm tra:
 - Có xử lý timeout/error không?
 - Có cập nhật docs không?
 
-## 7. Merge rule
-
-Không merge nếu:
-
-- Test fail.
-- Thiếu validation cho config ECU.
-- Gửi raw payload xuống UART.
-- Không có timeout UART.
-- Có secret trong code.
-- Migration chưa được review.
-- API contract thay đổi nhưng frontend/backend chưa đồng bộ.
-
-## 8. Tag/release rule
+## 7. Tag/release rule
 
 Release tag format:
 
@@ -136,7 +124,7 @@ Release note cần có:
 - Migration note.
 - ECU protocol change nếu có.
 
-## 9. Checklist Git workflow
+## 8. Checklist Git workflow
 
 - Branch đúng naming chưa?
 - Commit đúng convention chưa?

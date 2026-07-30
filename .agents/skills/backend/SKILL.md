@@ -1,194 +1,91 @@
-# skills/backend/SKILL.md - Backend Agent Skills
+# skills/backend/SKILL.md - Tiêu chuẩn phát triển Backend
 
-## 1. Vai trò
+## 1. Mục tiêu và Vai trò
 
-Backend Agent chịu trách nhiệm xây dựng backend Python cho hệ thống config ECU.
+Backend Agent có trách nhiệm xây dựng hệ thống máy chủ Python tương tác với Database (PostgreSQL) và giao tiếp phần cứng (ECU) qua giao thức UART.
 
-Backend phải:
+Yêu cầu bắt buộc:
+- Tuân thủ tuyệt đối **Clean Architecture** (Tách biệt Route, Service, Repository, DTO, Model).
+- Xây dựng RESTful API cho Frontend bằng FastAPI.
+- Xử lý các nghiệp vụ (Business logic) liên quan đến gửi lệnh ECU một cách an toàn.
+- Quản lý cơ sở dữ liệu dựa trên SQLModel.
+- Tuân thủ các quy tắc về xử lý lỗi và logging.
+- Tái sử dụng các component đã được phát triển sẵn (Models, DTOs, Repositories) để tránh trùng lặp code.
 
-- Cung cấp RESTful API cho frontend.
-- Validate request bằng schema rõ ràng.
-- Xử lý business logic config ECU.
-- Giao tiếp database PostgreSQL.
-- Giao tiếp ECU qua UART thông qua module riêng.
-- Ghi log và audit trail.
-- Xử lý lỗi an toàn.
-- Cung cấp test case.
+## 2. Công nghệ Cốt lõi
 
-## 2. Công nghệ chuẩn
+- **Framework**: FastAPI (Sử dụng Lifespan context manager).
+- **ORM & Database**: SQLModel (kết hợp sức mạnh của SQLAlchemy và Pydantic), PostgreSQL.
+- **Validation**: Pydantic (V2+).
+- **Phần cứng**: pyserial.
+- **Môi trường**: python-dotenv, pydantic-settings.
+- **Server**: uvicorn[standard].
 
-- Python 3.11+.
-- FastAPI.
-- Pydantic.
-- SQLAlchemy hoặc SQLModel.
-- Alembic.
-- pyserial.
-- pytest.
-- ruff/black/mypy được khuyến nghị.
+## 3. Cấu trúc Thư mục Chuẩn (Clean Architecture)
 
-## 3. Cấu trúc backend
+Backend được chia thành các Layer rõ ràng, không sử dụng `__init__.py` rỗng (áp dụng Implicit Namespace Packages từ Python 3.3+ ngoại trừ những file cần export explicitly).
 
 ```text
 backend/
 ├── Dockerfile
-├── pyproject.toml
-├── alembic.ini
+├── requirements.txt
 ├── app/
-│   ├── main.py
-│   ├── core/
-│   │   ├── config.py
-│   │   ├── logging.py
-│   │   └── exceptions.py
-│   ├── api/
-│   │   └── v1/
-│   │       ├── routes/
-│   │       └── router.py
-│   ├── schemas/
-│   ├── models/
-│   ├── repositories/
-│   ├── services/
-│   ├── ecu/
-│   └── db/
-└── tests/
-    ├── unit/
-    ├── integration/
-    └── fixtures/
+│   ├── main.py                 # Entry point của FastAPI, cấu hình CORS và Lifespan
+│   ├── db/
+│   │   └── session.py          # Khởi tạo Database (create_all) và get_session dependency
+│   ├── models/                 # Database Models (SQLModel, table=True)
+│   ├── dtos/                   # Data Transfer Objects (Pydantic, request/response schema)
+│   ├── repositories/           # Tầng thao tác trực tiếp với Database (CRUD)
+│   ├── services/               # Tầng xử lý nghiệp vụ (Business Logic)
+│   └── api/
+│       └── v1/
+│           ├── router.py       # Gom tất cả các route lại
+│           └── routes/         # Khai báo các API Endpoints
+└── docs/                       # Tài liệu kỹ thuật của backend
+└── tests/                      # Unit test cho backend
 ```
 
-## 4. Quy tắc phân layer
+## 4. Quy tắc Phân Tầng (Layered Architecture)
 
-### API layer
+Mọi luồng dữ liệu phải đi theo một chiều: **Route -> Service -> Repository -> Database**. Cấm gọi vượt cấp (Ví dụ: Route không được gọi thẳng Repository).
 
-- Chỉ nhận request.
-- Gọi service.
-- Trả response.
-- Không chứa business logic phức tạp.
-- Không gọi trực tiếp UART hoặc database nếu không qua service/repository.
+### 4.1. API Route Layer (`app/api/v1/routes/`)
+- Chỉ chịu trách nhiệm tiếp nhận HTTP Request và trả về HTTP Response.
+- Sử dụng `Depends(get_session)` để tiêm (inject) database session.
+- Toàn bộ logic phải được đẩy xuống tầng Service.
 
-### Service layer
+### 4.2. Service Layer (`app/services/`)
+- Nơi chứa 100% "Business Logic" (Nghiệp vụ).
+- Kiểm tra tính hợp lệ của dữ liệu (Ví dụ: ID có bị trùng không).
+- Bắn lỗi HTTP (ví dụ: `raise HTTPException(status_code=404)`).
+- Chịu trách nhiệm bóc tách dữ liệu lồng nhau (nested JSON) trước khi đưa cho Repository.
+- Giao tiếp với ECU/UART sẽ được thực hiện tại tầng này.
 
-- Chứa business logic.
-- Điều phối repository và ECU communication.
-- Quản lý transaction nghiệp vụ.
-- Mapping lỗi domain.
+### 4.3. Repository Layer (`app/repositories/`)
+- Chỉ chứa các câu lệnh truy vấn Database (SQLAlchemy/SQLModel operations).
+- Cấm chứa logic HTTP hoặc giao tiếp UART.
+- Xử lý các thuật toán đồng bộ (Sync/Upsert) khi làm việc với dữ liệu lồng nhau.
 
-### Repository layer
+### 4.4. DTOs và Models
+- **Models (`app/models/`)**: Dùng độc quyền để mapping với các bảng trong Database (SQLModel với `table=True`).
+- **DTOs (`app/dtos/`)**: Dùng độc quyền cho việc nhận Request và trả Response của API (Pydantic BaseModels).
 
-- Chứa query database.
-- Không chứa logic gửi UART.
-- Không xử lý HTTP.
+## 5. Quy tắc Database và Lifespan
 
-### ECU layer
+- Sử dụng cơ chế `@asynccontextmanager async def lifespan(app: FastAPI)` trong `main.py` để khởi chạy `init_db()` khi server bật.
+- Cấu trúc các bảng (Table) được tạo bằng `SQLModel.metadata.create_all(engine)` dành cho môi trường phát triển nhanh (Rapid Development).
+- Luôn phải import các `models` vào `models/__init__.py` để SQLModel có thể theo dõi và tạo bảng thành công.
 
-- Chứa UART client.
-- Chứa protocol builder/parser.
-- Chứa checksum/CRC.
-- Không xử lý HTTP request.
+## 6. Quy tắc Xử lý lỗi, Logging & Ngôn ngữ
 
-## 5. Quy tắc config backend
+- Không ném lỗi thô (raw exception) của Database hoặc Serial Port ra ngoài API.
+- Các lỗi nghiệp vụ phải được service bắt và chuyển đổi thành HTTP Response.
+- Mặc dù trao đổi/lên kế hoạch bằng tiếng Việt, **TOÀN BỘ comment và docstring trong code bắt buộc phải được viết bằng tiếng Anh**.
 
-Tất cả cấu hình phải lấy từ biến môi trường:
+## 7. Checklist Dành Cho Agent
 
-- DATABASE_URL.
-- UART_PORT.
-- UART_BAUDRATE.
-- UART_TIMEOUT_MS.
-- API_CORS_ORIGINS.
-- LOG_LEVEL.
-
-Không hard-code:
-
-- DB password.
-- Serial port.
-- Secret key.
-- ECU command nguy hiểm.
-
-## 6. Quy tắc schema
-
-Mọi API request/response phải có Pydantic schema.
-
-Ví dụ:
-
-```py
-class ConfigureEcuRequest(BaseModel):
-    ecu_id: str
-    profile_name: str
-    parameters: list[EcuParameter]
-
-class ConfigureEcuResponse(BaseModel):
-    success: bool
-    transaction_id: str
-    status: Literal['SUCCESS', 'FAILED', 'TIMEOUT']
-    message: str
-```
-
-## 7. Quy tắc service
-
-Service phải có input/output rõ ràng.
-
-Ví dụ service flow:
-
-```text
-ConfigService.configure_ecu(request)
-  ↓
-validate business rules
-  ↓
-create config history PENDING
-  ↓
-build UART frame
-  ↓
-send frame through UartClient
-  ↓
-parse response
-  ↓
-update config history
-  ↓
-return response DTO
-```
-
-## 8. Quy tắc exception
-
-Phải có custom exception cho domain:
-
-- ValidationException.
-- EcuConnectionException.
-- UartTimeoutException.
-- EcuNegativeAckException.
-- ChecksumException.
-- DatabaseException.
-
-Không return lỗi raw từ pyserial hoặc SQLAlchemy trực tiếp ra frontend.
-
-## 9. Quy tắc logging
-
-Backend phải dùng structured logging.
-
-Log nên có:
-
-- request_id.
-- transaction_id.
-- ecu_id.
-- command_type.
-- status.
-- duration_ms.
-- error_code.
-
-## 10. Quy tắc dependency injection
-
-FastAPI dependency nên được dùng cho:
-
-- DB session.
-- Current user nếu có authentication.
-- Service instance.
-- UART client nếu cần mock khi test.
-
-## 11. Checklist backend
-
-- Route có schema chưa?
-- Service có tách riêng chưa?
-- Repository có tách riêng chưa?
-- Không gọi UART trực tiếp từ route chưa?
-- Có exception mapping chưa?
-- Có logging chưa?
-- Có test unit/integration chưa?
-- Có config bằng env chưa?
+Khi phát triển tính năng mới cho Backend, Agent cần tự kiểm tra:
+1. Đã phân tách rõ ràng DTO và Model chưa?
+2. Có ném logic vào Service thay vì viết tràn lan ở Route không?
+3. Đã Export Models trong `__init__.py` chưa?
+4. Các thư mục module không cần thiết có bị gài `__init__.py` rác không?

@@ -1,212 +1,72 @@
-# skills/restfull_api/SKILL.md - API Agent Skills
+# skills/restfull_api/SKILL.md - Tiêu chuẩn RESTful API
 
-## 1. Vai trò
+## 1. Mục tiêu và Vai trò
 
-API Agent chịu trách nhiệm thiết kế RESTful API giữa frontend và backend.
+API Agent chịu trách nhiệm thiết kế hệ thống giao tiếp RESTful API giữa Frontend và Backend (FastAPI).
 
-API phải:
+Yêu cầu bắt buộc:
+- Tuân thủ nguyên tắc REST.
+- Giao diện (Interface) API phải rõ ràng, dễ dự đoán và dễ đọc.
+- Bắt buộc có Versioning (VD: `/api/v1/...`).
+- Tất cả các Request và Response phải được kiểm soát bằng schema (Pydantic DTOs).
 
-- Rõ ràng.
-- Có versioning.
-- Có request/response schema.
-- Có error format thống nhất.
-- Có status code phù hợp.
-- Có tài liệu OpenAPI.
+## 2. Quy tắc Đặt tên Endpoint (Naming Convention)
 
-## 2. API base path
+- **Danh từ số nhiều**: Luôn dùng danh từ số nhiều để mô tả Resource (Tài nguyên).
+  - Sai: `/api/v1/tx-command`, `/api/v1/createCommand`
+  - Đúng: `/api/v1/tx-commands`
+- **Kebab-case**: URL phải viết chữ thường và phân cách các từ bằng dấu gạch ngang `-`.
+  - Sai: `/api/v1/tx_commands`, `/api/v1/txCommands`
+  - Đúng: `/api/v1/tx-commands`
+- **Tập trung vào Resource**: Không đặt tên API theo hành động (Action).
+  - Sai: `POST /api/v1/tx-commands/update`
+  - Đúng: `PUT /api/v1/tx-commands/{id}`
 
-```text
-/api/v1
-```
+## 3. Quy tắc HTTP Methods
 
-## 3. Endpoint khuyến nghị
+- **GET**: Lấy dữ liệu (Ví dụ: Lấy danh sách hoặc 1 Command).
+- **POST**: Tạo mới dữ liệu.
+- **PUT**: Cập nhật toàn bộ (Toàn phần) một đối tượng. (Trong hệ thống này, dùng PUT cho thuật toán Sync nested data).
+- **PATCH**: Cập nhật một phần nhỏ dữ liệu.
+- **DELETE**: Xóa dữ liệu.
 
-### Health check
+## 4. Quy tắc Dữ liệu Lồng nhau (Nested Data)
 
-```http
-GET /api/v1/health
-```
+Khi thiết kế API cho các cấu trúc phức tạp (Cha - Con - Cháu) như `TxCommand -> Payload -> PayloadOption`, phải tuân thủ nguyên tắc "Gói Dữ Liệu Lớn":
+- **Tạo mới (POST)**: Gửi 1 cục JSON bự chứa toàn bộ dữ liệu cha và con. ID của con không bắt buộc.
+- **Cập nhật (PUT)**: Gửi lại toàn bộ cục JSON bự.
+  - Các đối tượng con CÓ ID: Hiểu là cập nhật.
+  - Các đối tượng con KHÔNG CÓ ID: Hiểu là tạo mới.
+  - Các đối tượng bị biến mất khỏi mảng: Hiểu là cần bị xóa đi.
 
-Response:
+## 5. Quy tắc Response và HTTP Status Code
 
-```json
-{
-  "status": "ok",
-  "service": "ecu-config-backend"
-}
-```
+Không cần thiết phải bọc response trong `{ "success": true, "data": ... }` một cách dư thừa. Hãy trả thẳng mảng JSON (Array) hoặc đối tượng JSON (Object) vì bản thân cấu trúc HTTP đã có Status Code làm nhiệm vụ báo thành công/thất bại.
 
-### Get ECU status
+### Status Code Bắt Buộc:
+- **200 OK**: Các tác vụ GET, PUT, PATCH, DELETE thành công.
+- **201 Created**: Tạo mới (POST) thành công. Khai báo bằng `status_code=status.HTTP_201_CREATED`.
+- **400 Bad Request**: Input sai logic nghiệp vụ (VD: Trùng ID, ID param không khớp ID body).
+- **404 Not Found**: Resource không tồn tại (VD: ID không có trong DB).
+- **422 Unprocessable Entity**: Lỗi validate cấu trúc dữ liệu đầu vào (Do Pydantic tự động bắt, không cần code tay).
+- **500 Internal Server Error**: Lỗi server nội bộ.
 
-```http
-GET /api/v1/ecu/{ecu_id}/status
-```
+## 6. Quy tắc Xử lý lỗi (Error Handling)
 
-Response:
+- **CẤM** trả ra Frontend các thông báo lỗi kỹ thuật thô của Database (như lỗi SQL constraints, psycopg2 errors).
+- Đẩy toàn bộ logic báo lỗi xuống **Service Layer** thông qua việc `raise HTTPException()`.
+- Tầng API Route chỉ làm nhiệm vụ: Bắt Request -> Đưa cho Service -> Nhận kết quả -> Trả Response ra ngoài.
 
-```json
-{
-  "success": true,
-  "data": {
-    "ecuId": "uuid",
-    "status": "CONNECTED",
-    "firmwareVersion": "1.0.0",
-    "lastSeenAt": "2026-01-01T10:00:00Z"
-  }
-}
-```
+## 7. Quy tắc DTOs (Data Transfer Objects)
 
-### Configure ECU
+- Phải phân tách rạch ròi các DTO đọc (Read) và DTO ghi (Create/Update). Không dùng chung một DTO cho cả 2 thao tác.
+- **Response Model**: Luôn khai báo thuộc tính `response_model` trong `@router.get/post...` để Swagger UI tự động generate tài liệu chính xác.
+- Các thuộc tính ID của mảng lồng nhau phải luôn có kiểu `Optional[int]` để cho phép Frontend linh hoạt bỏ trống khi muốn tạo mới node con.
 
-```http
-POST /api/v1/ecu/configure
-```
+## 8. Checklist Dành Cho Agent
 
-Request:
-
-```json
-{
-  "ecuId": "uuid",
-  "profileName": "default-config",
-  "parameters": [
-    {
-      "key": "speed_limit",
-      "value": 80,
-      "unit": "kmh"
-    }
-  ]
-}
-```
-
-Response success:
-
-```json
-{
-  "success": true,
-  "data": {
-    "transactionId": "CFG-20260101-0001",
-    "status": "SUCCESS",
-    "message": "Cấu hình ECU thành công"
-  }
-}
-```
-
-Response error:
-
-```json
-{
-  "success": false,
-  "error": {
-    "code": "UART_TIMEOUT",
-    "message": "ECU không phản hồi trong thời gian quy định",
-    "details": {
-      "timeoutMs": 3000
-    }
-  }
-}
-```
-
-### Get config history
-
-```http
-GET /api/v1/config-history?ecuId={ecu_id}&page=1&pageSize=20
-```
-
-### Get config detail
-
-```http
-GET /api/v1/config-history/{transaction_id}
-```
-
-## 4. Quy tắc RESTful API
-
-- Dùng danh từ cho resource.
-- Dùng HTTP method đúng:
-  - GET để đọc.
-  - POST để tạo/thực thi command.
-  - PUT/PATCH để cập nhật.
-  - DELETE chỉ dùng khi thật sự cần.
-- Không dùng endpoint mơ hồ như /doConfig hoặc /sendData.
-- API config ECU là action có side effect, nên dùng POST.
-
-## 5. Quy tắc status code
-
-- 200: request thành công.
-- 201: tạo resource thành công.
-- 400: input không hợp lệ.
-- 404: không tìm thấy ECU/profile/history.
-- 409: xung đột trạng thái.
-- 422: validation error.
-- 500: lỗi server.
-- 504: timeout khi chờ ECU nếu muốn mapping timeout ở gateway/API level.
-
-## 6. Error format chuẩn
-
-```json
-{
-  "success": false,
-  "error": {
-    "code": "ERROR_CODE",
-    "message": "Human readable message",
-    "details": {}
-  }
-}
-```
-
-Không trả raw exception.
-
-## 7. Response format chuẩn
-
-Success:
-
-```json
-{
-  "success": true,
-  "data": {}
-}
-```
-
-Error:
-
-```json
-{
-  "success": false,
-  "error": {}
-}
-```
-
-## 8. Quy tắc API documentation
-
-- FastAPI OpenAPI phải bật ở môi trường dev.
-- Mỗi endpoint cần summary và description.
-- Schema phải có example.
-- Error response nên được document.
-
-## 9. Quy tắc security API
-
-- Bật CORS theo whitelist.
-- Không để allow_origins='*' ở production.
-- Validate tất cả input.
-- Rate limit cho endpoint config ECU nếu cần.
-- Thêm authentication/authorization nếu hệ thống có nhiều user.
-
-## 10. Test API
-
-Cần có test cho:
-
-- Health check.
-- Get ECU status success.
-- Configure ECU success với mocked UART.
-- Configure ECU validation error.
-- Configure ECU timeout.
-- Configure ECU NACK.
-- Get history pagination.
-
-## 11. Checklist API
-
-- Endpoint có version chưa?
-- Có schema request/response chưa?
-- Có error format thống nhất chưa?
-- Có status code phù hợp chưa?
-- Có OpenAPI docs chưa?
-- Có API test chưa?
+Khi code API, Agent hãy tự hỏi các câu sau:
+1. URL đã dùng danh từ số nhiều và định dạng kebab-case chưa?
+2. Đã cấu hình `response_model` và `status_code` ở Decorator của FastAPI chưa?
+3. Đã chia các class DTO rành mạch chưa? (Tránh việc vô tình làm lộ dữ liệu nội bộ ra ngoài).
+4. Đã ném các đoạn code kiểm tra (check exists, check conflict) xuống Service chưa, hay vẫn đang viết bừa bãi ở Route?
