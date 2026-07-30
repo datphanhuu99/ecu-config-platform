@@ -24,7 +24,7 @@ services:
       - PORT=8000
       - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres_password}@db:5432/${POSTGRES_DB:-ecu_config}
       - MOCK_SERIAL=${MOCK_SERIAL:-true}
-      - SERIAL_PORT=${SERIAL_PORT:-COM3}
+      - SERIAL_PORT=${SERIAL_PORT:-/dev/ttyUSB0}
     privileged: true
     volumes:
       - /dev:/dev
@@ -33,18 +33,18 @@ services:
     depends_on:
       - db
 
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: ecu_frontend
-    restart: always
-    ports:
-      - "5173:5173"
-    environment:
-      - VITE_API_URL=http://localhost:8000
-    depends_on:
-      - backend
+  # frontend:
+  #   build:
+  #     context: ./frontend
+  #     dockerfile: Dockerfile
+  #   container_name: ecu_frontend
+  #   restart: always
+  #   ports:
+  #     - "5173:5173"
+  #   environment:
+  #     - VITE_API_URL=http://localhost:8000
+  #   depends_on:
+  #     - backend
 
 volumes:
   pgdata:

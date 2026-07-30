@@ -1,163 +1,87 @@
-# skills/database/SKILL.md - Database Agent Skills
+# skills/database/SKILL.md - Tiêu chuẩn Database (SQLModel)
 
-## 1. Vai trò
+## 1. Mục tiêu và Vai trò
 
-Database Agent chịu trách nhiệm thiết kế và quản lý PostgreSQL schema cho hệ thống config ECU.
+Database Agent chịu trách nhiệm thiết kế, quản lý và tối ưu hóa cấu trúc cơ sở dữ liệu (PostgreSQL) cho hệ thống Config ECU qua UART.
 
-Database phải hỗ trợ:
+Yêu cầu bắt buộc:
+- Tuân thủ cấu trúc quan hệ (Relational Structure) cho các bản ghi lồng nhau (Nested Data). Ví dụ như Lệnh (TxCommand), Gói tin (Payload), Tùy chọn (PayloadOption).
+- Đảm bảo tính toàn vẹn dữ liệu (Data Integrity) bằng Khóa ngoại (Foreign Keys) và Xóa lan truyền (Cascade Deletes).
+- Đảm bảo hiệu suất truy vấn cao khi xử lý lỗi N+1 Query.
 
-- Quản lý ECU.
-- Quản lý config profile.
-- Lưu lịch sử config.
-- Lưu log giao tiếp UART.
-- Audit thao tác user.
-- Truy xuất lịch sử để debug.
+## 2. Công nghệ Cốt lõi
 
-## 2. Công nghệ chuẩn
+- **Hệ quản trị CSDL**: PostgreSQL.
+- **ORM**: SQLModel (Bắt buộc dùng tính năng `table=True` để tạo bảng).
+- **Session Management**: Sử dụng `Session` từ SQLModel tiêm vào qua FastAPI `Depends`.
+- **Relationship**: Sử dụng cơ chế Relationship của SQLModel (có `back_populates`) để ánh xạ 2 chiều.
 
-- PostgreSQL.
-- SQLAlchemy/SQLModel.
-- Alembic migration.
-- pytest integration test.
+## 3. Cấu trúc Entity (Models Chuẩn)
 
-## 3. Entity khuyến nghị
+### 3.1. Nhóm Lệnh Cấu Hình (Nested Commands)
+Đây là cấu trúc cốt lõi để xây dựng cấu hình động gửi xuống ECU:
 
-### 3.1 ecu_devices
+- **TxCommand**: Đại diện cho 1 lệnh gốc. 
+  - Quan hệ `1 - N` với `Payload`.
+- **Payload**: Đại diện cho 1 tham số/gói tin thuộc một lệnh.
+  - Khóa ngoại `tx_command_id`.
+  - Quan hệ `1 - N` với `PayloadOption`.
+- **PayloadOption**: Đại diện cho các lựa chọn giá trị (dropdown) của 1 Payload.
+  - Khóa ngoại `payload_id`.
 
-Lưu thông tin ECU. Ví dụ:
+### 3.2. Nhóm Theo dõi Trạng thái (Monitor)
+- **EcuStatus**: Lưu trạng thái kết nối hiện tại của cổng UART.
+- **CustomCommand**: Lưu các lệnh custom do user gõ trực tiếp qua terminal ảo.
 
-```text
-id UUID primary key
-serial_number varchar unique
-name varchar
-model varchar
-firmware_version varchar
-status varchar
-created_at timestamp
-updated_at timestamp
+## 4. Quy tắc Thiết kế Schema (Models)
+
+- Khóa ngoại (Foreign Keys) phải có `ondelete="CASCADE"` để dọn dẹp sạch sẽ dữ liệu con khi dữ liệu cha bị xóa.
+- Ánh xạ quan hệ (`Relationship`) phải bật cơ chế `cascade="all, delete-orphan"` để SQLModel tự quản lý việc xóa dữ liệu mồ côi.
+
+Ví dụ chuẩn:
+```python
+class Payload(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    tx_command_id: Optional[int] = Field(default=None, foreign_key="txcommand.id", ondelete="CASCADE")
+    
+    # Quan hệ 2 chiều
+    tx_command: Optional["TxCommand"] = Relationship(back_populates="payloads")
+    options: List["PayloadOption"] = Relationship(
+        back_populates="payload", 
+        sa_relationship_kwargs={"cascade": "all, delete-orphan"}
+    )
 ```
 
-### 3.2 config_profiles
+## 5. Quy tắc Repository (Thao tác DB)
 
-Lưu profile cấu hình. Ví dụ:
+Tầng Repository (`app/repositories/`) là nơi duy nhất được quyền gọi `db.add()`, `db.commit()`, `db.refresh()`.
 
-```text
-id UUID primary key
-ecu_id UUID foreign key
-name varchar
-version integer
-parameters jsonb
-created_by varchar
-created_at timestamp
-updated_at timestamp
+### 5.1. Xử lý N+1 Query
+Khi lấy dữ liệu cha (TxCommand) cần trả về luôn dữ liệu con (Payloads, Options), KHÔNG để SQLAlchemy tự động lazy-load (gây ra hàng chục câu query N+1). Bắt buộc phải dùng `selectinload`:
+```python
+statement = select(TxCommand).options(
+    selectinload(TxCommand.payloads).selectinload(Payload.options)
+)
 ```
 
-### 3.3 config_histories
+### 5.2. Thuật toán Cập nhật Đồng bộ (Sync Update)
+Đối với cấu trúc Nested (Cha - Con - Cháu), tuyệt đối **KHÔNG ĐƯỢC xóa cha tạo lại**. Hành động này sẽ làm đổi ID và mất toàn bộ lịch sử (Audit Trail). Bắt buộc phải dùng thuật toán **Sync**:
+1. Tạo một Hash Map (Dictionary) lưu ID của các Entity cũ.
+2. Quét mảng dữ liệu mới gửi lên:
+   - Nếu có ID và tồn tại trong DB -> Cập nhật (`Update`).
+   - Nếu không có ID -> Tạo mới (`Insert`).
+3. Những ID cũ không xuất hiện trong mảng mới -> Bị xóa đi (`Delete`).
 
-Lưu lịch sử mỗi lần config. Ví dụ:
+## 6. Quy tắc Migration (Alembic) / Khởi tạo
 
-```text
-id UUID primary key
-transaction_id varchar unique
-ecu_id UUID foreign key
-profile_id UUID nullable
-request_payload jsonb
-status varchar
-error_code varchar nullable
-error_message text nullable
-started_at timestamp
-completed_at timestamp nullable
-duration_ms integer nullable
-created_by varchar nullable
-```
+- Nếu đang ở giai đoạn `Rapid Development`, có thể dùng `SQLModel.metadata.create_all(engine)` trong `session.py` để tạo bảng nhanh. 
+- Mọi model phải được import vào `app/models/__init__.py` để bộ đếm metadata có thể thấy và tạo bảng.
+- Khi dự án chuyển sang giai đoạn ổn định (Staging/Production), phải vô hiệu hóa `create_all` và áp dụng công cụ Alembic để sinh file migration chuyên nghiệp.
 
-### 3.4 communication_logs
+## 7. Checklist Dành Cho Agent
 
-Lưu log UART request/response. Ví dụ:
-
-```text
-id UUID primary key
-transaction_id varchar
-command_type varchar
-request_frame text
-response_frame text nullable
-status varchar
-error_code varchar nullable
-created_at timestamp
-```
-
-### 3.5 audit_logs
-
-Lưu audit hành động user. Ví dụ:
-
-```text
-id UUID primary key
-user_id varchar nullable
-action varchar
-resource_type varchar
-resource_id varchar nullable
-metadata jsonb
-created_at timestamp
-```
-
-## 4. Quy tắc schema
-
-- Dùng UUID cho primary key.
-- Dùng timestamp timezone-aware nếu có thể.
-- JSONB dùng cho parameter động.
-- Các trạng thái nên dùng enum hoặc constant thống nhất.
-- Tạo index cho transaction_id, ecu_id, created_at.
-- Không xóa cứng lịch sử config; ưu tiên soft delete nếu cần.
-
-## 5. Quy tắc migration
-
-- Mọi thay đổi schema phải có Alembic migration.
-- Migration phải có upgrade và downgrade.
-- Không chỉnh database thủ công ngoài migration.
-- Không đổi tên cột hoặc xóa cột nếu chưa có plan migrate data.
-
-## 6. Quy tắc repository
-
-Repository chỉ xử lý database query.
-
-Ví dụ:
-
-```py
-class ConfigHistoryRepository:
-    def create_pending(self, payload: CreateConfigHistory) -> ConfigHistory:
-        ...
-
-    def mark_success(self, transaction_id: str, response: dict) -> ConfigHistory:
-        ...
-
-    def mark_failed(self, transaction_id: str, error_code: str, error_message: str) -> ConfigHistory:
-        ...
-```
-
-## 7. Quy tắc transaction
-
-- Tạo record PENDING trước khi gửi UART.
-- Sau khi ECU phản hồi, update SUCCESS/FAILED/TIMEOUT.
-- Nếu database lỗi sau khi gửi ECU, phải log rõ để điều tra.
-- Không giữ DB transaction mở trong toàn bộ thời gian chờ UART nếu timeout dài.
-
-## 8. Test database
-
-Cần có test cho:
-
-- Create ECU device.
-- Create config profile.
-- Create config history PENDING.
-- Update SUCCESS.
-- Update FAILED.
-- Query history theo ECU.
-- Migration chạy được.
-
-## 9. Checklist database
-
-- Có schema đủ cho lịch sử và audit chưa?
-- Có index chưa?
-- Có migration chưa?
-- Có repository test chưa?
-- Có tránh xóa dữ liệu quan trọng chưa?
-- Có JSONB cho parameters động chưa?
+Khi thao tác với Database, Agent cần tự kiểm tra:
+1. Khi sửa đổi/thêm mới Model, đã import nó vào `models/__init__.py` chưa?
+2. Khóa ngoại đã có thuộc tính `ondelete="CASCADE"` chưa?
+3. Khi viết hàm Get by ID, đã dùng `selectinload` để join dữ liệu con chưa?
+4. Khi viết hàm Update (PUT) lồng nhau, đã áp dụng thuật toán Sync giữ nguyên ID (không xóa đè) chưa?
