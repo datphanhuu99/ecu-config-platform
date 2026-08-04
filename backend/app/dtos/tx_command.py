@@ -23,13 +23,11 @@ class PayloadOptionRead(BaseModel):
 class PayloadCreate(BaseModel):
     id: Optional[int] = Field(default=None, description="Optional ID for updating existing payload")
     name: str
-    sequence: int = Field(..., description="Order position in the byte frame")
     size: int = Field(..., description="Size in bytes")
     description: Optional[str] = None
     type: PayloadType
     value: Optional[str] = None
     options: List[PayloadOptionCreate] = []
-    # tx_command_id is omitted here because backend will automatically assign it
 
 class PayloadRead(BaseModel):
     id: int
