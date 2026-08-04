@@ -9,16 +9,6 @@ from app.models.tx_command import TxCommand, PayloadType
 
 class TxCommandValidator:
     @staticmethod
-    def validate_payload_sequences(payloads: list):
-        """Validate that each payload has a unique sequence position within the same command."""
-        sequences = [p.sequence for p in payloads]
-        if len(sequences) != len(set(sequences)):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Duplicate sequences detected. Each payload must have a unique sequence position within the same command."
-            )
-
-    @staticmethod
     def validate_payload_options(payloads: list):
         """Validate that options value does not exceed the allowed payload byte size."""
         for p in payloads:
@@ -74,13 +64,15 @@ class TxCommandService:
         if existing:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Command ID already exists")
             
-        TxCommandValidator.validate_payload_sequences(payload.payloads)
         TxCommandValidator.validate_payload_options(payload.payloads)
             
         # Prepare data for the Repository layer
         command_data = payload.model_dump(exclude={"payloads"})
         payloads_data = payload.model_dump().get("payloads", [])
         
+        for idx, p_data in enumerate(payloads_data):
+            p_data["sequence"] = idx + 1
+
         return tx_command_repo.create_tx_command_full(db, command_data, payloads_data)
 
     @staticmethod
@@ -90,12 +82,14 @@ class TxCommandService:
         if payload.id != command_id:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot change command ID via update")
             
-        TxCommandValidator.validate_payload_sequences(payload.payloads)
         TxCommandValidator.validate_payload_options(payload.payloads)
             
         command_data = payload.model_dump(exclude={"payloads"})
         payloads_data = payload.model_dump().get("payloads", [])
         
+        for idx, p_data in enumerate(payloads_data):
+            p_data["sequence"] = idx + 1
+
         updated = tx_command_repo.update_tx_command_full(db, command_id, command_data, payloads_data)
         if not updated:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Command not found")
