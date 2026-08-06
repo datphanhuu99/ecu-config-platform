@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import List, Optional, Dict, Union
 from app.models.tx_command import PayloadType
 
 # ==========================================
@@ -60,3 +60,6 @@ class TxCommandRead(BaseModel):
 
 class TxCommandReadWithPayloads(TxCommandRead):
     payloads: List[PayloadReadWithOptions] = []
+
+class TxCommandSendRequest(BaseModel):
+    payload: Dict[str, Union[str, int]] = Field(default_factory=dict)
