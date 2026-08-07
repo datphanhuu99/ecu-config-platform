@@ -9,6 +9,18 @@ from app.models.tx_command import TxCommand, PayloadType
 
 class TxCommandValidator:
     @staticmethod
+    def validate_unique_payload_names(payloads: list):
+        """Validate that all payloads within a command have unique names."""
+        names = set()
+        for p in payloads:
+            if p.name in names:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Duplicate payload name found: '{p.name}'. Payload names must be unique within a command."
+                )
+            names.add(p.name)
+
+    @staticmethod
     def validate_payload_options(payloads: list):
         """Validate that options value does not exceed the allowed payload byte size."""
         for p in payloads:
@@ -42,7 +54,7 @@ class TxCommandValidator:
 
 
 class TxCommandService:
-    
+
     @staticmethod
     def get_all(db: Session, offset: int = 0, limit: int = 100) -> List[TxCommand]:
         """Retrieve a list of commands."""
@@ -63,7 +75,8 @@ class TxCommandService:
         existing = tx_command_repo.get_tx_command_by_id(db, payload.id)
         if existing:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Command ID already exists")
-            
+
+        TxCommandValidator.validate_unique_payload_names(payload.payloads)
         TxCommandValidator.validate_payload_options(payload.payloads)
             
         # Prepare data for the Repository layer
@@ -82,6 +95,7 @@ class TxCommandService:
         if payload.id != command_id:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot change command ID via update")
             
+        TxCommandValidator.validate_unique_payload_names(payload.payloads)
         TxCommandValidator.validate_payload_options(payload.payloads)
             
         command_data = payload.model_dump(exclude={"payloads"})

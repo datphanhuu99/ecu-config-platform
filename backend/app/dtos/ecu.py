@@ -1,5 +1,6 @@
 from pydantic import BaseModel
-from typing import Optional, List
+from typing import Optional, List, Dict, Union
+from pydantic import Field
 from datetime import datetime
 
 class EcuConnectRequest(BaseModel):
@@ -20,3 +21,6 @@ class EcuStatusResponse(BaseModel):
 class EcuPortsResponse(BaseModel):
     success: bool
     ports: List[str]
+
+class EcuPayloadSendRequest(BaseModel):
+    payload: Dict[str, Union[str, int]] = Field(default_factory=dict)
