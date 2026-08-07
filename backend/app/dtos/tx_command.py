@@ -23,7 +23,7 @@ class PayloadOptionRead(BaseModel):
 class PayloadCreate(BaseModel):
     id: Optional[int] = Field(default=None, description="Optional ID for updating existing payload")
     name: str
-    size: int = Field(..., description="Size in bytes")
+    size: int = Field(..., gt=0, description="Size in bytes")
     description: Optional[str] = None
     type: PayloadType
     value: Optional[str] = None
@@ -46,7 +46,7 @@ class PayloadReadWithOptions(PayloadRead):
 # TxCommand DTOs
 # ==========================================
 class TxCommandCreate(BaseModel):
-    id: int = Field(..., description="ID of the command set by user (e.g., 0x01)")
+    id: int = Field(..., description="ID of the command set by user")
     name: str
     description: Optional[str] = None
 
