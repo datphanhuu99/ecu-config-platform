@@ -36,7 +36,9 @@ backend/
 │   ├── models/                 # Database Models (SQLModel, table=True)
 │   ├── dtos/                   # Data Transfer Objects (Pydantic, request/response schema)
 │   ├── repositories/           # Tầng thao tác trực tiếp với Database (CRUD)
+│   ├── validators/             # Tầng kiểm duyệt dữ liệu nghiệp vụ phức tạp
 │   ├── services/               # Tầng xử lý nghiệp vụ (Business Logic)
+│   ├── ecu/                    # Tầng giao tiếp phần cứng (UART) và giao thức (Protocol)
 │   └── api/
 │       └── v1/
 │           ├── router.py       # Gom tất cả các route lại
@@ -69,6 +71,11 @@ Mọi luồng dữ liệu phải đi theo một chiều: **Route -> Service -> R
 ### 4.4. DTOs và Models
 - **Models (`app/models/`)**: Dùng độc quyền để mapping với các bảng trong Database (SQLModel với `table=True`).
 - **DTOs (`app/dtos/`)**: Dùng độc quyền cho việc nhận Request và trả Response của API (Pydantic BaseModels).
+
+### 4.5. Validator Layer (`app/validators/`)
+- Nơi chứa các logic kiểm duyệt (Validation) phức tạp không thể thực hiện bằng Pydantic Field thuần túy.
+- Tách biệt logic Validation ra khỏi tầng Service để tránh phình to file Service (Single Responsibility).
+- Các Service sẽ gọi Validator thông qua Composition, tuyệt đối không dùng Inheritance.
 
 ## 5. Quy tắc Database và Lifespan
 
