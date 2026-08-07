@@ -1,35 +1,28 @@
-from fastapi import APIRouter, HTTPException
-from app.dtos.ecu import EcuConnectRequest, EcuStatusResponse, EcuPortsResponse, EcuStatusData
-from app.ecu.connection.uart_client import uart_manager
+from fastapi import APIRouter, Depends
+from sqlmodel import Session
+from app.db.session import get_session
+from app.dtos.ecu import EcuConnectRequest, EcuStatusResponse, EcuPortsResponse, EcuPayloadSendRequest
+from app.services.ecu_service import EcuService
 
 router = APIRouter()
 
 @router.get("/ports", response_model=EcuPortsResponse)
 def get_ports():
-    try:
-        ports = uart_manager.get_ports()
-        return EcuPortsResponse(success=True, ports=ports)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    return EcuService.get_ports()
 
 @router.get("/status", response_model=EcuStatusResponse)
 def get_status():
-    status_dict = uart_manager.get_status()
-    status_data = EcuStatusData(**status_dict)
-    return EcuStatusResponse(success=True, status=status_data)
+    return EcuService.get_status()
 
 @router.post("/connect")
 def connect(req: EcuConnectRequest):
-    try:
-        uart_manager.connect(req.port, req.baudrate)
-        return {"success": True, "message": "Connected successfully"}
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Connection failed: {str(e)}")
+    return EcuService.connect(req.port, req.baudrate)
 
 @router.post("/disconnect")
 def disconnect():
-    try:
-        uart_manager.disconnect()
-        return {"success": True, "message": "Disconnected successfully"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    return EcuService.disconnect()
+
+@router.post("/{command_id}/send")
+def send_command(command_id: int, request: EcuPayloadSendRequest, db: Session = Depends(get_session)):
+    """Assemble payload, build frame and send via UART."""
+    return EcuService.send_command_to_ecu(db, command_id, request)
