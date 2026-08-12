@@ -23,3 +23,6 @@ export const toHexString = (num: number, padding: number): string => {
   if (isNaN(num)) return ''.padStart(padding, '0');
   return num.toString(16).toUpperCase().padStart(padding, '0');
 };
+
+export const maxValueForSize = (sizeBytes: number): number =>
+  Math.pow(2, (sizeBytes > 0 ? sizeBytes : 1) * 8) - 1;

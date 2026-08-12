@@ -1,0 +1,127 @@
+@keyframes backdropFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes dialogPop {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.45);
+  animation: backdropFade 0.15s ease-out;
+}
+
+.dialog {
+  width: 100%;
+  max-width: 420px;
+  padding: 1.5rem;
+  background: var(--surface-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--rounded-lg);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  animation: dialogPop 0.18s ease-out;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--rounded-full);
+  background: var(--surface-soft);
+  border: 1px solid var(--hairline);
+  color: var(--body-strong);
+}
+
+.icon.danger {
+  color: var(--error);
+  border-color: var(--error);
+}
+
+.title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.message {
+  margin-bottom: 1.5rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--body);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0.5rem 1.25rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  font-family: inherit;
+  border-radius: var(--rounded-md);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-cancel {
+  background: var(--canvas);
+  border: 1px solid var(--hairline-strong);
+  color: var(--ink);
+}
+
+.btn-cancel:hover {
+  background: var(--surface-soft);
+}
+
+.btn-confirm {
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  color: var(--on-primary);
+}
+
+.btn-confirm:hover {
+  background: var(--ink-deep);
+  border-color: var(--ink-deep);
+}
+
+.btn-confirm.danger {
+  background: var(--error);
+  border-color: var(--error);
+  color: #ffffff;
+}
+
+.btn-confirm.danger:hover {
+  opacity: 0.88;
+}

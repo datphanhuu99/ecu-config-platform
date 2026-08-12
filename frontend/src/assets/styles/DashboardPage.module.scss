@@ -6,7 +6,7 @@
 }
 
 .status-port-info {
-  color: #94a3b8;
+  color: var(--muted);
   font-size: 0.9rem;
 }
 
@@ -21,7 +21,7 @@
 }
 
 .btn-disconnect {
-  color: #ef4444;
+  color: var(--error);
 }
 
 .log-dir.log-tx {

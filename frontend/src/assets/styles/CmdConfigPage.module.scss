@@ -1,4 +1,14 @@
-/* Add inner tabs styling */
+@keyframes tabUnderline {
+  from {
+    opacity: 0;
+    transform: scaleX(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
 .cmd-config-page {
   display: flex;
   flex-direction: column;
@@ -8,45 +18,44 @@
 .inner-tabs-navigation {
   display: flex;
   gap: 1rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--hairline);
   padding-bottom: 0.5rem;
 }
 
 .inner-tab-btn {
   background: none;
   border: none;
-  color: #64748b;
-  font-size: 1rem;
-  font-weight: 600;
-  padding: 0.75rem 1.25rem;
+  color: var(--body);
+  font-size: 0.9rem;
+  font-weight: 500;
+  padding: 0.65rem 1.1rem;
   cursor: pointer;
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  border-radius: 8px;
+  border-radius: var(--rounded-md);
   position: relative;
-  transition: all 0.3s ease;
 }
 
 .inner-tab-btn:hover {
-  color: #cbd5e1;
-  background: rgba(255, 255, 255, 0.02);
+  color: var(--ink);
+  background: var(--surface-soft);
 }
 
 .inner-tab-btn.active {
-  color: #38bdf8;
-  background: rgba(56, 189, 248, 0.08);
+  color: var(--ink);
 }
 
 .inner-tab-btn.active::after {
   content: '';
   position: absolute;
   bottom: -0.5rem;
-  left: 0;
-  right: 0;
+  left: 1.1rem;
+  right: 1.1rem;
   height: 2px;
-  background: linear-gradient(90deg, #38bdf8, #818cf8);
-  border-radius: 2px;
+  background: var(--ink);
+  animation: tabUnderline 0.25s ease-out;
+  transform-origin: left;
 }
 
 .config-left-col {
@@ -69,16 +78,101 @@
   display: block;
   font-size: 0.85rem;
   font-weight: 500;
-  color: #94a3b8;
+  color: var(--body-strong);
   margin-bottom: 0.5rem;
 }
 
-.payload-container {
-  background: rgba(0, 0, 0, 0.2);
-  padding: 1rem;
-  border-radius: 8px;
-  margin-bottom: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+.field-block {
+  padding: 1.25rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--rounded-lg);
+  margin-bottom: 0.75rem;
+  background: var(--canvas);
+}
+
+.field-block-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  cursor: pointer;
+  user-select: none;
+  transition: margin-bottom 0.2s ease;
+}
+
+.field-drag-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin-left: -0.4rem;
+  border-radius: var(--rounded-sm);
+  color: var(--muted);
+  cursor: grab;
+}
+
+.field-drag-handle:hover {
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+
+.field-drag-handle:active {
+  cursor: grabbing;
+}
+
+.field-block-header.collapsed {
+  margin-bottom: 0;
+}
+
+.field-collapse-chevron {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform 0.2s ease;
+}
+
+.field-collapse-chevron.collapsed {
+  transform: rotate(-90deg);
+}
+
+.field-block-body {
+  max-height: 2000px;
+  overflow: hidden;
+  transition: max-height 0.3s ease, opacity 0.2s ease;
+  opacity: 1;
+}
+
+.field-block-body.collapsed {
+  max-height: 0;
+  opacity: 0;
+}
+
+.field-block-body > :global(.form-group):last-child {
+  margin-bottom: 0;
+}
+
+.field-index-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  background: var(--ink);
+  color: var(--on-primary);
+  font-size: 0.8rem;
+  font-weight: 500;
+  border-radius: var(--rounded-full);
+}
+
+.field-block-title {
+  flex: 1;
+  font-weight: 500;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .payload-row {
@@ -96,71 +190,78 @@
   width: 100%;
 }
 
-.live-preview-box {
-  background: #020617;
-  padding: 1rem;
-  border-radius: 8px;
-  border: 1px solid rgba(56, 189, 248, 0.2);
-  font-family: monospace;
+.option-list {
+  margin-left: 1.5rem;
+  padding-left: 1rem;
+  border-left: 1px solid var(--hairline);
 }
 
-.preview-badges {
+.option-subrow {
   display: flex;
   gap: 0.5rem;
-  flex-wrap: wrap;
   margin-bottom: 0.5rem;
+  align-items: flex-end;
 }
 
-.preview-badge {
-  padding: 0.2rem 0.5rem;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
+.option-delete-btn {
+  height: 40px;
+  border-radius: var(--rounded-md);
 }
 
-.badge-lbl { color: #94a3b8; }
-.badge-val { color: #f8fafc; }
-.badge-val.green { color: #10b981; }
-.badge-val.red { color: #ef4444; }
-
-.preview-error {
-  color: #ef4444;
+.btn-add-option {
+  width: 100%;
   font-size: 0.8rem;
-  margin-top: 0.5rem;
+  height: 32px;
+}
+
+/* Makes the Commands card a fixed-height column so its bottom edge lines
+   up with the sidebar — .saved-commands-list is the only part that
+   scrolls, header (title/search/Add Command) stays put. */
+.commands-panel-card {
+  display: flex;
+  flex-direction: column;
 }
 
 .saved-commands-list {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.5rem;
 }
 
 .saved-command-item {
-  background: rgba(30, 41, 59, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 8px;
-  padding: 1rem;
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-radius: var(--rounded-lg);
+  padding: 1rem 1.25rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
 
 .cmd-name {
-  font-weight: 600;
-  color: #f8fafc;
+  font-weight: 500;
+  color: var(--ink);
   margin-bottom: 0.25rem;
 }
 
 .cmd-meta {
   font-size: 0.85rem;
-  color: #94a3b8;
+  color: var(--body);
 }
 
-.cmd-hex { color: #38bdf8; }
-.cmd-data { color: #10b981; }
+.cmd-hex {
+  color: var(--ink);
+  font-family: var(--font-mono);
+}
+.cmd-data { color: var(--success); }
 
 .btn-delete {
-  color: #ef4444;
+  color: var(--error);
   padding: 0.5rem;
 }
 
-.no-commands { color: #64748b; }
+.no-commands { color: var(--muted); }

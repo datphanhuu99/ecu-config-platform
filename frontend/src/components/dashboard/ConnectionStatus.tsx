@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Play, Square, Activity } from 'lucide-react';
 import { EcuStatusData } from '../../types';
+import { CustomSelect } from '../common/CustomSelect';
 import classNames from 'classnames/bind';
 import styles from '../../assets/styles/DashboardPage.module.scss';
 
@@ -36,11 +37,12 @@ export const ConnectionStatus: React.FC<Props> = ({ status, onConnect, onDisconn
       </div>
       <div className={cx('form-group')}>
           <label>Baudrate</label>
-          <select className={cx('form-control')} value={baudrate} onChange={e => setBaudrate(Number(e.target.value))} disabled={status?.connected}>
-            {BAUD_RATES.map(rate => (
-              <option key={rate} value={rate}>{rate} bps</option>
-            ))}
-          </select>
+          <CustomSelect
+            value={String(baudrate)}
+            onChange={v => setBaudrate(Number(v))}
+            options={BAUD_RATES.map(rate => ({ label: `${rate} bps`, value: String(rate) }))}
+            disabled={status?.connected}
+          />
       </div>
       
       <div className={cx('connect-actions')}>

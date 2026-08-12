@@ -1,22 +1,26 @@
 import { httpClient } from './httpClient';
-import { CustomCommand, CreateCommandPayload } from '../types';
+import { TxCommand, TxCommandWithPayloads, TxCommandCreatePayload } from '../types';
 
 const API_BASE_V1 = '/api/v1';
 
 export const commandApi = {
-  getCommands: () => {
-    return httpClient.get<CustomCommand[]>(`${API_BASE_V1}/commands`);
+  getCommands: (offset = 0, limit = 100) => {
+    return httpClient.get<TxCommand[]>(`${API_BASE_V1}/tx-commands`, { params: { offset, limit } });
   },
 
-  createCommand: (payload: CreateCommandPayload) => {
-    return httpClient.post<CustomCommand>(`${API_BASE_V1}/commands`, payload);
+  getCommand: (id: number) => {
+    return httpClient.get<TxCommandWithPayloads>(`${API_BASE_V1}/tx-commands/${id}`);
   },
 
-  updateCommand: (id: number, payload: CreateCommandPayload) => {
-    return httpClient.put<CustomCommand>(`${API_BASE_V1}/commands/${id}`, payload);
+  createCommand: (payload: TxCommandCreatePayload) => {
+    return httpClient.post<TxCommandWithPayloads>(`${API_BASE_V1}/tx-commands`, payload);
+  },
+
+  updateCommand: (id: number, payload: TxCommandCreatePayload) => {
+    return httpClient.put<TxCommandWithPayloads>(`${API_BASE_V1}/tx-commands/${id}`, payload);
   },
 
   deleteCommand: (id: number) => {
-    return httpClient.delete(`${API_BASE_V1}/commands/${id}`);
+    return httpClient.delete(`${API_BASE_V1}/tx-commands/${id}`);
   }
 };

@@ -1,9 +1,9 @@
 import { useState, useCallback } from 'react';
 import { commandApi } from '../api/commandApi';
-import { CustomCommand } from '../types';
+import { TxCommand } from '../types';
 
 export const useCommands = () => {
-  const [commands, setCommands] = useState<CustomCommand[]>([]);
+  const [commands, setCommands] = useState<TxCommand[]>([]);
 
   const fetchCommands = useCallback(async () => {
     try {

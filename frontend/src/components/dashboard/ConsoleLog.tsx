@@ -1,6 +1,7 @@
 import React from 'react';
 import { Terminal } from 'lucide-react';
 import { CommunicationLog } from '../../types';
+import { toHexString } from '../../utils/hexUtils';
 import classNames from 'classnames/bind';
 import styles from '../../assets/styles/DashboardPage.module.scss';
 
@@ -19,7 +20,7 @@ export const ConsoleLog: React.FC<Props> = ({ logs }) => {
           <div key={log.id} className={cx('log-entry')}>
             <span className={cx('log-time')}>[{new Date(log.timestamp).toLocaleTimeString()}]</span>{' '}
             <span className={cx('log-dir', `log-${log.direction.toLowerCase()}`)}>{log.direction}</span>{' '}
-            <span>CMD: 0x{log.command_id.toString(16).toUpperCase().padStart(2, '0')}</span>{' '}
+            <span>CMD: 0x{toHexString(log.command_id, 2)}</span>{' '}
             <span className={cx('log-data')}>{log.raw_bytes}</span>
           </div>
         ))}

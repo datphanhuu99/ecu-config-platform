@@ -4,6 +4,7 @@ import { ecuApi } from '../api/ecuApi';
 import { EcuStatusData, CommunicationLog } from '../types';
 import { ConsoleLog } from '../components/dashboard/ConsoleLog';
 import { ConnectionStatus } from '../components/dashboard/ConnectionStatus';
+import { getErrorMessage } from '../utils/errorUtils';
 import classNames from 'classnames/bind';
 import styles from '../assets/styles/DashboardPage.module.scss';
 
@@ -34,7 +35,7 @@ export const DashboardPage: React.FC = () => {
       toast.success(`Connected to ${port}`);
       fetchStatus();
     } catch (err) {
-      toast.error('Connection failed');
+      toast.error(getErrorMessage(err, 'Connection failed'));
     }
   };
 
@@ -44,7 +45,7 @@ export const DashboardPage: React.FC = () => {
       toast.success("Disconnected successfully");
       fetchStatus();
     } catch (err) {
-      toast.error('Disconnection failed');
+      toast.error(getErrorMessage(err, 'Disconnection failed'));
     }
   };
 
