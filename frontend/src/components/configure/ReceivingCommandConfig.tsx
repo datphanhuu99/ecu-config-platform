@@ -8,7 +8,7 @@ export const ReceivingCommandConfig: React.FC = () => {
   return (
     <div className={cx('card')}>
       <h2 className={cx('card-title')}>Receiving Command Configuration</h2>
-      <p style={{ color: '#94a3b8' }}>This feature will be implemented in the future.</p>
+      <p style={{ color: 'var(--muted)' }}>This feature will be implemented in the future.</p>
     </div>
   );
 };

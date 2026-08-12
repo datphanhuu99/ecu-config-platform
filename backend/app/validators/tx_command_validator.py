@@ -21,6 +21,7 @@ class TxCommandValidator:
             max_value = (1 << (p.size * 8)) - 1     # Calculate max unsigned integer for the given byte size
             
             if p.type == PayloadType.SELECT:
+                seen_values = set()
                 for opt in p.options:
                     try:
                         # Force purely decimal input validation
@@ -31,8 +32,16 @@ class TxCommandValidator:
                         raise HTTPException(
                             status_code=status.HTTP_400_BAD_REQUEST,
                             detail=f"Option '{opt.name}' in payload '{p.name}' has invalid value '{opt.value}'. "
-                                   f"Must be an unsigned integer between 0 and {max_value} (size: {p.size} bytes)."
+                                    f"Must be an unsigned integer between 0 and {max_value} (size: {p.size} bytes)."
                         )
+
+                    if val in seen_values:
+                        raise HTTPException(
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                            detail=f"Duplicate value '{opt.value}' found in payload '{p.name}'. "
+                                    f"Option values must be unique within a payload."
+                        )
+                    seen_values.add(val)
             elif p.type == PayloadType.INPUT and getattr(p, "value", None) is not None:
                 try:
                     # Force purely decimal input validation

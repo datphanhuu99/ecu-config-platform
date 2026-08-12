@@ -18,13 +18,13 @@ export const CmdConfigPage: React.FC = () => {
           className={cx('inner-tab-btn', { active: innerTab === 'sending' })} 
           onClick={() => setInnerTab('sending')}
         >
-          Sending Command
+          TX Command
         </button>
         <button 
           className={cx('inner-tab-btn', { active: innerTab === 'receiving' })} 
           onClick={() => setInnerTab('receiving')}
         >
-          Receiving Command
+          RX Command
         </button>
       </nav>
 
