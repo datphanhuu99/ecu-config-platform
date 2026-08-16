@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { DashboardPage } from './pages/DashboardPage';
-import { SendingCommandConfig } from './components/configure/SendingCommandConfig';
-import { ReceivingCommandConfig } from './components/configure/ReceivingCommandConfig';
+import { TxCommandPage } from './pages/TxCommandPage';
+import { RxCommandPage } from './pages/RxCommandPage';
 import { SendingPage } from './pages/SendingPage';
 import { ParametersPage } from './pages/ParametersPage';
 import { useTheme } from './hooks/useTheme';
@@ -89,8 +89,8 @@ const App: React.FC = () => {
       {/* MAIN CONTENT */}
       <main className={cx('main-content')}>
         {activeTab === 'dashboard' && <DashboardPage />}
-        {activeTab === 'tx-command' && <SendingCommandConfig />}
-        {activeTab === 'rx-command' && <ReceivingCommandConfig />}
+        {activeTab === 'tx-command' && <TxCommandPage />}
+        {activeTab === 'rx-command' && <RxCommandPage />}
         {activeTab === 'sending' && <SendingPage />}
         {activeTab === 'parameters' && <ParametersPage />}
       </main>

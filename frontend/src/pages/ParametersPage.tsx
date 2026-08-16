@@ -9,7 +9,7 @@ export const ParametersPage: React.FC = () => {
   return (
     <div className={cx('card')}>
       <h2 className={cx('card-title')}><SlidersHorizontal size={20} /> Parameters</h2>
-      <p style={{ color: 'var(--muted)' }}>This feature will be implemented in the future.</p>
+      <p className={cx('muted-text')}>This feature will be implemented in the future.</p>
     </div>
   );
 };

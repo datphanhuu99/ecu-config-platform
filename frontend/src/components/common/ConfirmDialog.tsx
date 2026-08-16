@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import classNames from 'classnames/bind';
-import styles from './ConfirmDialog.module.scss';
+import styles from '../../assets/styles/common/ConfirmDialog.module.scss';
 
 const cx = classNames.bind(styles);
 

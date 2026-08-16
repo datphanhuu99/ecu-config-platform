@@ -63,6 +63,18 @@
   gap: 2rem;
 }
 
+/* Page shell: card(s) stacked vertically. `.full` fills the viewport column
+   so the card bottom lines up with the sidebar (see .commands-panel-card). */
+.page-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.page-stack.full {
+  height: 100%;
+}
+
 .form-row {
   display: flex;
   gap: 1rem;
@@ -72,6 +84,36 @@
 .form-col {
   flex: 1;
   margin-bottom: 0 !important;
+}
+
+.form-col-size {
+  max-width: 160px;
+}
+
+.form-col-type {
+  max-width: 150px;
+}
+
+/* Textarea driven by useAutoResizeTextarea — height is set from JS, so the
+   element must not scroll or be user-resizable. */
+.textarea-autosize {
+  resize: none;
+  min-height: 60px;
+  overflow: hidden;
+}
+
+.form-actions {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.search-wrap-header {
+  width: 250px;
+}
+
+.btn-add-command {
+  white-space: nowrap;
 }
 
 .payload-label {
@@ -88,6 +130,17 @@
   border-radius: var(--rounded-lg);
   margin-bottom: 0.75rem;
   background: var(--canvas);
+  transition: opacity 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* Drag-and-drop reorder states, set from PayloadFieldCard */
+.field-block.dragging {
+  opacity: 0.5;
+}
+
+.field-block.drag-over {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .field-block-header {
@@ -187,7 +240,7 @@
 }
 
 .btn-save-command {
-  width: 100%;
+  flex: 1;
 }
 
 .option-list {
@@ -248,9 +301,21 @@
   margin-bottom: 0.25rem;
 }
 
+.cmd-desc {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+  font-style: italic;
+}
+
 .cmd-meta {
   font-size: 0.85rem;
   color: var(--body);
+}
+
+.item-actions {
+  display: flex;
+  gap: 0.5rem;
 }
 
 .cmd-hex {
@@ -263,5 +328,3 @@
   color: var(--error);
   padding: 0.5rem;
 }
-
-.no-commands { color: var(--muted); }
