@@ -6,11 +6,11 @@
   outline: none;
 }
 
+/* Portaled to <body> and positioned with fixed coords from the trigger's
+   bounding rect, so surrounding overflow containers can't clip it. */
 .tooltip-bubble {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%) translateY(4px);
+  position: fixed;
+  transform: translate(-50%, -100%);
   background: var(--ink);
   color: var(--on-primary);
   font-size: 0.75rem;
@@ -23,11 +23,9 @@
   white-space: normal;
   text-align: center;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
-  opacity: 0;
-  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.15s ease, transform 0.15s ease;
-  z-index: 30;
+  z-index: 200;
+  animation: tooltipIn 0.15s ease-out;
 }
 
 .tooltip-bubble::after {
@@ -40,10 +38,18 @@
   border-top-color: var(--ink);
 }
 
-.tooltip-wrap:hover .tooltip-bubble,
-.tooltip-wrap:focus-visible .tooltip-bubble,
-.tooltip-wrap:focus-within .tooltip-bubble {
-  opacity: 1;
-  visibility: visible;
-  transform: translateX(-50%) translateY(0);
+.tooltip-bubble.below {
+  transform: translate(-50%, 0);
+}
+
+.tooltip-bubble.below::after {
+  top: auto;
+  bottom: 100%;
+  border-top-color: transparent;
+  border-bottom-color: var(--ink);
+}
+
+@keyframes tooltipIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }

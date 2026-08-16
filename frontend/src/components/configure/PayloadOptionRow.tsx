@@ -1,11 +1,14 @@
 import React from 'react';
 import { Trash2 } from 'lucide-react';
+import type { OptionForm } from '../../validations/txCommand';
 import classNames from 'classnames/bind';
 import styles from '../../assets/styles/CmdConfigPage.module.scss';
 
 const cx = classNames.bind(styles);
 
-export type OptionForm = { id?: number; name: string; value: string };
+// Derived from the Zod schema (validations/txCommand.ts) so shape and validation
+// can't drift; re-exported here because callers already import it from this file.
+export type { OptionForm };
 
 interface PayloadOptionRowProps {
   option: OptionForm;

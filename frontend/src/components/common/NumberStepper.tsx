@@ -1,7 +1,7 @@
 import React from 'react';
 import { Minus, Plus } from 'lucide-react';
 import classNames from 'classnames/bind';
-import styles from './NumberStepper.module.scss';
+import styles from '../../assets/styles/common/NumberStepper.module.scss';
 
 const cx = classNames.bind(styles);
 

@@ -6,7 +6,7 @@ import { TxCommand, TxCommandWithPayloads } from '../types';
 import { Send, MousePointerClick, Zap, Search, Info } from 'lucide-react';
 import { CustomSelect } from '../components/common/CustomSelect';
 import { Tooltip } from '../components/common/Tooltip';
-import { maxValueForSize, toHexString } from '../utils/hexUtils';
+import { maxValueForSize } from '../utils/hexUtils';
 import { buildTxFrame } from '../utils/frameBuilder';
 import { getErrorMessage } from '../utils/errorUtils';
 import classNames from 'classnames/bind';
@@ -71,15 +71,14 @@ export const SendingPage: React.FC = () => {
       <div className={cx('card', 'select-card')}>
         <h2 className={cx('card-title')}><MousePointerClick size={20} /> Select Command</h2>
 
-        <div style={{ position: 'relative', marginBottom: '1rem' }}>
-          <Search size={16} style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--muted)' }} />
+        <div className={cx('search-wrap', 'search-wrap-full')}>
+          <Search size={16} className={cx('search-icon')} />
           <input
             type="text"
             className={cx('form-control')}
             placeholder="Search commands..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            style={{ paddingLeft: '36px' }}
           />
         </div>
 
@@ -93,14 +92,14 @@ export const SendingPage: React.FC = () => {
               <div className={cx('cmd-name')}>{c.name}</div>
               {c.description && <div className={cx('cmd-desc')}>{c.description}</div>}
               <div className={cx('cmd-meta')}>
-                ID: <span className={cx('cmd-hex')}>0x{toHexString(c.id, 2)}</span>
+                ID: <span className={cx('cmd-hex')}>{c.id}</span>
               </div>
             </div>
           ))}
           {commands.length > 0 && filteredCommands.length === 0 && (
-            <div style={{ color: 'var(--muted)', textAlign: 'center', padding: '1rem 0' }}>No matching commands.</div>
+            <div className={cx('list-empty')}>No matching commands.</div>
           )}
-          {commands.length === 0 && <div style={{ color: 'var(--muted)', textAlign: 'center' }}>No commands configured.</div>}
+          {commands.length === 0 && <div className={cx('list-empty')}>No commands configured.</div>}
         </div>
       </div>
 
@@ -110,14 +109,14 @@ export const SendingPage: React.FC = () => {
 
         {!selectedCmd ? (
           <div className={cx('empty-selection')}>
-            <MousePointerClick size={32} style={{ marginBottom: '1rem', opacity: 0.5 }} />
+            <MousePointerClick size={32} className={cx('empty-selection-icon')} />
             Select a command from the left panel
           </div>
         ) : (
           <div className={cx('execute-body')}>
-            <div style={{ marginBottom: '1.5rem' }}>
-              <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--ink)', marginBottom: '0.25rem' }}>{selectedCmd.name}</h3>
-              <div style={{ color: 'var(--body)', fontSize: '0.9rem' }}>
+            <div className={cx('cmd-summary')}>
+              <h3 className={cx('cmd-summary-title')}>{selectedCmd.name}</h3>
+              <div className={cx('cmd-summary-desc')}>
                 {selectedCmd.description || 'No description provided for this command.'}
               </div>
             </div>
@@ -127,11 +126,11 @@ export const SendingPage: React.FC = () => {
               {sortedPayloads.map(p => (
                 <div key={p.id} className={cx('override-row')}>
                   <label className={cx('override-key')}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+                    <span className={cx('override-key-inner')}>
                       {p.name}
                       {p.description && (
                         <Tooltip content={p.description}>
-                          <Info size={14} style={{ marginLeft: '6px' }} />
+                          <Info size={14} />
                         </Tooltip>
                       )}
                     </span>
@@ -156,11 +155,11 @@ export const SendingPage: React.FC = () => {
                 </div>
               ))}
               {sortedPayloads.length === 0 && (
-                <div style={{ color: 'var(--muted)', fontStyle: 'italic', padding: '1rem 0' }}>This command has no payload fields.</div>
+                <div className={cx('list-empty', 'italic')}>This command has no payload fields.</div>
               )}
             </div>
 
-            <div style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>
+            <div className={cx('send-note')}>
               Backend UART layer isn't implemented yet — this previews the frame that would be sent.
             </div>
 

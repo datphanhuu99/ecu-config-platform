@@ -40,4 +40,3 @@ def delete_command(command_id: int, db: Session = Depends(get_session)):
     """Delete a command."""
     TxCommandService.delete(db, command_id)
     return {"success": True, "message": "Command deleted successfully"}
-
