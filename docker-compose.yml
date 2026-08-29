@@ -28,6 +28,8 @@ services:
     privileged: true
     volumes:
       - /dev:/dev
+      - /dev/pts:/dev/pts
+      - /tmp:/tmp
     ports:
       - "8000:8000"
     depends_on:
