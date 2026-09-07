@@ -4,7 +4,9 @@ import { ecuApi } from '../api/ecuApi';
 import { EcuStatusData } from '../types';
 import { getErrorMessage } from '../utils/errorUtils';
 
-const STATUS_POLL_INTERVAL_MS = 2000;
+/** Poll fast while the backend answers, back off once it stops. */
+const POLL_HEALTHY_MS = 2000;
+const POLL_UNREACHABLE_MS = 15000;
 const SAVED_PORTS_KEY = 'ecu.saved-ports';
 const PORT_BAUDRATES_KEY = 'ecu.port-baudrates';
 
@@ -46,12 +48,16 @@ export const useEcuConnection = () => {
   useEffect(() => { writeStored(SAVED_PORTS_KEY, savedPorts); }, [savedPorts]);
   useEffect(() => { writeStored(PORT_BAUDRATES_KEY, baudrateByPort); }, [baudrateByPort]);
 
-  const fetchStatus = useCallback(async () => {
+  const fetchStatus = useCallback(async (): Promise<boolean> => {
     try {
       const res = await ecuApi.getStatus();
       setStatus(res.data.status);
-    } catch (err) {
-      /* polling tick failed — keep the last known status instead of blanking the UI */
+      return true;
+    } catch {
+      // Losing the backend must not leave a stale "CONNECTED" pill on screen —
+      // we cannot know the UART state once the server is unreachable.
+      setStatus(null);
+      return false;
     }
   }, []);
 
@@ -68,10 +74,22 @@ export const useEcuConnection = () => {
   }, []);
 
   useEffect(() => {
-    fetchStatus();
     scanPorts();
-    const interval = setInterval(fetchStatus, STATUS_POLL_INTERVAL_MS);
-    return () => clearInterval(interval);
+
+    let cancelled = false;
+    let timer: number | undefined;
+
+    const tick = async () => {
+      const reachable = await fetchStatus();
+      if (cancelled) return;
+      timer = window.setTimeout(tick, reachable ? POLL_HEALTHY_MS : POLL_UNREACHABLE_MS);
+    };
+
+    tick();
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
   }, [fetchStatus, scanPorts]);
 
   const connect = useCallback(async (port: string, baudrate: number) => {
