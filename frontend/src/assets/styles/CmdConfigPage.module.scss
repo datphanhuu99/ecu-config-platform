@@ -94,6 +94,16 @@
   max-width: 150px;
 }
 
+/* Bit-level breakdown of an RX option: chieu rong vua du cho stepper va nhan
+   dai bit, de hang Name ben trai chiem phan con lai. */
+.form-col-bit-length {
+  max-width: 130px;
+}
+
+.form-col-bit-position {
+  max-width: 110px;
+}
+
 /* Textarea driven by useAutoResizeTextarea — height is set from JS, so the
    element must not scroll or be user-resizable. */
 .textarea-autosize {
@@ -320,8 +330,6 @@
   color: var(--error);
   padding: 0.5rem;
 }
-
-.no-commands { color: var(--muted); }
 
 /* RX option: bit-level breakdown */
 .bit-toggle-btn {

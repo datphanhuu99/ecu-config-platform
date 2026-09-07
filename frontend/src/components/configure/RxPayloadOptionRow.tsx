@@ -94,7 +94,7 @@ export const RxPayloadOptionRow: React.FC<RxPayloadOptionRowProps> = ({ option, 
             onChange={e => onChange({ name: e.target.value })}
           />
         </div>
-        <div className={cx('form-group', 'form-col')} style={{ maxWidth: '160px' }}>
+        <div className={cx('form-group', 'form-col', 'form-col-size')}>
           <label>Size (bytes)</label>
           <NumberStepper value={option.size} onChange={v => onChange({ size: v })} min={1} />
         </div>
@@ -136,11 +136,11 @@ export const RxPayloadOptionRow: React.FC<RxPayloadOptionRowProps> = ({ option, 
                     onChange={e => handleBitChange(bi, { name: e.target.value })}
                   />
                 </div>
-                <div className={cx('form-group', 'form-col')} style={{ maxWidth: '130px' }}>
+                <div className={cx('form-group', 'form-col', 'form-col-bit-length')}>
                   <label>Length</label>
                   <NumberStepper value={b.length} onChange={v => handleBitChange(bi, { length: v })} min={1} max={capacity} />
                 </div>
-                <div className={cx('form-group', 'form-col')} style={{ maxWidth: '110px' }}>
+                <div className={cx('form-group', 'form-col', 'form-col-bit-position')}>
                   <label>Position</label>
                   <span className={cx('bit-range')}>{bitRangeLabel(starts[bi], lengthOf(b))}</span>
                 </div>

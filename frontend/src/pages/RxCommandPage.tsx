@@ -276,18 +276,17 @@ export const RxCommandPage: React.FC = () => {
 
   if (view === 'form') {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      <div className={cx('page-stack')}>
         <div className={cx('card')}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
+          <div className={cx('card-header-row')}>
             <button
-              className={cx('btn', 'btn-secondary')}
+              className={cx('btn', 'btn-secondary', 'btn-icon')}
               onClick={handleBack}
-              style={{ padding: '0.5rem', height: '36px', width: '36px' }}
               title="Back to list"
             >
               <ArrowLeft size={18} />
             </button>
-            <h2 className={cx('card-title')} style={{ marginBottom: 0 }}>
+            <h2 className={cx('card-title')}>
               <Code size={20} /> {editingCommandId ? 'Edit RX Command' : 'New RX Command'}
             </h2>
           </div>
@@ -315,12 +314,11 @@ export const RxCommandPage: React.FC = () => {
             <label>Description (Optional)</label>
             <textarea
               ref={descriptionRef}
-              className={cx('form-control')}
+              className={cx('form-control', 'textarea-autosize')}
               placeholder="Enter command description..."
               value={description}
               onChange={e => setDescription(e.target.value)}
               rows={2}
-              style={{ resize: 'none', minHeight: '60px', overflow: 'hidden' }}
             />
           </div>
 
@@ -342,7 +340,7 @@ export const RxCommandPage: React.FC = () => {
               />
             ))}
             {fields.length === 0 && (
-              <div style={{ color: 'var(--muted)', fontStyle: 'italic', padding: '0.5rem 0', textAlign: 'center' }}>
+              <div className={cx('list-empty', 'italic')}>
                 No payload fields added. Command will have no data.
               </div>
             )}
@@ -351,8 +349,8 @@ export const RxCommandPage: React.FC = () => {
             </button>
           </div>
 
-          <div style={{ display: 'flex', gap: '1rem', marginTop: '1.25rem' }}>
-            <button className={cx('btn', 'btn-primary')} onClick={handleSave} style={{ flex: 1 }}>
+          <div className={cx('form-actions')}>
+            <button className={cx('btn', 'btn-primary', 'btn-save-command')} onClick={handleSave}>
               <Save size={18} /> {editingCommandId ? 'Update Command' : 'Save Command'}
             </button>
           </div>
@@ -373,16 +371,16 @@ export const RxCommandPage: React.FC = () => {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', height: '100%' }}>
+    <div className={cx('page-stack', 'full')}>
       <div className={cx('card', 'commands-panel-card')}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-          <h2 className={cx('card-title')} style={{ marginBottom: 0 }}><List size={20} /> RX Commands</h2>
-          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-            <div style={{ position: 'relative', width: '250px' }}>
-              <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)' }} />
-              <input type="text" className={cx('form-control')} placeholder="Search commands..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} style={{ paddingLeft: '2rem' }} />
+        <div className={cx('card-header-row', 'spread')}>
+          <h2 className={cx('card-title')}><List size={20} /> RX Commands</h2>
+          <div className={cx('card-header-actions')}>
+            <div className={cx('search-wrap', 'search-wrap-header')}>
+              <Search size={16} className={cx('search-icon')} />
+              <input type="text" className={cx('form-control')} placeholder="Search commands..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
             </div>
-            <button className={cx('btn', 'btn-primary')} onClick={handleAddNew} style={{ whiteSpace: 'nowrap' }}>
+            <button className={cx('btn', 'btn-primary', 'btn-add-command')} onClick={handleAddNew}>
               <Plus size={16} /> Add Command
             </button>
           </div>
@@ -392,22 +390,22 @@ export const RxCommandPage: React.FC = () => {
             <div key={c.id} className={cx('saved-command-item')}>
               <div>
                 <div className={cx('cmd-name')}>{c.name}</div>
-                {c.description && <div style={{ fontSize: '0.8rem', color: 'var(--muted)', marginBottom: '0.25rem', fontStyle: 'italic' }}>{c.description}</div>}
+                {c.description && <div className={cx('cmd-desc')}>{c.description}</div>}
                 <div className={cx('cmd-meta')}>
                   ID: <span className={cx('cmd-hex')}>0x{toHexString(c.id, 2)}</span>
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button className={cx('btn', 'btn-secondary')} onClick={() => handleEditCommand(c)} style={{ padding: '0.5rem' }} title="Edit command">
+              <div className={cx('item-actions')}>
+                <button className={cx('btn', 'btn-secondary', 'btn-icon-sm')} onClick={() => handleEditCommand(c)} title="Edit command">
                   <Edit2 size={16} />
                 </button>
-                <button className={cx('btn', 'btn-secondary', 'btn-delete')} onClick={() => setPendingDeleteId(c.id)} style={{ padding: '0.5rem' }} title="Delete command">
+                <button className={cx('btn', 'btn-secondary', 'btn-delete')} onClick={() => setPendingDeleteId(c.id)} title="Delete command">
                   <Trash2 size={16} />
                 </button>
               </div>
             </div>
           ))}
-          {filteredCommands.length === 0 && <div className={cx('no-commands')}>No commands found.</div>}
+          {filteredCommands.length === 0 && <div className={cx('list-empty')}>No commands found.</div>}
         </div>
       </div>
 
