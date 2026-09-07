@@ -1,7 +1,9 @@
+from typing import List
+
 from fastapi import APIRouter, Depends
 from sqlmodel import Session
 from app.db.session import get_session
-from app.dtos.ecu import EcuConnectRequest, EcuStatusResponse, EcuPortsResponse, EcuPayloadSendRequest
+from app.dtos.ecu import EcuConnectRequest, EcuStatusResponse, EcuPortsResponse, EcuPayloadSendRequest, EcuLogEntry
 from app.services.ecu_service import EcuService
 
 router = APIRouter()
@@ -9,6 +11,10 @@ router = APIRouter()
 @router.get("/ports", response_model=EcuPortsResponse)
 def get_ports():
     return EcuService.get_ports()
+
+@router.get("/logs", response_model=List[EcuLogEntry])
+def get_logs():
+    return EcuService.get_logs()
 
 @router.get("/status", response_model=EcuStatusResponse)
 def get_status():
