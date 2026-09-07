@@ -1,29 +1,3 @@
-.status-container {
-  margin-bottom: 1.5rem;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.status-port-info {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.connect-actions {
-  display: flex;
-  gap: 1rem;
-  margin-top: 2rem;
-}
-
-.btn-full {
-  width: 100%;
-}
-
-.btn-disconnect {
-  color: var(--error);
-}
-
 .log-dir.log-tx {
   color: #38bdf8;
 }

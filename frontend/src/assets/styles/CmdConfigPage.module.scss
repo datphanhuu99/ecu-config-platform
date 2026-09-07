@@ -58,11 +58,6 @@
   transform-origin: left;
 }
 
-.config-left-col {
-  flex-direction: column;
-  gap: 2rem;
-}
-
 .form-row {
   display: flex;
   gap: 1rem;
@@ -175,19 +170,9 @@
   white-space: nowrap;
 }
 
-.payload-row {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
-}
-
 .btn-add-field {
   width: 100%;
   margin-top: 0.5rem;
-}
-
-.btn-save-command {
-  width: 100%;
 }
 
 .option-list {
@@ -255,9 +240,7 @@
 
 .cmd-hex {
   color: var(--ink);
-  font-family: var(--font-mono);
 }
-.cmd-data { color: var(--success); }
 
 .btn-delete {
   color: var(--error);
@@ -265,3 +248,89 @@
 }
 
 .no-commands { color: var(--muted); }
+
+/* RX option: bit-level breakdown */
+.bit-toggle-btn {
+  flex-shrink: 0;
+  height: 40px;
+}
+
+.bit-toggle-btn.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-primary);
+}
+
+.bit-toggle-btn.active:hover {
+  background: var(--surface-soft);
+  border-color: var(--hairline-strong);
+  color: var(--ink);
+}
+
+.bit-panel {
+  margin: 0 0 0.75rem 1rem;
+  padding-left: 1rem;
+  border-left: 1px dashed var(--hairline);
+}
+
+.bit-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0 0.5rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.bit-panel-title {
+  font-weight: 500;
+  color: var(--body);
+}
+
+.bit-usage {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.bit-usage.over {
+  color: var(--error);
+}
+
+.bit-panel-body {
+  max-height: 1200px;
+  overflow: hidden;
+  opacity: 1;
+  transition: max-height 0.3s ease, opacity 0.2s ease;
+}
+
+.bit-panel-body.collapsed {
+  max-height: 0;
+  opacity: 0;
+}
+
+.bit-subrow {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  align-items: flex-end;
+}
+
+.bit-range {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 0.75rem;
+  border: 1px dashed var(--hairline);
+  border-radius: var(--rounded-md);
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bit-subrow.invalid {
+  border-left: 2px solid var(--error);
+  padding-left: 0.5rem;
+  margin-left: calc(-0.5rem - 2px);
+}
