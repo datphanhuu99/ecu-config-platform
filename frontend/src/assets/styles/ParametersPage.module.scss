@@ -1,0 +1,240 @@
+@keyframes iconSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.parameters-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+/* --- Connection status card --- */
+
+.status-container {
+  margin-bottom: var(--space-lg);
+}
+
+.status-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-sm);
+}
+
+.status-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-radius: var(--rounded-md);
+}
+
+.status-fact-label {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.status-fact-value {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+/* --- Available ports card --- */
+
+.ports-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.ports-search {
+  position: relative;
+  flex: 1;
+  min-width: 220px;
+}
+
+.ports-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 0.85rem;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+:global(.form-control).ports-search-input {
+  padding-left: 2.4rem;
+}
+
+.port-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+/* Each port is one collapsible entry: the row is always visible, the detail
+   panel below it holds the settings that belong to that ECU. */
+.port-entry {
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-radius: var(--rounded-lg);
+  animation: fadeIn 0.25s ease-out;
+}
+
+.port-entry:hover {
+  border-color: var(--hairline-strong);
+}
+
+.port-entry.active {
+  border-color: var(--success);
+}
+
+.port-entry-manual {
+  background: var(--surface-soft);
+}
+
+.port-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+}
+
+:global(.form-control).port-manual-input {
+  width: 160px;
+}
+
+.port-baudrate-select {
+  width: 150px;
+  flex-shrink: 0;
+}
+
+.port-row-title {
+  flex: 1;
+  font-size: 0.9rem;
+  color: var(--body-strong);
+}
+
+.port-row-icon {
+  display: flex;
+  align-items: center;
+  color: var(--body);
+}
+
+.port-entry.active .port-row-icon {
+  color: var(--success);
+}
+
+.port-row-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.port-row-name {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.port-row-meta {
+  margin-top: 0.15rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.port-entry.active .port-row-meta {
+  color: var(--success);
+}
+
+.port-expand-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  border-radius: var(--rounded-sm);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.port-expand-btn:hover {
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+
+.port-forget-btn:hover {
+  background: var(--surface-soft);
+  color: var(--error);
+}
+
+.port-chevron {
+  transition: transform 0.2s ease;
+}
+
+.port-chevron.open {
+  transform: rotate(180deg);
+}
+
+.port-detail {
+  max-height: 200px;
+  /* Visible while open so the Baudrate dropdown can overflow the entry;
+     the collapse animation only needs clipping on the way down. */
+  overflow: visible;
+  transition: max-height 0.25s ease, opacity 0.2s ease;
+  opacity: 1;
+}
+
+.port-detail.collapsed {
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.port-detail-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  padding: var(--space-sm) var(--space-md) var(--space-md);
+  border-top: 1px solid var(--hairline);
+}
+
+.port-detail-label {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--body-strong);
+}
+
+.port-detail-hint {
+  flex: 1;
+  min-width: 180px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.icon-spinning {
+  animation: iconSpin 1s linear infinite;
+}
+
+.ports-empty {
+  padding: var(--space-lg);
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--muted);
+  border: 1px dashed var(--hairline-strong);
+  border-radius: var(--rounded-lg);
+}
+
+:global(.btn).btn-disconnect {
+  color: var(--error);
+}

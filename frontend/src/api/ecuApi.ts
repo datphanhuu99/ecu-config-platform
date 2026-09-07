@@ -1,5 +1,5 @@
 import { httpClient } from './httpClient';
-import { EcuStatusData, CommunicationLog, MockSettingsPayload } from '../types';
+import { EcuStatusData, CommunicationLog } from '../types';
 
 const API_BASE_V1 = '/api/v1';
 
@@ -24,11 +24,9 @@ export const ecuApi = {
     return httpClient.get<CommunicationLog[]>(`${API_BASE_V1}/ecu/logs`);
   },
 
-  updateMockSettings: (settings: MockSettingsPayload) => {
-    return httpClient.post(`${API_BASE_V1}/ecu/mock-settings`, settings);
-  },
-
   sendCustomCommand: (commandId: number, payload: Record<string, string>) => {
-    return httpClient.post(`${API_BASE_V1}/commands/${commandId}/send`, { payload })
-  } 
+    return httpClient.post<{ success: boolean; message: string; frame_hex: string }>(
+      `${API_BASE_V1}/ecu/${commandId}/send`, { payload },
+    );
+  },
 };

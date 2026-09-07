@@ -5,6 +5,7 @@ import { ReceivingCommandConfig } from './components/configure/ReceivingCommandC
 import { SendingPage } from './pages/SendingPage';
 import { ParametersPage } from './pages/ParametersPage';
 import { useTheme } from './hooks/useTheme';
+import { useEcuConnectionContext } from './contexts/EcuConnectionContext';
 import { Activity, Cpu, Send, Sun, Moon, ArrowUp, ArrowDown, SlidersHorizontal } from 'lucide-react';
 import classNames from 'classnames/bind';
 import styles from './assets/styles/App.module.scss';
@@ -16,6 +17,7 @@ type PageType = 'dashboard' | 'tx-command' | 'rx-command' | 'sending' | 'paramet
 const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<PageType>('dashboard');
   const { theme, toggleTheme } = useTheme();
+  const { status } = useEcuConnectionContext();
 
   return (
     <div className={cx('app-shell')}>
@@ -29,6 +31,15 @@ const App: React.FC = () => {
           </div>
         </div>
         <div className={cx('header-actions')}>
+          <div
+            className={cx('status-pill', status?.connected ? 'status-connected' : 'status-disconnected')}
+            title={status?.connected ? 'ECU link is open' : 'No ECU connected — open Parameters to connect'}
+          >
+            <div className={cx('pulse-dot')}></div>
+            {status?.connected
+              ? `${status.port} · ${status.baudrate} bps`
+              : 'DISCONNECTED'}
+          </div>
           <div className={cx('header-user')}>
             <div className={cx('header-user-name')}>User Name</div>
             <div className={cx('header-user-email')}>user@example.com</div>
