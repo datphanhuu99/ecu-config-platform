@@ -69,6 +69,10 @@
 
 .cmd-hex { color: var(--ink); }
 
+.search-wrap-full {
+  margin-bottom: 1rem;
+}
+
 .empty-selection {
   display: flex;
   flex-direction: column;
@@ -79,6 +83,27 @@
   background: var(--surface-soft);
   border-radius: var(--rounded-lg);
   border: 1px dashed var(--hairline-strong);
+}
+
+.empty-selection-icon {
+  margin-bottom: 1rem;
+  opacity: 0.5;
+}
+
+.cmd-summary {
+  margin-bottom: 1.5rem;
+}
+
+.cmd-summary-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 0.25rem;
+}
+
+.cmd-summary-desc {
+  color: var(--body);
+  font-size: 0.9rem;
 }
 
 .override-row {
@@ -100,8 +125,20 @@
   cursor: default;
 }
 
+/* Wraps the field name + its info tooltip trigger */
+.override-key-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .override-val {
   flex: 1;
+}
+
+.send-note {
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .btn-send {

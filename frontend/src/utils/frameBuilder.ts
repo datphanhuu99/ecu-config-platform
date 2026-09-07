@@ -1,5 +1,6 @@
 import { Payload, TxCommandWithPayloads } from '../types';
-import { calculateCrc16, maxValueForSize, toHexString } from './hexUtils';
+import { calculateCrc16, toHexString } from './hexUtils';
+import { firstIssueMessage, payloadValueSchema } from '../validations/txCommand';
 
 export type FrameResult =
   | { ok: true; frame: string }
@@ -12,12 +13,11 @@ export const buildTxFrame = (cmd: TxCommandWithPayloads, overrides: Record<numbe
   let dataHex = '';
   for (const p of sortedPayloadsOf(cmd)) {
     const raw = p.id ? overrides[p.id] : undefined;
-    const val = parseInt(raw ?? '', 10);
-    const maxVal = maxValueForSize(p.size);
-    if (isNaN(val) || val < 0 || val > maxVal) {
-      return { ok: false, error: `Invalid value for "${p.name}" — must be 0-${maxVal}.` };
+    const parsed = payloadValueSchema(p).safeParse(raw ?? '');
+    if (!parsed.success) {
+      return { ok: false, error: firstIssueMessage(parsed.error) };
     }
-    dataHex += toHexString(val, p.size * 2);
+    dataHex += toHexString(Number(parsed.data), p.size * 2);
   }
 
   const len = sortedPayloadsOf(cmd).reduce((sum, p) => sum + p.size, 0);

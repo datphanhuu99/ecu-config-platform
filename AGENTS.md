@@ -51,15 +51,18 @@ Agent phải luôn tuân thủ các nguyên tắc sau:
 
 ### 4.1 Frontend
 
-- ReactJS.
-- TypeScript được khuyến nghị.
-- Vite được khuyến nghị để tạo project.
-- REST API client dùng Axios hoặc Fetch wrapper.
-- Quản lý form bằng React Hook Form hoặc controlled components.
-- Validate frontend bằng Zod hoặc Yup.
-- State management ưu tiên Context API hoặc Zustand nếu cần.
-- UI tách component rõ ràng.
-- Tái sử dụng các component chung.
+- ReactJS + TypeScript + Vite.
+- REST API client dùng Axios, tách khỏi component: `api/httpClient.ts` (instance dùng chung) + service theo domain (`commandApi.ts`, `ecuApi.ts`). Component không tự gọi axios.
+- Quản lý form bằng controlled components (`useState` + `onChange`).
+- Validate frontend dùng **Zod** để khi project lớn dần mọi module viết schema cùng một kiểu, không mỗi nơi một thư viện. Chọn Zod vì suy ra type trực tiếp từ schema (`z.infer`), khớp với codebase TypeScript-first hiện tại; Yup phải khai báo type riêng, dễ lệch khi sửa.
+  - Schema phải tái dùng hàm tính giới hạn có sẵn trong `utils/` (ví dụ `maxValueForSize()`), **không** chép lại công thức vào schema.
+  - Ràng buộc phụ thuộc field khác trong cùng object (ví dụ max value phụ thuộc `size` byte) dùng `.superRefine()`.
+  - Validate frontend chỉ là lớp bảo vệ đầu tiên — backend vẫn phải validate lại độc lập bằng Pydantic.
+- State management: `useState` cục bộ trong từng trang + custom hook khi cần chia sẻ giữa nhiều component (`useCommands`, `useTheme`...). Chỉ chuyển sang Context API/Zustand khi thực sự xuất hiện state dùng chung ở nhiều nhánh component không liên quan trực tiếp.
+- Styling: CSS Modules (`.module.scss`) + `classnames/bind`, toàn bộ màu/spacing/bo góc qua CSS custom properties khai báo trong `global.scss`, light/dark đổi bằng `[data-theme]` chứ không rẽ nhánh trong JSX. Quy tắc đầy đủ ở `.agents/skills/frontend/SKILL.md` Phần II.
+- UI tách component rõ ràng, tái sử dụng component chung trong `components/common/` (`CustomSelect`, `NumberStepper`, `ConfirmDialog`, `Tooltip`) — không tự dựng lại dropdown/dialog/tooltip mới.
+
+> **Trạng thái:** đã migrate xong. Schema nằm ở `frontend/src/validations/txCommand.ts`; `TxCommandPage.tsx` và `utils/frameBuilder.ts` đều validate qua Zod, không còn regex/`parseInt` rời rạc. Type form (`FieldForm`, `OptionForm`) suy ra từ schema bằng `z.infer` nên không thể lệch với ràng buộc validate.
 
 ### 4.2 Backend
 

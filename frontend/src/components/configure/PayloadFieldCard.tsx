@@ -5,20 +5,15 @@ import { PayloadOptionRow, OptionForm } from './PayloadOptionRow';
 import { CustomSelect } from '../common/CustomSelect';
 import { NumberStepper } from '../common/NumberStepper';
 import { maxValueForSize } from '../../utils/hexUtils';
+import type { FieldForm } from '../../validations/txCommand';
 import classNames from 'classnames/bind';
 import styles from '../../assets/styles/CmdConfigPage.module.scss';
 
 const cx = classNames.bind(styles);
 
-export type FieldForm = {
-  id?: number;
-  name: string;
-  size: string;
-  description: string;
-  type: PayloadType;
-  value: string;
-  options: OptionForm[];
-};
+// Derived from the Zod schema (validations/txCommand.ts) so shape and validation
+// can't drift; re-exported here because callers already import it from this file.
+export type { FieldForm };
 
 interface PayloadFieldCardProps {
   field: FieldForm;
@@ -63,20 +58,13 @@ export const PayloadFieldCard: React.FC<PayloadFieldCardProps> = ({ field, index
 
   return (
     <div
-      className={cx('field-block')}
+      className={cx('field-block', { dragging: isDragging, 'drag-over': isDragOver })}
       onDragOver={e => {
         e.preventDefault();
         onDragEnter?.(index);
       }}
       onDragLeave={() => onDragLeave?.()}
       onDrop={() => onDrop?.(index)}
-      style={{
-        opacity: isDragging ? 0.5 : 1,
-        borderColor: isDragOver ? 'var(--ink)' : 'var(--hairline)',
-        borderWidth: isDragOver ? '2px' : '1px',
-        boxShadow: isDragOver ? '0 0 0 3px rgba(0, 0, 0, 0.1)' : 'none',
-        transition: 'all 0.15s ease'
-      }}
     >
       <div className={cx('field-block-header', { collapsed })} onClick={() => setCollapsed(c => !c)}>
         <span
@@ -106,11 +94,11 @@ export const PayloadFieldCard: React.FC<PayloadFieldCardProps> = ({ field, index
             <label>Name</label>
             <input type="text" className={cx('form-control')} placeholder="Speed" value={field.name} onChange={e => onChange({ name: e.target.value })} />
           </div>
-          <div className={cx('form-group', 'form-col')} style={{ maxWidth: '160px' }}>
+          <div className={cx('form-group', 'form-col', 'form-col-size')}>
             <label>Size (bytes)</label>
             <NumberStepper value={field.size} onChange={v => onChange({ size: v })} min={1} />
           </div>
-          <div className={cx('form-group', 'form-col')} style={{ maxWidth: '150px' }}>
+          <div className={cx('form-group', 'form-col', 'form-col-type')}>
             <label>Type</label>
             <CustomSelect
               value={field.type}

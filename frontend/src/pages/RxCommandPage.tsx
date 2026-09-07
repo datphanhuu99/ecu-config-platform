@@ -1,17 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
-import { rxCommandApi } from '../../api/rxCommandApi';
-import { useRxCommands } from '../../hooks/useRxCommands';
-import { useAutoResizeTextarea } from '../../hooks/useAutoResizeTextarea';
+import { rxCommandApi } from '../api/rxCommandApi';
+import { useRxCommands } from '../hooks/useRxCommands';
+import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
 import { Save, Plus, Code, Edit2, Search, Trash2, ArrowLeft, List } from 'lucide-react';
-import { RxCommand, RxPayload, RxPayloadOption, RxPayloadOptionBit } from '../../types';
-import { RxPayloadFieldCard, RxFieldForm } from './RxPayloadFieldCard';
-import { RxOptionForm, bitCapacityOf, lengthOf, startBitsOf } from './RxPayloadOptionRow';
-import { ConfirmDialog } from '../common/ConfirmDialog';
-import { toHexString } from '../../utils/hexUtils';
-import { getErrorMessage } from '../../utils/errorUtils';
+import { RxCommand, RxPayload, RxPayloadOption, RxPayloadOptionBit } from '../types';
+import { RxPayloadFieldCard, RxFieldForm } from '../components/configure/RxPayloadFieldCard';
+import { RxOptionForm, bitCapacityOf, lengthOf, startBitsOf } from '../components/configure/RxPayloadOptionRow';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { toHexString } from '../utils/hexUtils';
+import { getErrorMessage } from '../utils/errorUtils';
 import classNames from 'classnames/bind';
-import styles from '../../assets/styles/CmdConfigPage.module.scss';
+import styles from '../assets/styles/CmdConfigPage.module.scss';
 
 const cx = classNames.bind(styles);
 
@@ -22,7 +22,7 @@ type View = 'list' | 'form';
 const snapshotOf = (data: { idHex: string; name: string; description: string; fields: RxFieldForm[] }) =>
   JSON.stringify(data);
 
-export const ReceivingCommandConfig: React.FC = () => {
+export const RxCommandPage: React.FC = () => {
   const { commands, fetchCommands } = useRxCommands();
   const [view, setView] = useState<View>('list');
   const [editingCommandId, setEditingCommandId] = useState<number | null>(null);
