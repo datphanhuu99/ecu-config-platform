@@ -58,17 +58,16 @@ Khai báo trong `:root` (light) và mixin `dark-theme-vars`, áp bằng `[data-t
 
 ### 2.4 Typography
 
-Font chính: **Google Sans** (self-host, 4 weight 400/500/600/700), fallback `system-ui, -apple-system, 'Segoe UI', Arial, sans-serif`. Font mono: `--font-mono` = `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`.
+Font duy nhất cho UI: **Google Sans** (self-host, 4 weight 400/500/600/700), fallback `system-ui, -apple-system, 'Segoe UI', Arial, sans-serif`. Khai báo một chỗ ở token `--font-sans` trong `:root`, mọi thứ khác kế thừa xuống — **không khai báo lại `font-family` trong module**. Ngoại lệ duy nhất: `--font-mono` chỉ áp cho `.log-terminal` (§4.11), vì hex dump cần thẳng cột.
 
 | Vai trò | Size / Weight | Nơi dùng |
 |---|---|---|
 | Card title | 1.25rem / 500 | `.card-title` |
-| Logo/brand heading | 1.25rem / 600 | `.logo-section h1` |
 | Selected command title | 1rem / 600 | tiêu đề trong `SendingPage` |
 | Nhãn form | 0.85rem / 500, màu `--body-strong` | `.form-group label` |
 | Input/select/button text | 0.85–0.9rem / 400–500 | `.form-control`, `.btn`, `CustomSelect` |
 | Caption/meta/hint | 0.75–0.8rem / 400, màu `--muted` | badge, log time, empty state |
-| Log/hex/CMD code | 0.85rem, `--font-mono` | `.log-terminal`, `.badge-hex`, `.cmd-hex` |
+| Log console (hex dump) | 0.85rem, `--font-mono` | `.log-terminal` — ngoại lệ duy nhất |
 
 Không có quy ước UPPERCASE bắt buộc cho nhãn. Chữ hoa chỉ dùng khi giá trị nghiệp vụ vốn là hoa (`CONNECTED`, `TX`, `RX`).
 
@@ -248,17 +247,7 @@ toast.error('Failed to connect');
 
 `.pulse-dot` là chấm tròn 8px, `background: currentColor`, animation `pulse` (nhấp nháy opacity 2s infinite) — kế thừa màu từ `.status-connected` (`--success`) hoặc `.status-disconnected` (`--error`).
 
-### 4.11 Bảng dữ liệu
-
-```tsx
-<div className={cx('table-container')}>
-  <table className={cx('custom-table')}>...</table>
-</div>
-```
-
-`.table-container` bọc ngoài để scroll ngang + bo góc; `.custom-table` chính là bảng, header nền `--surface-soft`, hover row nền `--surface-soft`.
-
-### 4.12 Log console
+### 4.11 Log console
 
 ```tsx
 <div className={cx('log-terminal')}>
@@ -274,11 +263,7 @@ toast.error('Failed to connect');
 
 `.log-terminal` luôn nền `--surface-dark` (đen ở cả hai theme — đây là màn hình "terminal" mô phỏng, không theo canvas). Vì bề mặt này không đảo theo theme, màu chữ bên trong (`.log-dir.log-tx` xanh `#38bdf8`, `.log-dir.log-rx` xanh lá `#10b981`, `.log-data` `#e2e8f0`) là **hex cố định có chủ đích**, không phải nợ cần tokenize — đổi sang token đảo theme (`--ink`...) sẽ làm chữ biến mất ở light mode. Chi tiết + lịch sử một bug class-shadow đã sửa ở đây: xem SKILL.md §2. Class hướng được **ghép chuỗi động từ dữ liệu backend** (`log-${direction}`) và chỉ được định nghĩa trong `DashboardPage.module.scss` — hướng mới từ backend cần thêm rule ở đúng file đó, không thêm vào `global.scss`.
 
-### 4.13 Badge
-
-`.badge-hex` (nền `--surface-soft`, `--font-mono`, viền `--hairline`) cho giá trị hex; `.badge-info` (không viền) cho thông tin phụ.
-
-### 4.14 Sidebar navigation
+### 4.12 Sidebar navigation
 
 ```tsx
 <button className={cx('sidebar-btn', { active: activeTab === 'dashboard' })}>
@@ -288,11 +273,11 @@ toast.error('Failed to connect');
 
 `.sidebar-btn`: nền trong suốt, chữ `--body`; hover → chữ `--ink` + nền `--surface-soft`; `.active` → nền `--ink`, chữ `--on-primary` (đảo hoàn toàn, không chỉ đổi viền).
 
-### 4.15 Tab con (inner tabs)
+### 4.13 Tab con (inner tabs)
 
 Dùng trong `CmdConfigPage` để chuyển TX/RX Command. `.inner-tab-btn.active` không đổi nền — chỉ đổi màu chữ sang `--ink` và vẽ underline 2px bằng `::after` với animation `tabUnderline` (scale-x từ trái sang).
 
-### 4.16 Payload field card (khối cấu hình field)
+### 4.14 Payload field card (khối cấu hình field)
 
 Component phức hợp nhất trong hệ thống — mỗi payload field render thành **một khối độc lập, gập/mở được**, theo pattern "question package" tham khảo từ `Q&A/` (xem SKILL.md §14).
 
@@ -344,7 +329,6 @@ toast.info(`TX → ${result.frame...}`);
 
 - `.app-layout`: flex hàng ngang, `sidebar` (260px cố định) + `.main-content` (flex: 1, scroll dọc, `animation: fadeIn`).
 - `.sidebar`: nền `--sidebar-bg`, bo `--rounded-lg`, shadow nhẹ cố định `0 4px 12px rgba(0,0,0,.12)` (elevation ngoại lệ — sidebar luôn "nổi" so với canvas dù ở theme nào).
-- `.dashboard-grid`: 2 cột `1.2fr 0.8fr`, sập về 1 cột dưới `1024px`.
 - Nhiều trang (`SendingPage`, `CmdConfigPage`) dùng pattern "card cột cố định chiều cao, chỉ list bên trong scroll" — xem comment trong `SendingPage.module.scss`/`CmdConfigPage.module.scss` (`min-height: 0` trên card, `flex: 1; overflow-y: auto` trên list con).
 
 ---
@@ -353,8 +337,8 @@ toast.info(`TX → ${result.frame...}`);
 
 | Vấn đề | Vị trí | Ghi chú |
 |---|---|---|
-| ~38 chỗ `style={{...}}` | `PayloadFieldCard.tsx` (3, hợp lệ — xem §4.16), `ReceivingCommandConfig.tsx` (1), `SendingCommandConfig.tsx` (20), `ParametersPage.tsx` (1), `SendingPage.tsx` (13) | `App.tsx` đã dọn sạch (chuyển hết sang `App.module.scss`) — không còn trong danh sách. Còn lại là các trang/form phức tạp chưa có class SCSS tương ứng cho từng khối layout. |
-| Hex hardcode ngoài token | `.log-terminal` (`.log-dir.log-tx`/`.log-dir.log-rx`/`.log-data` trong `DashboardPage.module.scss`), `.btn-confirm.danger` (`ConfirmDialog.module.scss`) | **Không phải nợ** — chủ đích, xem §2.1 exception và §4.12. Đừng "sửa" các chỗ này thành token đảo theme. |
+| ~37 chỗ `style={{...}}` | `PayloadFieldCard.tsx` (3, hợp lệ — xem §4.14), `ReceivingCommandConfig.tsx` (1), `SendingCommandConfig.tsx` (20), `SendingPage.tsx` (13) | `App.tsx` đã dọn sạch (chuyển hết sang `App.module.scss`) — không còn trong danh sách. Còn lại là các trang/form phức tạp chưa có class SCSS tương ứng cho từng khối layout. |
+| Hex hardcode ngoài token | `.log-terminal` (`.log-dir.log-tx`/`.log-dir.log-rx`/`.log-data` trong `DashboardPage.module.scss`), `.btn-confirm.danger` (`ConfirmDialog.module.scss`) | **Không phải nợ** — chủ đích, xem §2.1 exception và §4.11. Đừng "sửa" các chỗ này thành token đảo theme. |
 
 **Đã dọn (trước đây từng nằm trong bảng này):** `#94a3b8`/`#ef4444` trong `DashboardPage.module.scss` → `--muted`/`--error`; `#94a3b8` trong `ReceivingCommandConfig.tsx` → `--muted`; toggle theme trong `App.tsx` → `.theme-toggle` token-hoá hoàn toàn (§3); `maxValueForSize`/format hex/frame-building từng bị chép tay lặp lại → gộp về `utils/` (§5); `SendingPage.tsx` từng tự fetch command riêng thay vì dùng `useCommands()` → đã dùng chung hook.
 

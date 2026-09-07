@@ -10,6 +10,13 @@ This project provides a complete web platform for configuring Electronic Control
 
 You can run the platform either using **Docker Compose** (recommended for a quick start) or **Locally** (recommended for development).
 
+> 🧪 **No ECU hardware?** There is no mock transport in the backend, and there never should be — the
+> backend always talks to a real serial port through `UartClient`. To run without a board, fake the
+> *port* rather than the code: on Linux/WSL, `socat` pairs two PTYs (`/tmp/ttyV0` ↔ `/tmp/ttyV1`), the
+> backend connects to one end and a local script plays the ECU on the other. That way every byte still
+> goes through the exact code path that will drive real hardware. Those local dev scripts are not
+> committed to this repo.
+
 ### 1. Running with Docker Compose (Easy Mode)
 
 **Prerequisites:** Docker and Docker Compose installed.
