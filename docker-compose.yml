@@ -23,11 +23,12 @@ services:
     environment:
       - PORT=8000
       - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres_password}@db:5432/${POSTGRES_DB:-ecu_config}
-      - MOCK_SERIAL=${MOCK_SERIAL:-true}
       - SERIAL_PORT=${SERIAL_PORT:-/dev/ttyUSB0}
     privileged: true
     volumes:
       - /dev:/dev
+      - /dev/pts:/dev/pts
+      - /tmp:/tmp
     ports:
       - "8000:8000"
     depends_on:
