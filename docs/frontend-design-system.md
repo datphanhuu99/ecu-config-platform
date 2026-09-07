@@ -70,7 +70,7 @@ Font chính: **Google Sans** (self-host, 4 weight 400/500/600/700), fallback `sy
 | Nhãn form | 0.85rem / 500, màu `--body-strong` | `.form-group label` |
 | Input/select/button text | 0.85–0.9rem / 400–500 | `.form-control`, `.btn`, `CustomSelect` |
 | Caption/meta/hint | 0.75–0.8rem / 400, màu `--muted` | badge, log time, empty state |
-| Log/byte data | 0.85rem, `--font-mono` | `.log-terminal`, `.badge-hex`, `.cmd-hex` |
+| Log/byte data | 0.85rem, `--font-mono` | `.log-terminal`, `.cmd-hex` |
 
 Không có quy ước UPPERCASE bắt buộc cho nhãn. Chữ hoa chỉ dùng khi giá trị nghiệp vụ vốn là hoa (`CONNECTED`, `TX`, `RX`).
 
@@ -257,17 +257,7 @@ toast.error('Failed to connect');
 
 `.pulse-dot` là chấm tròn 8px, `background: currentColor`, animation `pulse` (nhấp nháy opacity 2s infinite) — kế thừa màu từ `.status-connected` (`--success`) hoặc `.status-disconnected` (`--error`).
 
-### 4.11 Bảng dữ liệu
-
-```tsx
-<div className={cx('table-container')}>
-  <table className={cx('custom-table')}>...</table>
-</div>
-```
-
-`.table-container` bọc ngoài để scroll ngang + bo góc; `.custom-table` chính là bảng, header nền `--surface-soft`, hover row nền `--surface-soft`. Hiện chưa có màn hình nào render bảng thật — class có sẵn trong `global.scss` chờ dùng.
-
-### 4.12 Log console
+### 4.11 Log console
 
 ```tsx
 <div className={cx('log-terminal')}>
@@ -286,11 +276,7 @@ toast.error('Failed to connect');
 
 Riêng CMD code trong dòng log vẫn hiện dạng hex (`toHexString`, khác Command ID ở form nhập giờ đã đổi sang decimal — xem §2.4) vì đây là log kỹ thuật, không phải input.
 
-### 4.13 Badge
-
-`.badge-hex` (nền `--surface-soft`, `--font-mono`, viền `--hairline`) cho giá trị hex; `.badge-info` (không viền) cho thông tin phụ. Cả hai định nghĩa sẵn trong `global.scss` nhưng hiện chưa có nơi nào import/dùng — chờ màn hình cần đến.
-
-### 4.14 Sidebar navigation
+### 4.12 Sidebar navigation
 
 ```tsx
 <button className={cx('sidebar-btn', { active: activeTab === 'dashboard' })}>
@@ -298,13 +284,13 @@ Riêng CMD code trong dòng log vẫn hiện dạng hex (`toHexString`, khác Co
 </button>
 ```
 
-`.sidebar-btn`: nền trong suốt, chữ `--body`; hover → chữ `--ink` + nền `--surface-soft`; `.active` → nền `--ink`, chữ `--on-primary` (đảo hoàn toàn, không chỉ đổi viền). 5 mục cố định trong `App.tsx`: Dashboard, TX Command, RX Command, Sending, Parameters — mỗi mục là 1 trang độc lập, không còn tab con lồng bên trong (xem §4.16 về việc bỏ inner-tabs).
+`.sidebar-btn`: nền trong suốt, chữ `--body`; hover → chữ `--ink` + nền `--surface-soft`; `.active` → nền `--ink`, chữ `--on-primary` (đảo hoàn toàn, không chỉ đổi viền). 5 mục cố định trong `App.tsx`: Dashboard, TX Command, RX Command, Sending, Parameters — mỗi mục là 1 trang độc lập, không còn tab con lồng bên trong (xem §4.14 về việc bỏ inner-tabs).
 
-### 4.15 Header
+### 4.13 Header
 
 `App.tsx` header dùng class trong `App.module.scss` (`.header`, `.header-brand`, `.header-brand-text/-title/-subtitle`, `.header-actions`, `.header-user`, `.header-user-name/-email`, `.header-avatar`, `.theme-toggle`) — không còn inline style, kể cả nút toggle theme (hover xử lý bằng CSS `:hover`, không phải `onMouseEnter`/`onMouseLeave` set style tay).
 
-### 4.16 Payload field card (khối cấu hình field)
+### 4.14 Payload field card (khối cấu hình field)
 
 Component phức hợp nhất trong hệ thống — mỗi payload field render thành **một khối độc lập, gập/mở được**, theo pattern "question package" tham khảo từ một app Q&A cũ (xem SKILL.md §14 — thư mục tham khảo gốc hiện không còn trong repo, ghi chú giữ lại vì pattern vẫn đang áp dụng đúng).
 
@@ -328,7 +314,6 @@ Kéo-thả dùng inline style cho `opacity`/`borderColor`/`boxShadow` runtime (`
 
 - `.app-layout`: flex hàng ngang, `sidebar` (260px cố định) + `.main-content` (flex: 1, scroll dọc, `animation: fadeIn`).
 - `.sidebar`: nền `--sidebar-bg`, bo `--rounded-lg`, shadow nhẹ cố định `0 4px 12px rgba(0,0,0,.12)` (elevation ngoại lệ — sidebar luôn "nổi" so với canvas dù ở theme nào).
-- `.dashboard-grid`: 2 cột `1.2fr 0.8fr`, sập về 1 cột dưới `1024px`.
 - `TxCommandPage`/`SendingPage` dùng pattern "card cột cố định chiều cao, chỉ list bên trong scroll" — xem comment trong `SendingPage.module.scss`/`CmdConfigPage.module.scss` (`min-height: 0` trên card, `flex: 1; overflow-y: auto` trên list con).
 
 ---
@@ -361,7 +346,7 @@ Cột "Consumer" chính là thứ đã mất khi dọn file khỏi vị trí co-
 | CSS chết: `.inner-tabs-navigation`, `.inner-tab-btn`, `@keyframes tabUnderline` | `CmdConfigPage.module.scss` | Còn sót lại từ `CmdConfigPage.tsx` (đã xoá) — không còn `.tsx` nào dùng. An toàn để xoá khi tiện sửa file này. |
 | Tên class không khớp nội dung: `.cmd-hex` | `CmdConfigPage.module.scss`, `SendingPage.module.scss` | Hiện hiển thị Command ID dạng **thập phân** (đổi từ hex — xem §2.4), nhưng tên class vẫn giữ "hex". Không đổi tên ngay vì đang dùng ở nhiều chỗ (rename rủi ro, xem SKILL.md §7) — biết để không hiểu lầm khi đọc code. |
 | `NumberStepper` cho Size không có trần trên | `PayloadFieldCard.tsx` | Chỉ truyền `min={1}`, không truyền `max` — size byte có thể nhập lớn tuỳ ý, `maxValueForSize()` dùng `Math.pow` sẽ tràn `Infinity` với size cực lớn. |
-| Hex hardcode trong `.log-terminal` | `DashboardPage.module.scss` | **Không phải nợ** — chủ đích, xem §2.1/§4.12. Đừng "sửa" thành token đảo theme. |
+| Hex hardcode trong `.log-terminal` | `DashboardPage.module.scss` | **Không phải nợ** — chủ đích, xem §2.1/§4.11. Đừng "sửa" thành token đảo theme. |
 
 **Đã dọn (không còn trong bảng này):** `ecuApi.ts` từng có `sendCustomCommand`/`getPorts` không nơi nào gọi — đã bị xoá khỏi file, không còn là dead code cần theo dõi. `App.tsx` từng có ~40 dòng inline style ở header — đã chuyển hết sang `App.module.scss` (§4.15).
 

@@ -8,6 +8,10 @@ export const ecuApi = {
     return httpClient.get<{success: boolean, status: EcuStatusData}>(`${API_BASE_V1}/ecu/status`);
   },
 
+  getPorts: () => {
+    return httpClient.get<{success: boolean, ports: string[]}>(`${API_BASE_V1}/ecu/ports`);
+  },
+
   connect: (port: string, baudrate: number) => {
     return httpClient.post(`${API_BASE_V1}/ecu/connect`, { port, baudrate });
   },
@@ -16,10 +20,13 @@ export const ecuApi = {
     return httpClient.post(`${API_BASE_V1}/ecu/disconnect`);
   },
 
-  // NOT IMPLEMENTED on the backend yet — there is no /ecu/logs route and no
-  // CommunicationLog table behind it. Left here as the intended contract; wire it
-  // back into DashboardPage once the backend actually serves it.
   getLogs: () => {
     return httpClient.get<CommunicationLog[]>(`${API_BASE_V1}/ecu/logs`);
+  },
+
+  sendCustomCommand: (commandId: number, payload: Record<string, string>) => {
+    return httpClient.post<{ success: boolean; message: string; frame_hex: string }>(
+      `${API_BASE_V1}/ecu/${commandId}/send`, { payload },
+    );
   },
 };

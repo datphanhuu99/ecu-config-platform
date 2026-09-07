@@ -10,8 +10,16 @@ ECU Communication Agent chịu trách nhiệm thiết kế và triển khai lớ
 
 - pyserial.
 - Python dataclass hoặc Pydantic model cho frame.
-- pytest với mock serial.
+- pytest với mock serial **ở tầng unit test** (monkeypatch/fake object trong `backend/tests/`).
 - Logging đầy đủ request/response frame.
+
+> ⚠️ **Không tạo transport giả trong code chạy thật.** Dự án từng có `MockUartClient` + biến
+> `MOCK_SERIAL` chọn transport lúc import — **đã gỡ bỏ**, vì nó khiến đường `UartClient` thật không
+> bao giờ được chạy và còn dựng lên hành vi mà phần cứng không có (bắt lỗi sai baudrate). `uart_manager`
+> giờ luôn là một `UartClient` duy nhất. Muốn chạy khi chưa có mạch thì giả lập **ở tầng cổng**:
+> `socat` tạo cặp PTY (`/tmp/ttyV0` ↔ `/tmp/ttyV1`), backend connect một đầu, một script cục bộ đóng
+> vai ECU ở đầu kia (script này không nằm trong repo). Xem
+> [backend/docs/ecu_communication.md](../../../backend/docs/ecu_communication.md) §1.
 
 ## 3. Cấu trúc module
 
@@ -172,7 +180,7 @@ Cần test:
 - Có timeout chưa?
 - Có checksum chưa nếu protocol yêu cầu?
 - Có parse ACK/NACK chưa?
-- Có mock serial test chưa?
+- Có mock serial test ở tầng unit test chưa? (KHÔNG thêm transport giả vào code chạy thật — xem §2)
 - Có log raw frame an toàn chưa?
 - Có tránh gửi raw payload chưa?
 - Có tránh retry command nguy hiểm chưa?

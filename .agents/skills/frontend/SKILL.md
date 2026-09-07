@@ -234,7 +234,80 @@ When user submit form
 Then nút submit bị disabled hoặc hiển thị validation error
 ```
 
-## 11. Checklist frontend
+## 11. Kết nối ECU (đặc thù dự án — đọc trước khi sửa)
+
+### 11.1 Một nguồn trạng thái duy nhất
+
+Toàn bộ trạng thái đường UART nằm ở `useEcuConnection` (hook) và được bơm xuống cây component qua
+`EcuConnectionProvider` (`src/contexts/EcuConnectionContext.tsx`), mount ở `main.tsx`.
+
+- Component **không** gọi `ecuApi.getStatus()` trực tiếp; dùng `useEcuConnectionContext()`.
+- Hook poll `GET /api/v1/ecu/status` mỗi 2 giây. **Chỉ một provider** → chỉ một poller. Đừng gọi
+  `useEcuConnection()` lần thứ hai ở component khác, sẽ sinh thêm poller và trạng thái lệch nhau.
+- Header (`App.tsx`) hiện pill trạng thái, màn hình **Parameters** điều khiển connect/disconnect —
+  cả hai đọc cùng một context.
+
+### 11.2 Không có "mock mode"
+
+Backend chỉ có **một** transport: `UartClient` + pyserial nói với cổng serial thật. `MOCK_SERIAL` và
+`MockUartClient` **đã bị gỡ bỏ**, `ecuApi.updateMockSettings()` cũng đã xoá (endpoint chưa từng tồn
+tại). **Đừng thêm lại toggle mock, delay giả hay error-rate giả vào UI.**
+
+Muốn chạy khi chưa có mạch: giả lập ở tầng cổng bằng `socat` + một script ECU cục bộ (không nằm
+trong repo). Với frontend thì đó chỉ là một cổng serial bình thường — gõ `/tmp/ttyV0` vào ô
+**"Connect to a port manually"**.
+
+### 11.3 Danh sách port
+
+`GET /api/v1/ecu/ports` chỉ trả về cổng OS enumerate được. Cổng ảo (PTY của socat), adapter từ xa,
+`socket://` — đều **không** nằm trong đó. Vì vậy UI có 2 đường vào và cả hai đều bắt buộc:
+
+1. Danh sách quét được + nút **Refresh**.
+2. Ô nhập tay **"Connect to a port manually"**.
+
+Port connect thành công được nhớ vào `localStorage` (`ecu.saved-ports`), kèm baudrate theo từng port
+(`ecu.port-baudrates`) — vì mỗi ECU chạy ở một tốc độ cố định, baudrate thuộc về **cổng**, không phải
+thuộc về màn hình. Port đã nhớ nhưng không quét thấy hiển thị nhãn `Saved · … · not detected`.
+
+### 11.4 Những gì UI **không** được hứa
+
+- **Connect thành công ≠ ECU đúng ở đầu dây.** `serial.Serial()` mở cổng được là thành công, kể cả
+  khi baudrate sai hoàn toàn. Đừng viết copy kiểu "ECU ready" hay tự suy ra tình trạng mạch từ
+  `status.connected`.
+- **Gửi lệnh trả 200 ≠ ECU đã nhận.** Chưa có spec ACK/NACK, backend không chờ phản hồi. Toast phải
+  nói đúng nghĩa ("Command sent"), không nói "ECU accepted".
+- Vì vậy các state `CONFIGURING / SUCCESS / FAILED / TIMEOUT` ở §4 **chưa** triển khai được đầy đủ —
+  chỉ hiện `CONNECTED` / `DISCONNECTED` và kết quả HTTP của lệnh gửi.
+
+### 11.5 Hành động phá trạng thái phải hỏi trước
+
+Connect sang cổng khác trong khi đang có link mở sẽ ngắt ECU hiện tại → `PortList` bật
+`ConfirmDialog` "Switch port?". Mọi hành động cắt link/ghi đè cấu hình mới cũng phải theo pattern này.
+
+## 12. RX Command — trạng thái hiện tại
+
+Màn hình **RX Command** (`components/configure/ReceivingCommandConfig.tsx`) đã dựng xong phần UI và
+gọi `/api/v1/rx-commands` qua `api/rxCommandApi.ts`, nhưng **backend chưa triển khai** nhóm endpoint
+này. Mọi thao tác lưu/sửa/xoá sẽ nhận **404** — đây là việc còn thiếu ở backend, không phải bug UI.
+
+Model dữ liệu (`types/index.ts`) khác chiều TX, đừng dùng nhầm:
+
+| | TX (`Payload`) | RX (`RxPayload`) |
+|---|---|---|
+| Kích thước | `size` bắt buộc, tính bằng **byte**, nằm trên chính payload | `size` chỉ có khi `type = INPUT`; khi `SELECT` thì kích thước nằm ở **từng option** |
+| Option | `PayloadOption` = cặp `name` + `value` (giá trị gửi đi) | `RxPayloadOption` = `name` + `size` (byte) + danh sách `bits` |
+| Mức bit | không có | `RxPayloadOptionBit` = `name` + `start_bit` (0-based) + `length` (số bit) |
+
+Quy tắc khi làm tiếp:
+
+- Giữ đúng nguyên tắc **data-driven**: cách bóc byte/bit đọc từ cấu hình, **không** hardcode trong
+  component (xem `CLAUDE.md`).
+- Tách phần dựng form field/option ra component riêng như TX đang làm
+  (`RxPayloadFieldCard.tsx`, `RxPayloadOptionRow.tsx`) — đừng nhồi hết vào `ReceivingCommandConfig`.
+- Validate tổng số bit của một option không vượt quá `size * 8` (đã có helper `bitCapacityOf` trong
+  `RxPayloadOptionRow.tsx`); backend vẫn phải validate lại.
+
+## 13. Checklist frontend
 
 - Các components có thể tái sử dụng và chỉ dùng cho một mục đích duy nhất.
 - Logic API được tập trung hóa trong các dịch vụ/hook.
@@ -248,6 +321,9 @@ Then nút submit bị disabled hoặc hiển thị validation error
 - Có loading/error/success state chưa?
 - Các thông tin bí mật không có trong mã nguồn giao diện người dùng.
 - Có test case chưa?
+- Trạng thái kết nối lấy từ `useEcuConnectionContext()` chứ không tự poll thêm chưa? (§11.1)
+- Có vô tình thêm lại "mock mode" vào UI không? (§11.2 — không được)
+- Copy có hứa quá điều backend đảm bảo được không? (§11.4)
 
 ---
 ---
@@ -413,7 +489,6 @@ Danh sách đầy đủ (props, variant, class) ở [docs/frontend-design-system
 | Trạng thái rỗng của list | `.list-empty` (+ `.italic` khi là câu gợi ý) | `global.scss` |
 | Chữ phụ / mờ | `.muted-text` | `global.scss` |
 | Pill trạng thái | `.status-pill` + `.status-connected`/`.status-disconnected` | `global.scss` |
-| Bảng | `.table-container` + `.custom-table` | `global.scss` |
 | Log console | `.log-terminal` + `.log-entry` + `.log-dir.log-tx`/`.log-dir.log-rx` | `global.scss` + `DashboardPage.module.scss` (xem §D2) |
 
 `CustomSelect` khác với ghi chú cũ trong Q&A/§D14 (bản trước dùng `<select>` gốc) — **đã đổi sang dropdown tự dựng** vì cần kiểm soát style trên cả hai theme và style option list. Khi thêm dropdown mới, tái dùng `CustomSelect`, không viết `<select>` gốc mới.
@@ -560,4 +635,3 @@ Khi thêm component mới, tra §D6/§D2 trước; chỉ mở DESIGN*.md để t
 - Dropdown chọn loại đổi hẳn khối con bên dưới: `handleQuestionTypeChange` → `PayloadFieldCard.handleTypeChange`
 - Đổi sang loại SELECT thì **mở sẵn một dòng option**: `PayloadFieldCard.handleTypeChange` chèn `{ name: '', value: '' }` đầu tiên
 - Chặn xoá phần tử cuối cùng của danh sách bắt buộc
-

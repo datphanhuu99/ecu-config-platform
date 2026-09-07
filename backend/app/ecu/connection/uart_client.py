@@ -73,4 +73,29 @@ class UartClient:
                 logger.error(f"Error sending frame: {e}")
                 raise e
 
+    def receive_frame(self):
+        """
+        Drain one 0x00-terminated frame that the ECU already put on the line.
+
+        Never waits for a reply that may not come: the ACK/NACK protocol is not
+        specified yet, so this only surfaces bytes already sitting in the RX
+        buffer and returns None when the line is quiet.
+        """
+        with self._lock:
+            if not self.serial_conn or not self.serial_conn.is_open:
+                return None
+            if self.serial_conn.in_waiting == 0:
+                return None
+            try:
+                frame = self.serial_conn.read_until(b'\x00')
+            except Exception as e:
+                self.error_count += 1
+                self.last_updated = datetime.now()
+                logger.error(f"Error reading frame: {e}")
+                raise e
+            return frame or None
+
+
+# One UART link per backend process: the port stays open across requests, so
+# every caller shares this instance.
 uart_manager = UartClient()

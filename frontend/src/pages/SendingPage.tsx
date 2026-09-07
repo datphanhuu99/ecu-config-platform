@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { commandApi } from '../api/commandApi';
+import { ecuApi } from '../api/ecuApi';
 import { useCommands } from '../hooks/useCommands';
+import { useEcuConnectionContext } from '../contexts/EcuConnectionContext';
 import { TxCommand, TxCommandWithPayloads } from '../types';
 import { Send, MousePointerClick, Zap, Search, Info } from 'lucide-react';
 import { CustomSelect } from '../components/common/CustomSelect';
@@ -16,9 +18,11 @@ const cx = classNames.bind(styles);
 
 export const SendingPage: React.FC = () => {
   const { commands, fetchCommands } = useCommands();
+  const { status } = useEcuConnectionContext();
   const [selectedCmd, setSelectedCmd] = useState<TxCommandWithPayloads | null>(null);
   const [overrides, setOverrides] = useState<Record<number, string>>({});
   const [searchQuery, setSearchQuery] = useState('');
+  const [isSending, setIsSending] = useState(false);
 
   useEffect(() => {
     fetchCommands();
@@ -48,16 +52,32 @@ export const SendingPage: React.FC = () => {
 
   const sortedPayloads = selectedCmd ? [...selectedCmd.payloads].sort((a, b) => a.sequence - b.sequence) : [];
 
-  const handleSendPreview = () => {
+  const handleSend = async () => {
     if (!selectedCmd) return;
 
+    // Catch bad values before they reach the wire — the same rules the backend enforces.
     const result = buildTxFrame(selectedCmd, overrides);
     if (!result.ok) {
       toast.error(result.error);
       return;
     }
 
-    toast.info(`TX → ${result.frame.match(/.{1,2}/g)?.join(' ')}`, { autoClose: 8000 });
+    // The API keys the payload by field name, while the form keys it by field id.
+    const payload: Record<string, string> = {};
+    sortedPayloads.forEach(p => {
+      if (p.id) payload[p.name] = overrides[p.id] ?? '';
+    });
+
+    setIsSending(true);
+    try {
+      const res = await ecuApi.sendCustomCommand(selectedCmd.id, payload);
+      // Report the frame the backend actually wrote, COBS included.
+      toast.success(`TX → ${res.data.frame_hex.match(/.{1,2}/g)?.join(' ')}`, { autoClose: 8000 });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to send command'));
+    } finally {
+      setIsSending(false);
+    }
   };
 
   const filteredCommands = commands.filter(c => {
@@ -159,12 +179,19 @@ export const SendingPage: React.FC = () => {
               )}
             </div>
 
-            <div className={cx('send-note')}>
-              Backend UART layer isn't implemented yet — this previews the frame that would be sent.
-            </div>
+            {!status?.connected && (
+              <div className={cx('send-note')}>
+                No open port — connect to one on the Parameters screen first.
+              </div>
+            )}
 
-            <button className={cx('btn', 'btn-primary', 'btn-send')} onClick={handleSendPreview} title="Preview the frame that would be sent to the ECU">
-              <Send size={18} /> Send to ECU
+            <button
+              className={cx('btn', 'btn-primary', 'btn-send')}
+              onClick={handleSend}
+              disabled={isSending || !status?.connected}
+              title={status?.connected ? 'Send this command to the ECU' : 'Connect to a port first'}
+            >
+              <Send size={18} /> {isSending ? 'Sending…' : 'Send to ECU'}
             </button>
           </div>
         )}
