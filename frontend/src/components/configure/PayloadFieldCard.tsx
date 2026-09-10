@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Plus, Trash2, ChevronDown, GripVertical } from 'lucide-react';
-import { PayloadType } from '../../types';
+import { TxPayloadType } from '../../types';
 import { PayloadOptionRow, OptionForm } from './PayloadOptionRow';
 import { CustomSelect } from '../common/CustomSelect';
 import { NumberStepper } from '../common/NumberStepper';
@@ -32,7 +32,7 @@ export const PayloadFieldCard: React.FC<PayloadFieldCardProps> = ({ field, index
   const [collapsed, setCollapsed] = useState(false);
   const size = parseInt(field.size, 10) || 1;
 
-  const handleTypeChange = (newType: PayloadType) => {
+  const handleTypeChange = (newType: TxPayloadType) => {
     if (newType === 'SELECT' && field.options.length === 0) {
       onChange({ type: newType, options: [{ name: '', value: '' }] });
     } else {
@@ -102,7 +102,7 @@ export const PayloadFieldCard: React.FC<PayloadFieldCardProps> = ({ field, index
             <label>Type</label>
             <CustomSelect
               value={field.type}
-              onChange={v => handleTypeChange(v as PayloadType)}
+              onChange={v => handleTypeChange(v as TxPayloadType)}
               options={[{ label: 'INPUT', value: 'INPUT' }, { label: 'SELECT', value: 'SELECT' }]}
             />
           </div>

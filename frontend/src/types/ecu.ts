@@ -1,7 +1,7 @@
 export interface CommunicationLog {
   id: number;
   direction: 'TX' | 'RX';
-  command_id: number;
+  opcode: number;
   raw_bytes: string;
   parsed_data: string | null;
   timestamp: string;

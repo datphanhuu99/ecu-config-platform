@@ -47,9 +47,9 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({ value, onChange, opt
       {open && !disabled && (
         <ul className={cx('options')}>
           {options.length === 0 && <li className={cx('empty')}>No options</li>}
-          {options.map(opt => (
+          {options.map((opt, index) => (
             <li
-              key={opt.value}
+              key={`${opt.value}-${index}`}
               className={cx('option', { selected: opt.value === value })}
               onClick={() => { onChange(opt.value); setOpen(false); }}
             >

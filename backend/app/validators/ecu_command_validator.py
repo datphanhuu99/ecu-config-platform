@@ -1,9 +1,9 @@
 from fastapi import HTTPException, status
-from app.models.tx_command import Payload, PayloadType
+from app.models.tx_command import TxPayload, TxPayloadType
 
 class EcuCommandValidator:
     @staticmethod
-    def validate_send_payload(payload_meta: Payload, payload_value: any) -> int:
+    def validate_send_payload(payload_meta: TxPayload, payload_value: any) -> int:
         if payload_value is None:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST, 
@@ -18,7 +18,7 @@ class EcuCommandValidator:
                 detail=f"Invalid value for '{payload_meta.name}'. Must be an integer."
             )
 
-        if payload_meta.type == PayloadType.SELECT:
+        if payload_meta.type == TxPayloadType.SELECT:
             valid_values = []
             for opt in payload_meta.options:
                 try:

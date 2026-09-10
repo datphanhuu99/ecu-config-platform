@@ -1,6 +1,5 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Literal, Optional, List, Dict, Union
-from pydantic import Field
 from datetime import datetime
 
 class EcuConnectRequest(BaseModel):
@@ -28,7 +27,7 @@ class EcuPayloadSendRequest(BaseModel):
 class EcuLogEntry(BaseModel):
     id: int
     direction: Literal["TX", "RX"]
-    command_id: int
+    opcode: int
     raw_bytes: str
     parsed_data: Optional[str] = None
     timestamp: datetime

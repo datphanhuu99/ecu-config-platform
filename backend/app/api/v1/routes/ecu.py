@@ -28,7 +28,7 @@ def connect(req: EcuConnectRequest):
 def disconnect():
     return EcuService.disconnect()
 
-@router.post("/{command_id}/send")
-def send_command(command_id: int, request: EcuPayloadSendRequest, db: Session = Depends(get_session)):
+@router.post("/{id}/send")
+def send_command(id: int, request: EcuPayloadSendRequest, db: Session = Depends(get_session)):
     """Assemble payload, build frame and send via UART."""
-    return EcuService.send_command_to_ecu(db, command_id, request)
+    return EcuService.send_command_to_ecu(db, id, request)

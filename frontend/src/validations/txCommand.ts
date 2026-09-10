@@ -1,14 +1,14 @@
 import { z } from 'zod';
 import { maxValueForSize } from '../utils/hexUtils';
-import { Payload } from '../types';
+import { TxPayload } from '../types';
 
 /** Payload values are entered as plain decimal strings (inputs filter to digits). */
 const DECIMAL_RE = /^[0-9]+$/;
 
-/** CMD occupies exactly 1 byte in the UART frame. */
-export const MAX_COMMAND_ID = 255;
+/** CMD opcode occupies exactly 1 byte in the UART frame. */
+export const MAX_OPCODE = 255;
 
-export const normalizeCommandId = (raw: string): string => raw.replace(/\s+/g, '');
+export const normalizeOpcode = (raw: string): string => raw.replace(/\s+/g, '');
 
 const payloadOptionBaseSchema = z.object({
   id: z.number().optional(),
@@ -51,12 +51,23 @@ export const payloadFieldSchema = payloadFieldBaseSchema.superRefine((field, ctx
       return;
     }
 
-    const seenValues = new Set<number>();
+    const seenNames = new Set<string>();
     for (const [i, option] of field.options.entries()) {
-      if (!option.name.trim()) {
+      const trimmedName = option.name.trim();
+      if (!trimmedName) {
         addIssue(`Field "${field.name}" has an option with empty Name.`, ['options', i, 'name']);
         return;
       }
+      const lowerName = trimmedName.toLowerCase();
+      if (seenNames.has(lowerName)) {
+        addIssue(
+          `Option "${option.name}" in field "${field.name}" is duplicated. Option names must be unique within a field.`,
+          ['options', i, 'name'],
+        );
+        return;
+      }
+      seenNames.add(lowerName);
+
       if (!DECIMAL_RE.test(option.value)) {
         addIssue(`Option "${option.name}" in field "${field.name}" must be a decimal number.`, ['options', i, 'value']);
         return;
@@ -69,14 +80,6 @@ export const payloadFieldSchema = payloadFieldBaseSchema.superRefine((field, ctx
         );
         return;
       }
-      if (seenValues.has(value)) {
-        addIssue(
-          `Option "${option.name}" in field "${field.name}" has a duplicate value ${value}. Option values must be unique within a field.`,
-          ['options', i, 'value'],
-        );
-        return;
-      }
-      seenValues.add(value);
     }
     return;
   }
@@ -100,26 +103,37 @@ export const payloadFieldSchema = payloadFieldBaseSchema.superRefine((field, ctx
  */
 export const txCommandFormSchema = z.object({
   name: z.string().trim().min(1, 'Please enter a Command Name.'),
-  idInput: z
-    .string()
-    .refine(raw => {
-      const id = normalizeCommandId(raw);
-      return id !== '' && DECIMAL_RE.test(id) && parseInt(id, 10) <= MAX_COMMAND_ID;
-    }, `Invalid Command ID (must be a decimal number between 0 and ${MAX_COMMAND_ID}).`),
+  opcode: z.string().refine(raw => {
+                                const code = normalizeOpcode(raw);
+                                return code !== '' && DECIMAL_RE.test(code) && parseInt(code, 10) <= MAX_OPCODE;
+                              }, `Invalid Opcode (must be a decimal number between 0 and ${MAX_OPCODE}).`),
   fields: z.array(payloadFieldSchema),
+}).superRefine((val, ctx) => {
+  const seenNames = new Set<string>();
+  for (let i = 0; i < val.fields.length; i++) {
+    const fName = val.fields[i].name.trim().toLowerCase();
+    if (fName && seenNames.has(fName)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `Duplicate payload name found: "${val.fields[i].name}". Payload names must be unique within a command.`,
+        path: ['fields', i, 'name'],
+      });
+      return;
+    }
+    if (fName) seenNames.add(fName);
+  }
 });
 
 /**
  * Value a user supplies for one payload field on the Sending screen. Built per
  * payload because the ceiling depends on that payload's byte size.
  */
-export const payloadValueSchema = (payload: Payload) => {
+export const payloadValueSchema = (payload: TxPayload) => {
   const max = maxValueForSize(payload.size);
   const message = `Invalid value for "${payload.name}" — must be 0-${max}.`;
-  return z
-    .string()
-    .regex(DECIMAL_RE, message)
-    .refine(value => Number(value) <= max, message);
+  return z.string()
+          .regex(DECIMAL_RE, message)
+          .refine(value => Number(value) <= max, message);
 };
 
 /**

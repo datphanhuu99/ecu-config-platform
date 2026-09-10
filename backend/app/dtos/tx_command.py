@@ -1,62 +1,71 @@
 from pydantic import BaseModel, Field
 from typing import List, Optional
-from app.models.tx_command import PayloadType
+from app.models.tx_command import TxPayloadType
+
 
 # ==========================================
-# PayloadOption DTOs
+# TxPayloadOption DTOs
 # ==========================================
-class PayloadOptionCreate(BaseModel):
+class TxPayloadOptionCreate(BaseModel):
     id: Optional[int] = Field(default=None, description="Optional ID for updating existing option")
     name: str = Field(..., description="Display name for the UI")
     value: str = Field(..., description="Actual value to be parsed and sent (e.g. '125000' or '1')")
-    # payload_id is omitted here because backend will automatically assign it when saving nested data
 
-class PayloadOptionRead(BaseModel):
+
+class TxPayloadOptionRead(BaseModel):
     id: int
     name: str
     value: str
     payload_id: int
 
+
 # ==========================================
-# Payload DTOs
+# TxPayload DTOs
 # ==========================================
-class PayloadCreate(BaseModel):
+class TxPayloadCreate(BaseModel):
     id: Optional[int] = Field(default=None, description="Optional ID for updating existing payload")
     name: str
     size: int = Field(..., gt=0, description="Size in bytes")
     description: Optional[str] = None
-    type: PayloadType
+    type: TxPayloadType
     value: Optional[str] = None
-    options: List[PayloadOptionCreate] = []
+    options: List[TxPayloadOptionCreate] = []
 
-class PayloadRead(BaseModel):
+
+class TxPayloadRead(BaseModel):
     id: int
     name: str
     sequence: int
     size: int
     description: Optional[str] = None
-    type: PayloadType
+    type: TxPayloadType
     value: Optional[str] = None
     tx_command_id: int
 
-class PayloadReadWithOptions(PayloadRead):
-    options: List[PayloadOptionRead] = []
+
+class TxPayloadReadWithOptions(TxPayloadRead):
+    options: List[TxPayloadOptionRead] = []
+
 
 # ==========================================
 # TxCommand DTOs
 # ==========================================
 class TxCommandCreate(BaseModel):
-    id: int = Field(..., description="ID of the command set by user")
+    opcode: int = Field(..., ge=0, le=255, description="Opcode byte (0-255 / 0x00-0xFF)")
     name: str
     description: Optional[str] = None
 
+
 class TxCommandCreateWithPayloads(TxCommandCreate):
-    payloads: List[PayloadCreate] = []
+    payloads: List[TxPayloadCreate] = []
+
 
 class TxCommandRead(BaseModel):
     id: int
+    opcode: int
     name: str
     description: Optional[str] = None
 
+
 class TxCommandReadWithPayloads(TxCommandRead):
-    payloads: List[PayloadReadWithOptions] = []
+    payloads: List[TxPayloadReadWithOptions] = []

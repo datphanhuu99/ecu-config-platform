@@ -1,5 +1,5 @@
 from fastapi import HTTPException, status
-from app.models.tx_command import PayloadType
+from app.models.tx_command import TxPayloadType
 
 class TxCommandValidator:
     @staticmethod
@@ -20,8 +20,8 @@ class TxCommandValidator:
         for p in payloads:
             max_value = (1 << (p.size * 8)) - 1     # Calculate max unsigned integer for the given byte size
             
-            if p.type == PayloadType.SELECT:
-                seen_values = set()
+            if p.type == TxPayloadType.SELECT:
+                seen_names = set()
                 for opt in p.options:
                     try:
                         # Force purely decimal input validation
@@ -35,14 +35,21 @@ class TxCommandValidator:
                                     f"Must be an unsigned integer between 0 and {max_value} (size: {p.size} bytes)."
                         )
 
-                    if val in seen_values:
+                    opt_name_key = opt.name.strip().lower() if opt.name else ""
+                    if not opt_name_key:
                         raise HTTPException(
                             status_code=status.HTTP_400_BAD_REQUEST,
-                            detail=f"Duplicate value '{opt.value}' found in payload '{p.name}'. "
-                                    f"Option values must be unique within a payload."
+                            detail=f"Option name in payload '{p.name}' cannot be empty."
                         )
-                    seen_values.add(val)
-            elif p.type == PayloadType.INPUT and getattr(p, "value", None) is not None:
+
+                    if opt_name_key in seen_names:
+                        raise HTTPException(
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                            detail=f"Duplicate option name '{opt.name}' found in payload '{p.name}'. "
+                                    f"Option names must be unique within a payload."
+                        )
+                    seen_names.add(opt_name_key)
+            elif p.type == TxPayloadType.INPUT and getattr(p, "value", None) is not None and str(p.value).strip() != "":
                 try:
                     # Force purely decimal input validation
                     val = int(p.value)

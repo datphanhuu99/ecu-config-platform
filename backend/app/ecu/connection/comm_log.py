@@ -22,7 +22,7 @@ class CommunicationLogBuffer:
     def append(
         self,
         direction: str,
-        command_id: int,
+        opcode: int,
         raw_bytes: str,
         parsed_data: Optional[str] = None,
     ) -> Dict:
@@ -30,7 +30,7 @@ class CommunicationLogBuffer:
             entry = {
                 "id": self._next_id,
                 "direction": direction,
-                "command_id": command_id,
+                "opcode": opcode,
                 "raw_bytes": raw_bytes,
                 "parsed_data": parsed_data,
                 "timestamp": datetime.now(),

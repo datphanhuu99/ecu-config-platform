@@ -265,7 +265,7 @@ toast.error('Failed to connect');
     <div className={cx('log-entry')}>
       <span className={cx('log-time')}>[{time}]</span>
       <span className={cx('log-dir', `log-${log.direction.toLowerCase()}`)}>{log.direction}</span>
-      <span>CMD: 0x{toHexString(log.command_id, 2)}</span>
+      <span>CMD: 0x{toHexString(log.opcode, 2)}</span>
       <span className={cx('log-data')}>{log.raw_bytes}</span>
     </div>
   ))}
