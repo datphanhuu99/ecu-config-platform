@@ -51,12 +51,23 @@ export const payloadFieldSchema = payloadFieldBaseSchema.superRefine((field, ctx
       return;
     }
 
-    const seenValues = new Set<number>();
+    const seenNames = new Set<string>();
     for (const [i, option] of field.options.entries()) {
-      if (!option.name.trim()) {
+      const trimmedName = option.name.trim();
+      if (!trimmedName) {
         addIssue(`Field "${field.name}" has an option with empty Name.`, ['options', i, 'name']);
         return;
       }
+      const lowerName = trimmedName.toLowerCase();
+      if (seenNames.has(lowerName)) {
+        addIssue(
+          `Option "${option.name}" in field "${field.name}" is duplicated. Option names must be unique within a field.`,
+          ['options', i, 'name'],
+        );
+        return;
+      }
+      seenNames.add(lowerName);
+
       if (!DECIMAL_RE.test(option.value)) {
         addIssue(`Option "${option.name}" in field "${field.name}" must be a decimal number.`, ['options', i, 'value']);
         return;
@@ -69,14 +80,6 @@ export const payloadFieldSchema = payloadFieldBaseSchema.superRefine((field, ctx
         );
         return;
       }
-      if (seenValues.has(value)) {
-        addIssue(
-          `Option "${option.name}" in field "${field.name}" has a duplicate value ${value}. Option values must be unique within a field.`,
-          ['options', i, 'value'],
-        );
-        return;
-      }
-      seenValues.add(value);
     }
     return;
   }

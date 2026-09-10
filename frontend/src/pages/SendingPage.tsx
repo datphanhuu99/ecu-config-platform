@@ -21,6 +21,7 @@ export const SendingPage: React.FC = () => {
   const { status } = useEcuConnectionContext();
   const [selectedCmd, setSelectedCmd] = useState<TxCommandWithPayloads | null>(null);
   const [overrides, setOverrides] = useState<Record<number, string>>({});
+  const [selectedOptionNames, setSelectedOptionNames] = useState<Record<number, string>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [isSending, setIsSending] = useState(false);
 
@@ -34,13 +35,18 @@ export const SendingPage: React.FC = () => {
       const full = res.data;
       setSelectedCmd(full);
       const initialOverrides: Record<number, string> = {};
+      const initialOptionNames: Record<number, string> = {};
       full.payloads.forEach(p => {
         if (!p.id) return;
-        initialOverrides[p.id] = p.type === 'INPUT'
-          ? (p.value || '')
-          : (p.options[0]?.value || '');
+        if (p.type === 'INPUT') {
+          initialOverrides[p.id] = p.value || '';
+        } else {
+          initialOverrides[p.id] = p.options[0]?.value || '';
+          initialOptionNames[p.id] = p.options[0]?.name || '';
+        }
       });
       setOverrides(initialOverrides);
+      setSelectedOptionNames(initialOptionNames);
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to load command details.'));
     }
@@ -169,9 +175,15 @@ export const SendingPage: React.FC = () => {
                   <div className={cx('override-val')}>
                     {p.type === 'SELECT' ? (
                       <CustomSelect
-                        value={p.id ? overrides[p.id] ?? '' : ''}
-                        onChange={v => p.id && handleOverrideChange(p.id, v)}
-                        options={p.options.map(o => ({ label: o.name, value: o.value }))}
+                        value={p.id ? (selectedOptionNames[p.id] ?? p.options[0]?.name ?? '') : ''}
+                        onChange={optName => {
+                          const pid = p.id;
+                          if (!pid) return;
+                          setSelectedOptionNames(prev => ({ ...prev, [pid]: optName }));
+                          const opt = p.options.find(o => o.name === optName);
+                          if (opt) handleOverrideChange(pid, opt.value);
+                        }}
+                        options={p.options.map(o => ({ label: o.name, value: o.name }))}
                       />
                     ) : (
                       <input
