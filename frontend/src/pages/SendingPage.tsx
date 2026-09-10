@@ -8,7 +8,7 @@ import { TxCommand, TxCommandWithPayloads } from '../types';
 import { Send, MousePointerClick, Zap, Search, Info } from 'lucide-react';
 import { CustomSelect } from '../components/common/CustomSelect';
 import { Tooltip } from '../components/common/Tooltip';
-import { maxValueForSize } from '../utils/hexUtils';
+import { maxValueForSize, toHexString } from '../utils/hexUtils';
 import { buildTxFrame } from '../utils/frameBuilder';
 import { getErrorMessage } from '../utils/errorUtils';
 import classNames from 'classnames/bind';
@@ -82,7 +82,13 @@ export const SendingPage: React.FC = () => {
 
   const filteredCommands = commands.filter(c => {
     const q = searchQuery.toLowerCase();
-    return c.name.toLowerCase().includes(q) || (c.description && c.description.toLowerCase().includes(q));
+    return (
+      c.name.toLowerCase().includes(q) ||
+      (c.description && c.description.toLowerCase().includes(q)) ||
+      c.opcode.toString().includes(q) ||
+      toHexString(c.opcode, 2).toLowerCase().includes(q.replace(/^0x/, '')) ||
+      c.id.toString().includes(q)
+    );
   });
 
   return (
@@ -112,7 +118,7 @@ export const SendingPage: React.FC = () => {
               <div className={cx('cmd-name')}>{c.name}</div>
               {c.description && <div className={cx('cmd-desc')}>{c.description}</div>}
               <div className={cx('cmd-meta')}>
-                ID: <span className={cx('cmd-hex')}>{c.id}</span>
+                Opcode: <span className={cx('cmd-hex')}>0x{toHexString(c.opcode, 2)}</span>
               </div>
             </div>
           ))}
@@ -123,7 +129,7 @@ export const SendingPage: React.FC = () => {
         </div>
       </div>
 
-      {/* RIGHT COLUMN: Payload preview (read-only — no send backend yet) */}
+      {/* RIGHT COLUMN: Execute Command & Send to ECU */}
       <div className={cx('card', 'execute-card')}>
         <h2 className={cx('card-title')}><Zap size={20} /> Execute Command</h2>
 
@@ -135,7 +141,12 @@ export const SendingPage: React.FC = () => {
         ) : (
           <div className={cx('execute-body')}>
             <div className={cx('cmd-summary')}>
-              <h3 className={cx('cmd-summary-title')}>{selectedCmd.name}</h3>
+              <h3 className={cx('cmd-summary-title')}>
+                {selectedCmd.name}{' '}
+                <span style={{ fontSize: '0.8em', opacity: 0.75, fontWeight: 'normal' }}>
+                  (Opcode: 0x{toHexString(selectedCmd.opcode, 2)})
+                </span>
+              </h3>
               <div className={cx('cmd-summary-desc')}>
                 {selectedCmd.description || 'No description provided for this command.'}
               </div>

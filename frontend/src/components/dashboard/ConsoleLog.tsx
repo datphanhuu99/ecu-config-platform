@@ -20,7 +20,7 @@ export const ConsoleLog: React.FC<Props> = ({ logs }) => {
           <div key={log.id} className={cx('log-entry')}>
             <span className={cx('log-time')}>[{new Date(log.timestamp).toLocaleTimeString()}]</span>{' '}
             <span className={cx('log-dir', `log-${log.direction.toLowerCase()}`)}>{log.direction}</span>{' '}
-            <span>CMD: 0x{toHexString(log.command_id, 2)}</span>{' '}
+            <span>CMD: 0x{toHexString(log.opcode, 2)}</span>{' '}
             <span className={cx('log-data')}>{log.raw_bytes}</span>
           </div>
         ))}

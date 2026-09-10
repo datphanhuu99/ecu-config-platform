@@ -24,9 +24,9 @@ export const ecuApi = {
     return httpClient.get<CommunicationLog[]>(`${API_BASE_V1}/ecu/logs`);
   },
 
-  sendCustomCommand: (commandId: number, payload: Record<string, string>) => {
+  sendCustomCommand: (id: number, payload: Record<string, string>) => {
     return httpClient.post<{ success: boolean; message: string; frame_hex: string }>(
-      `${API_BASE_V1}/ecu/${commandId}/send`, { payload },
+      `${API_BASE_V1}/ecu/${id}/send`, { payload },
     );
   },
 };

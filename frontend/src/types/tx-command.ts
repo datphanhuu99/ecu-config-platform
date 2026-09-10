@@ -1,35 +1,36 @@
-export type PayloadType = 'SELECT' | 'INPUT';
+export type TxPayloadType = 'SELECT' | 'INPUT';
 
-export interface PayloadOption {
+export interface TxPayloadOption {
   id?: number;
   name: string;
   value: string; // decimal string, e.g. "1"
 }
 
-export interface Payload {
+export interface TxPayload {
   id?: number;
   name: string;
   sequence: number;
   size: number;
   description?: string | null;
-  type: PayloadType;
+  type: TxPayloadType;
   value?: string | null; // default value when type = INPUT, decimal string
-  options: PayloadOption[];
+  options: TxPayloadOption[];
 }
 
 export interface TxCommand {
-  id: number; // this IS the CMD code, user-assigned
+  id: number; // Database Primary Key (auto-increment)
+  opcode: number; // Opcode byte (0-255, user-assigned)
   name: string;
   description?: string | null;
 }
 
 export interface TxCommandWithPayloads extends TxCommand {
-  payloads: Payload[];
+  payloads: TxPayload[];
 }
 
 export interface TxCommandCreatePayload {
-  id: number;
+  opcode: number;
   name: string;
   description?: string | null;
-  payloads: Payload[];
+  payloads: TxPayload[];
 }

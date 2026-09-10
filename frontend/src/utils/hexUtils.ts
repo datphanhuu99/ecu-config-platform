@@ -6,13 +6,12 @@ export const calculateCrc16 = (dataHex: string): number => {
 
   const bytes = cleanHex.match(/.{1,2}/g)?.map(b => parseInt(b, 16)) || [];
   for (const byte of bytes) {
-    crc ^= byte;
+    crc ^= (byte << 8);
     for (let i = 0; i < 8; i++) {
-      if ((crc & 1) !== 0) {
-        crc >>= 1;
-        crc ^= 0xA001;
+      if ((crc & 0x8000) !== 0) {
+        crc = ((crc << 1) ^ 0x1021) & 0xFFFF;
       } else {
-        crc >>= 1;
+        crc = (crc << 1) & 0xFFFF;
       }
     }
   }

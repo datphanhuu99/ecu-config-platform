@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Plus, Trash2, ChevronDown, GripVertical } from 'lucide-react';
-import { PayloadType } from '../../types';
+import { RxPayloadType } from '../../types';
 import { RxPayloadOptionRow, RxOptionForm } from './RxPayloadOptionRow';
 import { CustomSelect } from '../common/CustomSelect';
 import { NumberStepper } from '../common/NumberStepper';
@@ -13,7 +13,7 @@ export type RxFieldForm = {
   id?: number;
   name: string;
   description: string;
-  type: PayloadType;
+  type: RxPayloadType;
   size: string;
   options: RxOptionForm[];
 };
@@ -34,7 +34,7 @@ interface RxPayloadFieldCardProps {
 export const RxPayloadFieldCard: React.FC<RxPayloadFieldCardProps> = ({ field, index, onChange, onRemove, onDragStart, onDrop, isDragging, isDragOver, onDragEnter, onDragLeave }) => {
   const [collapsed, setCollapsed] = useState(false);
 
-  const handleTypeChange = (newType: PayloadType) => {
+  const handleTypeChange = (newType: RxPayloadType) => {
     if (newType === 'SELECT' && field.options.length === 0) {
       onChange({ type: newType, options: [{ name: '', size: '1', bitMode: false, bits: [] }] });
     } else {
@@ -100,7 +100,7 @@ export const RxPayloadFieldCard: React.FC<RxPayloadFieldCardProps> = ({ field, i
             <label>Type</label>
             <CustomSelect
               value={field.type}
-              onChange={v => handleTypeChange(v as PayloadType)}
+              onChange={v => handleTypeChange(v as RxPayloadType)}
               options={[{ label: 'INPUT', value: 'INPUT' }, { label: 'SELECT', value: 'SELECT' }]}
             />
           </div>

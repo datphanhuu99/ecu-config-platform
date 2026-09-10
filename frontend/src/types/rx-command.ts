@@ -1,4 +1,4 @@
-import { PayloadType } from './tx-command';
+export type RxPayloadType = 'SELECT' | 'INPUT';
 
 export interface RxPayloadOptionBit {
   id?: number;
@@ -19,7 +19,7 @@ export interface RxPayload {
   name: string;
   sequence: number;
   description?: string | null;
-  type: PayloadType;
+  type: RxPayloadType;
   size?: number | null; // size in bytes when type = INPUT
   options: RxPayloadOption[];
 }

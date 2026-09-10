@@ -4,14 +4,15 @@ import { commandApi } from '../api/commandApi';
 import { useCommands } from '../hooks/useCommands';
 import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
 import { Save, Plus, Code, Edit2, Search, Trash2, ArrowLeft, List } from 'lucide-react';
-import { TxCommand, Payload, PayloadOption } from '../types';
+import { TxCommand, TxPayload, TxPayloadOption } from '../types';
 import { PayloadFieldCard, FieldForm } from '../components/configure/PayloadFieldCard';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { getErrorMessage } from '../utils/errorUtils';
+import { toHexString } from '../utils/hexUtils';
 import {
-  MAX_COMMAND_ID,
+  MAX_OPCODE,
   firstIssueMessage,
-  normalizeCommandId,
+  normalizeOpcode,
   txCommandFormSchema,
 } from '../validations/txCommand';
 import classNames from 'classnames/bind';
@@ -23,7 +24,7 @@ const defaultField = (): FieldForm => ({ name: '', size: '1', description: '', t
 
 type View = 'list' | 'form';
 
-const snapshotOf = (data: { idInput: string; name: string; description: string; fields: FieldForm[] }) =>
+const snapshotOf = (data: { opcode: string; name: string; description: string; fields: FieldForm[] }) =>
   JSON.stringify(data);
 
 export const TxCommandPage: React.FC = () => {
@@ -31,7 +32,7 @@ export const TxCommandPage: React.FC = () => {
   const [view, setView] = useState<View>('list');
   const [editingCommandId, setEditingCommandId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [idInput, setIdInput] = useState('');
+  const [opcode, setOpcode] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const descriptionRef = useAutoResizeTextarea(description);
@@ -42,7 +43,7 @@ export const TxCommandPage: React.FC = () => {
   const [confirmBackOpen, setConfirmBackOpen] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
 
-  const cleanId = normalizeCommandId(idInput);
+  const cleanOpcode = normalizeOpcode(opcode);
 
   useEffect(() => {
     fetchCommands();
@@ -50,17 +51,17 @@ export const TxCommandPage: React.FC = () => {
 
   const resetForm = () => {
     setEditingCommandId(null);
-    setIdInput('');
+    setOpcode('');
     setName('');
     setDescription('');
     setFields([defaultField()]);
   };
 
-  const isDirty = () => snapshotOf({ idInput, name, description, fields }) !== initialSnapshot;
+  const isDirty = () => snapshotOf({ opcode, name, description, fields }) !== initialSnapshot;
 
   const handleAddNew = () => {
     resetForm();
-    setInitialSnapshot(snapshotOf({ idInput: '', name: '', description: '', fields: [defaultField()] }));
+    setInitialSnapshot(snapshotOf({ opcode: '', name: '', description: '', fields: [defaultField()] }));
     setView('form');
   };
 
@@ -79,13 +80,13 @@ export const TxCommandPage: React.FC = () => {
   };
 
   const handleSave = async () => {
-    const parsed = txCommandFormSchema.safeParse({ name, idInput, fields });
+    const parsed = txCommandFormSchema.safeParse({ name, opcode, fields });
     if (!parsed.success) {
       toast.warning(firstIssueMessage(parsed.error));
       return;
     }
 
-    const payloads: Payload[] = fields.map((f, idx) => ({
+    const payloads: TxPayload[] = fields.map((f, idx) => ({
       ...(f.id ? { id: f.id } : {}),
       name: f.name,
       sequence: idx + 1,
@@ -94,24 +95,24 @@ export const TxCommandPage: React.FC = () => {
       type: f.type,
       value: f.type === 'INPUT' && f.value.trim() !== '' ? f.value.trim() : null,
       options: f.type === 'SELECT'
-        ? f.options.map((o): PayloadOption => ({ ...(o.id ? { id: o.id } : {}), name: o.name, value: o.value }))
+        ? f.options.map((o): TxPayloadOption => ({ ...(o.id ? { id: o.id } : {}), name: o.name, value: o.value }))
         : [],
     }));
 
     try {
-      const id = parseInt(cleanId, 10);
-      if (editingCommandId) {
-        await commandApi.updateCommand(editingCommandId, { id: editingCommandId, name, description: description || null, payloads });
+      const parsedOpcode = parseInt(cleanOpcode, 10);
+      if (editingCommandId !== null) {
+        await commandApi.updateCommand(editingCommandId, { opcode: parsedOpcode, name, description: description || null, payloads });
         toast.success('Command updated successfully!');
       } else {
-        await commandApi.createCommand({ id, name, description: description || null, payloads });
+        await commandApi.createCommand({ opcode: parsedOpcode, name, description: description || null, payloads });
         toast.success('Command saved successfully!');
       }
       fetchCommands();
       resetForm();
       setView('list');
     } catch (err) {
-      toast.error(getErrorMessage(err, editingCommandId ? 'Error updating command.' : 'Error saving command.'));
+      toast.error(getErrorMessage(err, editingCommandId !== null ? 'Error updating command.' : 'Error saving command.'));
     }
   };
 
@@ -119,7 +120,7 @@ export const TxCommandPage: React.FC = () => {
     try {
       const res = await commandApi.getCommand(c.id);
       const full = res.data;
-      const loadedId = String(full.id);
+      const loadedOpcode = String(full.opcode);
       const loadedDescription = full.description || '';
       const sorted = [...full.payloads].sort((a, b) => a.sequence - b.sequence);
       const loadedFields = sorted.map((p): FieldForm => ({
@@ -133,11 +134,11 @@ export const TxCommandPage: React.FC = () => {
       }));
 
       setEditingCommandId(full.id);
-      setIdInput(loadedId);
+      setOpcode(loadedOpcode);
       setName(full.name);
       setDescription(loadedDescription);
       setFields(loadedFields);
-      setInitialSnapshot(snapshotOf({ idInput: loadedId, name: full.name, description: loadedDescription, fields: loadedFields }));
+      setInitialSnapshot(snapshotOf({ opcode: loadedOpcode, name: full.name, description: loadedDescription, fields: loadedFields }));
       setView('form');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to load command details.'));
@@ -208,6 +209,8 @@ export const TxCommandPage: React.FC = () => {
 
   const filteredCommands = commands.filter(c =>
     c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    c.opcode.toString().includes(searchQuery.toLowerCase()) ||
+    toHexString(c.opcode, 2).toLowerCase().includes(searchQuery.toLowerCase().replace(/^0x/, '')) ||
     c.id.toString().includes(searchQuery.toLowerCase())
   );
 
@@ -224,7 +227,7 @@ export const TxCommandPage: React.FC = () => {
               <ArrowLeft size={18} />
             </button>
             <h2 className={cx('card-title')}>
-              <Code size={20} /> {editingCommandId ? 'Edit Custom Command' : 'New Custom Command'}
+              <Code size={20} /> {editingCommandId !== null ? 'Edit Custom Command' : 'New Custom Command'}
             </h2>
           </div>
 
@@ -234,15 +237,13 @@ export const TxCommandPage: React.FC = () => {
               <input type="text" className={cx('form-control')} placeholder="Set Motor Speed" value={name} onChange={e => setName(e.target.value)} />
             </div>
             <div className={cx('form-group', 'form-col')}>
-              <label>Command ID (Decimal, 0-{MAX_COMMAND_ID})</label>
+              <label>Opcode (Decimal, 0-{MAX_OPCODE})</label>
               <input
                 type="text"
                 className={cx('form-control')}
                 placeholder="26"
-                value={idInput}
-                onChange={e => setIdInput(e.target.value.replace(/[^0-9]/g, ''))}
-                disabled={editingCommandId !== null}
-                title={editingCommandId !== null ? 'ID cannot be changed after creation' : undefined}
+                value={opcode}
+                onChange={e => setOpcode(e.target.value.replace(/[^0-9]/g, ''))}
               />
             </div>
           </div>
@@ -288,7 +289,7 @@ export const TxCommandPage: React.FC = () => {
 
           <div className={cx('form-actions')}>
             <button className={cx('btn', 'btn-primary', 'btn-save-command')} onClick={handleSave}>
-              <Save size={18} /> {editingCommandId ? 'Update Command' : 'Save Command'}
+              <Save size={18} /> {editingCommandId !== null ? 'Update Command' : 'Save Command'}
             </button>
           </div>
         </div>
@@ -329,7 +330,7 @@ export const TxCommandPage: React.FC = () => {
                 <div className={cx('cmd-name')}>{c.name}</div>
                 {c.description && <div className={cx('cmd-desc')}>{c.description}</div>}
                 <div className={cx('cmd-meta')}>
-                  ID: <span className={cx('cmd-hex')}>{c.id}</span>
+                  Opcode: <span className={cx('cmd-hex')}>0x{toHexString(c.opcode, 2)}</span>
                 </div>
               </div>
               <div className={cx('item-actions')}>

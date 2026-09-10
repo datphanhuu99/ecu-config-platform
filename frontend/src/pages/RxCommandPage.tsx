@@ -156,7 +156,7 @@ export const RxCommandPage: React.FC = () => {
 
     try {
       const id = parseInt(cleanIdHex, 16);
-      if (editingCommandId) {
+      if (editingCommandId !== null) {
         await rxCommandApi.updateCommand(editingCommandId, { id: editingCommandId, name, description: description || null, payloads });
         toast.success('RX command updated successfully!');
       } else {
@@ -167,7 +167,7 @@ export const RxCommandPage: React.FC = () => {
       resetForm();
       setView('list');
     } catch (err) {
-      toast.error(getErrorMessage(err, editingCommandId ? 'Error updating RX command.' : 'Error saving RX command.'));
+      toast.error(getErrorMessage(err, editingCommandId !== null ? 'Error updating RX command.' : 'Error saving RX command.'));
     }
   };
 
@@ -287,7 +287,7 @@ export const RxCommandPage: React.FC = () => {
               <ArrowLeft size={18} />
             </button>
             <h2 className={cx('card-title')}>
-              <Code size={20} /> {editingCommandId ? 'Edit RX Command' : 'New RX Command'}
+              <Code size={20} /> {editingCommandId !== null ? 'Edit RX Command' : 'New RX Command'}
             </h2>
           </div>
 
@@ -351,7 +351,7 @@ export const RxCommandPage: React.FC = () => {
 
           <div className={cx('form-actions')}>
             <button className={cx('btn', 'btn-primary', 'btn-save-command')} onClick={handleSave}>
-              <Save size={18} /> {editingCommandId ? 'Update Command' : 'Save Command'}
+              <Save size={18} /> {editingCommandId !== null ? 'Update Command' : 'Save Command'}
             </button>
           </div>
         </div>
