@@ -1,5 +1,5 @@
 from fastapi import HTTPException, status
-from app.models.tx_command import PayloadType
+from app.models.tx_command import TxPayloadType
 
 class TxCommandValidator:
     @staticmethod
@@ -20,7 +20,7 @@ class TxCommandValidator:
         for p in payloads:
             max_value = (1 << (p.size * 8)) - 1     # Calculate max unsigned integer for the given byte size
             
-            if p.type == PayloadType.SELECT:
+            if p.type == TxPayloadType.SELECT:
                 seen_values = set()
                 for opt in p.options:
                     try:
@@ -42,7 +42,7 @@ class TxCommandValidator:
                                     f"Option values must be unique within a payload."
                         )
                     seen_values.add(val)
-            elif p.type == PayloadType.INPUT and getattr(p, "value", None) is not None:
+            elif p.type == TxPayloadType.INPUT and getattr(p, "value", None) is not None and str(p.value).strip() != "":
                 try:
                     # Force purely decimal input validation
                     val = int(p.value)

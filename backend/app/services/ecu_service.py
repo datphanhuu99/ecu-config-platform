@@ -52,9 +52,9 @@ class EcuService:
             raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
 
     @staticmethod
-    def send_command_to_ecu(db: Session, command_id: int, request: EcuPayloadSendRequest) -> dict:
+    def send_command_to_ecu(db: Session, id: int, request: EcuPayloadSendRequest) -> dict:
         """Assemble payload, build frame and send via UART."""
-        command = tx_command_repo.get_tx_command_by_id(db, command_id)
+        command = tx_command_repo.get_tx_command_by_id(db, id)
         if not command:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Command not found")
 
@@ -69,9 +69,9 @@ class EcuService:
             val_bytes = val_int.to_bytes(payload_meta.size, byteorder='big')
             data_bytes.extend(val_bytes)
 
-        cmd_id = int(str(command.id), 0)
+        opcode = command.opcode
 
-        final_frame = build_frame(cmd_id, bytes(data_bytes))
+        final_frame = build_frame(opcode, bytes(data_bytes))
 
         try:
             uart_manager.send_frame(final_frame)
@@ -80,7 +80,7 @@ class EcuService:
 
         comm_log.append(
             direction="TX",
-            command_id=cmd_id,
+            opcode=opcode,
             raw_bytes=final_frame.hex().upper(),
             parsed_data=json.dumps(request.payload),
         )
@@ -107,14 +107,14 @@ class EcuService:
 
             parsed = parse_frame(frame)
             if parsed is None:
-                command_id, parsed_data = UNKNOWN_COMMAND_ID, "UNPARSED"
+                rx_opcode, parsed_data = UNKNOWN_COMMAND_ID, "UNPARSED"
             else:
-                command_id = parsed.cmd
+                rx_opcode = parsed.cmd
                 parsed_data = f"DATA={parsed.data.hex().upper()} CRC={'OK' if parsed.crc_ok else 'MISMATCH'}"
 
             comm_log.append(
                 direction="RX",
-                command_id=command_id,
+                opcode=rx_opcode,
                 raw_bytes=frame.hex().upper(),
                 parsed_data=parsed_data,
             )

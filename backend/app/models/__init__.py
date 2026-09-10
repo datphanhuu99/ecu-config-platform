@@ -1,1 +1,6 @@
-from .tx_command import TxCommand, Payload, PayloadOption, PayloadType
+from .tx_command import (
+    TxCommand,
+    TxPayload,
+    TxPayloadOption,
+    TxPayloadType,
+)
