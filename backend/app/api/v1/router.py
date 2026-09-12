@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.v1.routes import tx_commands, ecu
+from app.api.v1.routes import tx_commands, ecu_control, log_stream
 
 api_router = APIRouter()
 
@@ -11,7 +11,13 @@ api_router.include_router(
 )
 
 api_router.include_router(
-    ecu.router,
+    ecu_control.router,
     prefix="/ecu",
     tags=["ECU Communication"]
+)
+
+api_router.include_router(
+    log_stream.router,
+    prefix="/ecu/ws",
+    tags=["ECU Realtime Log"]
 )

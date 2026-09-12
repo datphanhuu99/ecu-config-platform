@@ -1,14 +1,14 @@
 import logging
 import queue
 import threading
-from datetime import datetime
+from datetime import datetime, timezone
 
 import serial
 import serial.tools.list_ports
 
-from app.ecu.console_buffer import console_buffer
-from app.ecu.rx_dispatcher import RxDispatcher
-from app.ecu.rx_reader import RxReader
+from app.ecu.streaming.log_buffer import log_buffer
+from app.ecu.transport.rx_dispatcher import RxDispatcher
+from app.ecu.transport.rx_reader import RxReader
 
 logger = logging.getLogger(__name__)
 
@@ -22,13 +22,13 @@ class UartClient:
         self.port = None
         self.baudrate = None
         self.error_count = 0
-        self.last_updated = datetime.now()
+        self.last_updated = datetime.now(timezone.utc)
         # Only guards writes and connect/disconnect; RxReader owns reads
         # independently so TX is never blocked by a slow RX byte.
         self._writer_lock = threading.Lock()
         self._rx_queue: "queue.Queue[bytes]" = queue.Queue(maxsize=RX_QUEUE_MAXSIZE)
         self._rx_reader = RxReader(self._rx_queue)
-        self._rx_dispatcher = RxDispatcher(self._rx_queue, console_buffer)
+        self._rx_dispatcher = RxDispatcher(self._rx_queue, log_buffer)
 
     def get_ports(self):
         """Get list of available COM ports"""
@@ -48,11 +48,11 @@ class UartClient:
                 self.serial_conn.reset_input_buffer()
                 self.port = port
                 self.baudrate = baudrate
-                self.last_updated = datetime.now()
+                self.last_updated = datetime.now(timezone.utc)
                 logger.info("Connected to %s at %d baud.", port, baudrate)
             except Exception as e:
                 self.error_count += 1
-                self.last_updated = datetime.now()
+                self.last_updated = datetime.now(timezone.utc)
                 logger.error("Failed to connect to %s: %s", port, e)
                 raise e
 
@@ -67,7 +67,7 @@ class UartClient:
             self.serial_conn = None
             self.port = None
             self.baudrate = None
-            self.last_updated = datetime.now()
+            self.last_updated = datetime.now(timezone.utc)
 
     def get_status(self) -> dict:
         is_connected = self.serial_conn is not None and self.serial_conn.is_open
@@ -89,7 +89,7 @@ class UartClient:
                 logger.debug("Sent %d bytes: %s", len(data), data.hex().upper())
             except Exception as e:
                 self.error_count += 1
-                self.last_updated = datetime.now()
+                self.last_updated = datetime.now(timezone.utc)
                 logger.error("Error sending frame: %s", e)
                 raise e
 
