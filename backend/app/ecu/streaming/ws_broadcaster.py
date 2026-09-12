@@ -1,0 +1,104 @@
+import asyncio
+import dataclasses
+import json
+import logging
+import threading
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Optional, Protocol
+
+from app.ecu.streaming.log_buffer import LogEntry
+
+logger = logging.getLogger(__name__)
+
+SEND_TIMEOUT_S = 1.0
+
+
+class WsClientLike(Protocol):
+    async def send_text(self, data: str) -> None: ...
+
+
+@dataclass
+class _ClientState:
+    ws: WsClientLike
+    sent: int = 0
+    dropped: int = 0
+
+
+class WsBroadcaster:
+    """
+    Fan-out LogEntry events from any thread to all connected websockets.
+
+    Bridge from a sync thread (RxDispatcher) into the asyncio loop with
+    run_coroutine_threadsafe. A slow client is unsubscribed silently after
+    SEND_TIMEOUT_S so the dispatcher never blocks on the network.
+    """
+
+    def __init__(self):
+        self._clients: dict[int, _ClientState] = {}
+        self._lock = threading.Lock()
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+
+    def attach_loop(self, loop: Optional[asyncio.AbstractEventLoop]) -> None:
+        """Called from lifespan startup/shutdown so on_entry knows where to schedule."""
+        self._loop = loop
+
+    def subscribe(self, ws: WsClientLike) -> None:
+        with self._lock:
+            self._clients[id(ws)] = _ClientState(ws=ws)
+        logger.info("WS client %d subscribed (total=%d)", id(ws), self.client_count)
+
+    def unsubscribe(self, ws: WsClientLike) -> None:
+        with self._lock:
+            state = self._clients.pop(id(ws), None)
+        if state is not None:
+            logger.info(
+                "WS client %d disconnected (sent=%d, dropped=%d, remaining=%d)",
+                id(ws), state.sent, state.dropped, self.client_count,
+            )
+
+    @property
+    def client_count(self) -> int:
+        with self._lock:
+            return len(self._clients)
+
+    def on_entry(self, entry: LogEntry) -> None:
+        """Log buffer subscriber; runs on the thread that called append."""
+        loop = self._loop
+        if loop is None or loop.is_closed():
+            return
+        with self._lock:
+            targets = list(self._clients.values())
+        if not targets:
+            return
+
+        payload = json.dumps({"type": "entry", "entry": entry_to_dict(entry)})
+        for state in targets:
+            asyncio.run_coroutine_threadsafe(self._send_one(state, payload), loop)
+
+    async def _send_one(self, state: _ClientState, payload: str) -> None:
+        try:
+            await asyncio.wait_for(state.ws.send_text(payload), timeout=SEND_TIMEOUT_S)
+            state.sent += 1
+        except asyncio.TimeoutError:
+            state.dropped += 1
+            self.unsubscribe(state.ws)
+        except Exception:
+            logger.exception("Unexpected error broadcasting to WS client %d", id(state.ws))
+            state.dropped += 1
+            self.unsubscribe(state.ws)
+
+
+def entry_to_dict(entry: LogEntry) -> dict[str, Any]:
+    data = dataclasses.asdict(entry)
+    ts = data["timestamp"]
+    if isinstance(ts, datetime):
+        data["timestamp"] = ts.isoformat()
+    return data
+
+
+def snapshot_payload(entries: list[LogEntry]) -> str:
+    return json.dumps({"type": "snapshot", "entries": [entry_to_dict(e) for e in entries]})
+
+
+ws_broadcaster = WsBroadcaster()

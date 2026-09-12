@@ -3,7 +3,7 @@ import queue
 import threading
 from typing import Optional
 
-from app.ecu.console_buffer import ConsoleFrameBuffer
+from app.ecu.streaming.log_buffer import LogBuffer
 from app.ecu.protocol.frame_parser import parse_frame
 
 logger = logging.getLogger(__name__)
@@ -23,7 +23,7 @@ class RxDispatcher:
     Kept separate from the reader so CRC/parse work cannot stall the byte pump.
     """
 
-    def __init__(self, frame_queue: "queue.Queue[bytes]", buffer: ConsoleFrameBuffer):
+    def __init__(self, frame_queue: "queue.Queue[bytes]", buffer: LogBuffer):
         self._queue = frame_queue
         self._buffer = buffer
         self._stop_event = threading.Event()

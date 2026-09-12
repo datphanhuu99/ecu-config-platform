@@ -1,12 +1,12 @@
 import queue
 import time
 
-from app.ecu.console_buffer import ConsoleFrameBuffer
-from app.ecu.rx_dispatcher import RxDispatcher
+from app.ecu.streaming.log_buffer import LogBuffer
+from app.ecu.transport.rx_dispatcher import RxDispatcher
 from app.ecu.protocol.frame_builder import build_frame
 
 
-def _drain_buffer(buf: ConsoleFrameBuffer, expected: int, timeout_s: float = 1.0):
+def _drain_buffer(buf: LogBuffer, expected: int, timeout_s: float = 1.0):
     deadline = time.monotonic() + timeout_s
     while len(buf.list_entries()) < expected and time.monotonic() < deadline:
         time.sleep(0.02)
@@ -15,7 +15,7 @@ def _drain_buffer(buf: ConsoleFrameBuffer, expected: int, timeout_s: float = 1.0
 
 def test_dispatcher_appends_parsed_frame_with_crc_ok():
     q: "queue.Queue[bytes]" = queue.Queue(maxsize=10)
-    buf = ConsoleFrameBuffer()
+    buf = LogBuffer()
     dispatcher = RxDispatcher(q, buf)
     dispatcher.start()
 
@@ -35,7 +35,7 @@ def test_dispatcher_appends_parsed_frame_with_crc_ok():
 
 def test_dispatcher_marks_crc_mismatch():
     q: "queue.Queue[bytes]" = queue.Queue(maxsize=10)
-    buf = ConsoleFrameBuffer()
+    buf = LogBuffer()
     dispatcher = RxDispatcher(q, buf)
     dispatcher.start()
 
@@ -55,7 +55,7 @@ def test_dispatcher_marks_crc_mismatch():
 
 def test_dispatcher_labels_unparseable_frame():
     q: "queue.Queue[bytes]" = queue.Queue(maxsize=10)
-    buf = ConsoleFrameBuffer()
+    buf = LogBuffer()
     dispatcher = RxDispatcher(q, buf)
     dispatcher.start()
 
@@ -71,7 +71,7 @@ def test_dispatcher_labels_unparseable_frame():
 
 def test_dispatcher_stop_is_idempotent():
     q: "queue.Queue[bytes]" = queue.Queue(maxsize=10)
-    buf = ConsoleFrameBuffer()
+    buf = LogBuffer()
     dispatcher = RxDispatcher(q, buf)
     dispatcher.start()
     dispatcher.stop()

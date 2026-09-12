@@ -1,10 +1,14 @@
 from contextlib import asynccontextmanager
+import asyncio
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
 from app.core.logging import setup_logging
 from app.db.session import init_db
+from app.ecu.streaming.log_buffer import log_buffer
+from app.ecu.streaming.ws_broadcaster import ws_broadcaster
 
 setup_logging()
 
@@ -12,7 +16,13 @@ setup_logging()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
-    yield
+    ws_broadcaster.attach_loop(asyncio.get_running_loop())
+    log_buffer.subscribe(ws_broadcaster.on_entry)
+    try:
+        yield
+    finally:
+        log_buffer.unsubscribe(ws_broadcaster.on_entry)
+        ws_broadcaster.attach_loop(None)
 
 app = FastAPI(
     title="ECU Config Platform API",

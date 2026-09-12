@@ -5,8 +5,8 @@ from typing import List
 from fastapi import HTTPException, status
 from sqlmodel import Session
 from app.schemas.ecu import EcuStatusResponse, EcuPortsResponse, EcuStatusData, EcuPayloadSendRequest, EcuLogEntry
-from app.ecu.uart_client import uart_manager
-from app.ecu.console_buffer import console_buffer
+from app.ecu.transport.uart_client import uart_manager
+from app.ecu.streaming.log_buffer import log_buffer
 from app.services.tx_command_service import TxCommandService
 from app.ecu.protocol.frame_builder import build_frame
 from app.validators.tx_command_validator import TxCommandValidator
@@ -70,7 +70,7 @@ class EcuService:
         except Exception as e:
             raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Failed to send via UART: {e}")
 
-        console_buffer.append(
+        log_buffer.append(
             direction="TX",
             opcode=opcode,
             raw_bytes=final_frame.hex().upper(),
@@ -91,6 +91,6 @@ class EcuService:
                 parsed_data=entry.parsed_data,
                 timestamp=entry.timestamp,
             )
-            for entry in console_buffer.list_entries()
+            for entry in log_buffer.list_entries()
         ]
    

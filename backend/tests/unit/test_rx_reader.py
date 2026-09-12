@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from app.ecu.rx_reader import RxReader
+from app.ecu.transport.rx_reader import RxReader
 
 
 class FakeSerial:
