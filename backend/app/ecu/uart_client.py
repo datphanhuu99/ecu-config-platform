@@ -1,10 +1,20 @@
+import logging
+import queue
+import threading
+from datetime import datetime
+
 import serial
 import serial.tools.list_ports
-from datetime import datetime
-import threading
-import logging
 
-logger = logging.getLogger("ecu_backend")
+from app.ecu.console_buffer import console_buffer
+from app.ecu.rx_dispatcher import RxDispatcher
+from app.ecu.rx_reader import RxReader
+
+logger = logging.getLogger(__name__)
+
+# Bounded so a chatty ECU cannot balloon memory; drops are surfaced by RxReader.
+RX_QUEUE_MAXSIZE = 1000
+
 
 class UartClient:
     def __init__(self):
@@ -13,7 +23,12 @@ class UartClient:
         self.baudrate = None
         self.error_count = 0
         self.last_updated = datetime.now()
-        self._lock = threading.Lock()
+        # Only guards writes and connect/disconnect; RxReader owns reads
+        # independently so TX is never blocked by a slow RX byte.
+        self._writer_lock = threading.Lock()
+        self._rx_queue: "queue.Queue[bytes]" = queue.Queue(maxsize=RX_QUEUE_MAXSIZE)
+        self._rx_reader = RxReader(self._rx_queue)
+        self._rx_dispatcher = RxDispatcher(self._rx_queue, console_buffer)
 
     def get_ports(self):
         """Get list of available COM ports"""
@@ -21,29 +36,34 @@ class UartClient:
         return [port.device for port in ports]
 
     def connect(self, port: str, baudrate: int):
-        with self._lock:
+        with self._writer_lock:
             if self.serial_conn and self.serial_conn.is_open:
                 if self.port == port and self.baudrate == baudrate:
-                    return # Already connected to same
+                    return
+                self._stop_rx_pipeline()
                 self.serial_conn.close()
-            
+
             try:
                 self.serial_conn = serial.Serial(port=port, baudrate=baudrate, timeout=1)
+                self.serial_conn.reset_input_buffer()
                 self.port = port
                 self.baudrate = baudrate
                 self.last_updated = datetime.now()
-                logger.info(f"Connected to {port} at {baudrate} baud.")
+                logger.info("Connected to %s at %d baud.", port, baudrate)
             except Exception as e:
                 self.error_count += 1
                 self.last_updated = datetime.now()
-                logger.error(f"Failed to connect to {port}: {e}")
+                logger.error("Failed to connect to %s: %s", port, e)
                 raise e
 
+            self._start_rx_pipeline()
+
     def disconnect(self):
-        with self._lock:
+        with self._writer_lock:
+            self._stop_rx_pipeline()
             if self.serial_conn and self.serial_conn.is_open:
                 self.serial_conn.close()
-                logger.info(f"Disconnected from {self.port}.")
+                logger.info("Disconnected from %s.", self.port)
             self.serial_conn = None
             self.port = None
             self.baudrate = None
@@ -60,40 +80,33 @@ class UartClient:
         }
 
     def send_frame(self, data: bytes):
-        with self._lock:
+        with self._writer_lock:
             if not self.serial_conn or not self.serial_conn.is_open:
                 raise Exception("UART port is not connected.")
             try:
                 self.serial_conn.write(data)
                 self.serial_conn.flush()
-                logger.debug(f"Sent {len(data)} bytes: {data.hex().upper()}")
+                logger.debug("Sent %d bytes: %s", len(data), data.hex().upper())
             except Exception as e:
                 self.error_count += 1
                 self.last_updated = datetime.now()
-                logger.error(f"Error sending frame: {e}")
+                logger.error("Error sending frame: %s", e)
                 raise e
 
-    def receive_frame(self):
-        """
-        Drain one 0x00-terminated frame that the ECU already put on the line.
+    def _start_rx_pipeline(self) -> None:
+        self._rx_dispatcher.start()
+        self._rx_reader.start(self.serial_conn)
 
-        Never waits for a reply that may not come: the ACK/NACK protocol is not
-        specified yet, so this only surfaces bytes already sitting in the RX
-        buffer and returns None when the line is quiet.
-        """
-        with self._lock:
-            if not self.serial_conn or not self.serial_conn.is_open:
-                return None
-            if self.serial_conn.in_waiting == 0:
-                return None
+    def _stop_rx_pipeline(self) -> None:
+        # Reader first so no new frames land in the queue while dispatcher drains.
+        self._rx_reader.stop()
+        self._rx_dispatcher.stop()
+        # Drop leftover frames so a reconnect starts on a clean queue.
+        while True:
             try:
-                frame = self.serial_conn.read_until(b'\x00')
-            except Exception as e:
-                self.error_count += 1
-                self.last_updated = datetime.now()
-                logger.error(f"Error reading frame: {e}")
-                raise e
-            return frame or None
+                self._rx_queue.get_nowait()
+            except queue.Empty:
+                break
 
 
 # One UART link per backend process: the port stays open across requests, so

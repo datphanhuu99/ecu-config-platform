@@ -7,13 +7,13 @@ DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://postgres:postgres_passwor
 engine = create_engine(DATABASE_URL, echo=True)
 
 def init_db():
-    logger = logging.getLogger("ecu_backend")
+    logger = logging.getLogger(__name__)
     try:
         logger.info("Initializing database schema...")
         SQLModel.metadata.create_all(engine)
         logger.info("Database schema initialized successfully.")
     except Exception as e:
-        logger.warning(f"Database initialization failed: {e!s}")
+        logger.warning("Database initialization failed: %s", e)
 
 def get_session():
     with Session(engine) as session:

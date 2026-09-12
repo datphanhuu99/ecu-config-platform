@@ -2,9 +2,11 @@ from pydantic import BaseModel, Field
 from typing import Literal, Optional, List, Dict, Union
 from datetime import datetime
 
+
 class EcuConnectRequest(BaseModel):
     port: str
     baudrate: int
+
 
 class EcuStatusData(BaseModel):
     connected: bool
@@ -13,16 +15,20 @@ class EcuStatusData(BaseModel):
     error_count: int
     last_updated: datetime
 
+
 class EcuStatusResponse(BaseModel):
     success: bool
     status: EcuStatusData
+
 
 class EcuPortsResponse(BaseModel):
     success: bool
     ports: List[str]
 
+
 class EcuPayloadSendRequest(BaseModel):
     payload: Dict[str, Union[str, int]] = Field(default_factory=dict)
+
 
 class EcuLogEntry(BaseModel):
     id: int

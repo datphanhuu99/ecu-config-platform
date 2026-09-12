@@ -4,7 +4,7 @@ from app.models.tx_command import TxPayloadType
 
 
 # ==========================================
-# TxPayloadOption DTOs
+# TxPayloadOption schemas
 # ==========================================
 class TxPayloadOptionCreate(BaseModel):
     id: Optional[int] = Field(default=None, description="Optional ID for updating existing option")
@@ -20,7 +20,7 @@ class TxPayloadOptionRead(BaseModel):
 
 
 # ==========================================
-# TxPayload DTOs
+# TxPayload schemas
 # ==========================================
 class TxPayloadCreate(BaseModel):
     id: Optional[int] = Field(default=None, description="Optional ID for updating existing payload")
@@ -48,7 +48,7 @@ class TxPayloadReadWithOptions(TxPayloadRead):
 
 
 # ==========================================
-# TxCommand DTOs
+# TxCommand schemas
 # ==========================================
 class TxCommandCreate(BaseModel):
     opcode: int = Field(..., ge=0, le=255, description="Opcode byte (0-255 / 0x00-0xFF)")

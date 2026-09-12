@@ -4,7 +4,7 @@ from typing import List
 
 from app.db.session import get_session
 from app.services.tx_command_service import TxCommandService
-from app.dtos.tx_command import (
+from app.schemas.tx_command import (
     TxCommandRead, TxCommandReadWithPayloads, TxCommandCreateWithPayloads
 )
 

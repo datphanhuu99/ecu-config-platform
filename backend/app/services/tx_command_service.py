@@ -3,7 +3,7 @@ from sqlmodel import Session
 from typing import List
 
 from app.repositories import tx_command_repo
-from app.dtos.tx_command import TxCommandCreateWithPayloads
+from app.schemas.tx_command import TxCommandCreateWithPayloads
 from app.models.tx_command import TxCommand
 from app.validators.tx_command_validator import TxCommandValidator
 
