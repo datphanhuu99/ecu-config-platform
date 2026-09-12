@@ -4,20 +4,14 @@ from typing import List
 
 from fastapi import HTTPException, status
 from sqlmodel import Session
-from app.dtos.ecu import EcuStatusResponse, EcuPortsResponse, EcuStatusData, EcuPayloadSendRequest, EcuLogEntry
-from app.ecu.connection.uart_client import uart_manager
-from app.ecu.connection.comm_log import comm_log
-from app.repositories import tx_command_repo
+from app.schemas.ecu import EcuStatusResponse, EcuPortsResponse, EcuStatusData, EcuPayloadSendRequest, EcuLogEntry
+from app.ecu.uart_client import uart_manager
+from app.ecu.console_buffer import console_buffer
+from app.services.tx_command_service import TxCommandService
 from app.ecu.protocol.frame_builder import build_frame
-from app.ecu.protocol.frame_parser import parse_frame
-from app.validators.ecu_command_validator import EcuCommandValidator
+from app.validators.tx_command_validator import TxCommandValidator
 
-logger = logging.getLogger("ecu_backend")
-
-# Bound the drain so one poll can never spin on a chatty line.
-MAX_RX_FRAMES_PER_POLL = 20
-
-UNKNOWN_COMMAND_ID = 0
+logger = logging.getLogger(__name__)
 
 
 class EcuService:
@@ -54,17 +48,15 @@ class EcuService:
     @staticmethod
     def send_command_to_ecu(db: Session, id: int, request: EcuPayloadSendRequest) -> dict:
         """Assemble payload, build frame and send via UART."""
-        command = tx_command_repo.get_tx_command_by_id(db, id)
-        if not command:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Command not found")
+        command = TxCommandService.get_by_id(db, id)
 
         data_bytes = bytearray()
         sorted_payloads = sorted(command.payloads, key=lambda p: p.sequence)
 
         for payload_meta in sorted_payloads:
             payload_value = request.payload.get(payload_meta.name)
-            
-            val_int = EcuCommandValidator.validate_send_payload(payload_meta, payload_value)
+
+            val_int = TxCommandValidator.validate_send_payload(payload_meta, payload_value)
 
             val_bytes = val_int.to_bytes(payload_meta.size, byteorder='big')
             data_bytes.extend(val_bytes)
@@ -78,7 +70,7 @@ class EcuService:
         except Exception as e:
             raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Failed to send via UART: {e}")
 
-        comm_log.append(
+        console_buffer.append(
             direction="TX",
             opcode=opcode,
             raw_bytes=final_frame.hex().upper(),
@@ -89,32 +81,16 @@ class EcuService:
 
     @staticmethod
     def get_logs() -> List[EcuLogEntry]:
-        """Console log tail. Picks up whatever the ECU sent since the last poll."""
-        EcuService._drain_incoming_frames()
-        return [EcuLogEntry(**entry) for entry in comm_log.list_entries()]
-
-    @staticmethod
-    def _drain_incoming_frames() -> None:
-        for _ in range(MAX_RX_FRAMES_PER_POLL):
-            try:
-                frame = uart_manager.receive_frame()
-            except Exception as e:
-                logger.warning(f"Failed to read from UART: {e}")
-                return
-
-            if not frame:
-                return
-
-            parsed = parse_frame(frame)
-            if parsed is None:
-                rx_opcode, parsed_data = UNKNOWN_COMMAND_ID, "UNPARSED"
-            else:
-                rx_opcode = parsed.cmd
-                parsed_data = f"DATA={parsed.data.hex().upper()} CRC={'OK' if parsed.crc_ok else 'MISMATCH'}"
-
-            comm_log.append(
-                direction="RX",
-                opcode=rx_opcode,
-                raw_bytes=frame.hex().upper(),
-                parsed_data=parsed_data,
+        """Console log tail. Frames are appended by the RX pipeline; GET is read-only."""
+        return [
+            EcuLogEntry(
+                id=entry.id,
+                direction=entry.direction,
+                opcode=entry.opcode,
+                raw_bytes=entry.raw_bytes,
+                parsed_data=entry.parsed_data,
+                timestamp=entry.timestamp,
             )
+            for entry in console_buffer.list_entries()
+        ]
+   

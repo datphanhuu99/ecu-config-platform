@@ -1,7 +1,7 @@
 import pytest
 from fastapi import HTTPException
 from app.models.tx_command import TxPayloadType
-from app.dtos.tx_command import TxPayloadCreate, TxPayloadOptionCreate
+from app.schemas.tx_command import TxPayloadCreate, TxPayloadOptionCreate
 from app.validators.tx_command_validator import TxCommandValidator
 
 

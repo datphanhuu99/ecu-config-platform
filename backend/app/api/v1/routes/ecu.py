@@ -3,7 +3,7 @@ from typing import List
 from fastapi import APIRouter, Depends
 from sqlmodel import Session
 from app.db.session import get_session
-from app.dtos.ecu import EcuConnectRequest, EcuStatusResponse, EcuPortsResponse, EcuPayloadSendRequest, EcuLogEntry
+from app.schemas.ecu import EcuConnectRequest, EcuStatusResponse, EcuPortsResponse, EcuPayloadSendRequest, EcuLogEntry
 from app.services.ecu_service import EcuService
 
 router = APIRouter()

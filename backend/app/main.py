@@ -3,7 +3,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
+from app.core.logging import setup_logging
 from app.db.session import init_db
+
+setup_logging()
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -17,11 +21,10 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Allow Frontend (React/Vite) to call the API without CORS issues
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"], # In production, replace with the specific Frontend domain
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

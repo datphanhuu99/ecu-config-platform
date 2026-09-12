@@ -20,7 +20,7 @@ backend/
 │   ├── services/       # Business Logic - handles validation and orchestrates tasks
 │   ├── repositories/   # Data Access Layer - handles all Database queries (SQLModel)
 │   ├── models/         # Database Schema definitions (table=True)
-│   ├── dtos/           # Data Transfer Objects (Pydantic validation schemas)
+│   ├── schemas/        # Pydantic request/response schemas
 │   ├── db/             # Database connection and session management
 │   └── main.py         # FastAPI application entry point
 ```

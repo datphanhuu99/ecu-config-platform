@@ -5,9 +5,9 @@ from sqlalchemy.orm import selectinload
 from app.models.tx_command import TxCommand, TxPayload, TxPayloadOption
 
 
-def get_tx_commands(db: Session, skip: int = 0, limit: int = 100) -> List[TxCommand]:
+def get_tx_commands(db: Session, offset: int = 0, limit: int = 100) -> List[TxCommand]:
     """Retrieve a list of commands."""
-    statement = select(TxCommand).offset(skip).limit(limit)
+    statement = select(TxCommand).offset(offset).limit(limit)
     return db.exec(statement).all()
 
 
