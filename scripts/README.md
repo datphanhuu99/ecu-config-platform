@@ -1,34 +1,36 @@
-# 🛠️ Hướng Dẫn Test Giao Tiếp UART Với ECU Ảo Trên WSL & Docker
+# 🛠️ Hướng Dẫn Test Giao Tiếp UART Hai Chiều (TX & RX) Với ECU Ảo Trên WSL & Docker
 
-Tài liệu này hướng dẫn cách kiểm thử toàn bộ luồng truyền nhận UART giữa **Frontend (React/Vite)**, **Backend (chạy trong Docker Container)** và **Mạch ECU Ảo (ECU Simulator)** trên môi trường **WSL2** mà không cần cắm phần cứng ECU thật.
+Tài liệu này hướng dẫn cách kiểm thử toàn bộ luồng truyền nhận UART hai chiều giữa **Frontend (React/Vite)**, **Backend (FastAPI chạy trong Docker Container)** và **Mạch ECU Ảo (ECU Simulator)** trên môi trường **WSL2** mà không cần cắm phần cứng ECU thật:
+- **Chiều TX (Frontend ➔ Backend ➔ ECU)**: Cấu hình và gửi lệnh từ Web xuống ECU.
+- **Chiều RX (ECU ➔ Backend ➔ Frontend)**: ECU gửi dữ liệu (ACK phản hồi, telemetry cảm biến, lệnh tùy chỉnh) lên Backend và hiển thị thời gian thực (realtime) trên Console Log của Frontend.
 
 ---
 
-## 📌 1. Kiến trúc Mô phỏng
+## 📌 1. Kiến trúc Mô phỏng Hai Chiều
 
 Hệ thống sử dụng công cụ `socat` trên Linux để tạo một cặp cổng Pseudo-Terminal (PTY) liên thông với nhau:
 - **`/tmp/ttyV0`**: Dành cho Container Backend kết nối (`pyserial`).
-- **`/tmp/ttyV1`**: Dành cho Script [`ecu_simulator.py`](file:///D:/ecu-config-platfom/scripts/ecu_simulator.py) lắng nghe và giải mã gói tin.
+- **`/tmp/ttyV1`**: Dành cho [`ecu_simulator.py`](ecu_simulator.py) lắng nghe (RX) và truyền dữ liệu (TX).
 
 ```mermaid
 flowchart LR
     subgraph Browser [Trình duyệt Web]
-        UI["🖥️ Frontend UI (React / Vite)<br/>http://localhost:5173"]
+        UI["🖥️ Frontend UI (React / Vite)<br/>- Trang Sending (Gửi TX)<br/>- Trang Dashboard (Console Log RX thời gian thực)"]
     end
 
     subgraph Host_WSL2 [Máy Host / WSL2]
-        Sim[("🚗 scripts/ecu_simulator.py<br/>(Lắng nghe /tmp/ttyV1)")]
+        Sim[("🚗 scripts/ecu_simulator.py<br/>(Lắng nghe & Gửi qua /tmp/ttyV1)")]
         Socat[("🔗 socat PTY Pair<br/>/tmp/ttyV0 🔀 /tmp/ttyV1")]
         Sim <-->|pyserial| Socat
     end
 
     subgraph Docker_Container [Docker: ecu_backend]
-        API["🌐 FastAPI API Layer<br/>:8000"]
-        UartClient["📡 UartClient (pyserial)<br/>Kết nối /tmp/ttyV0"]
-        API --> UartClient
+        API["🌐 FastAPI API Layer<br/>:8000 & WebSocket /ws/logs"]
+        UartClient["📡 UartClient (pyserial)<br/>- TX Writer<br/>- RX Reader + RxDispatcher"]
+        API <--> UartClient
     end
 
-    UI <==>|HTTP REST API| API
+    UI <==>|HTTP REST / WebSocket| API
     UartClient <==>|Volume Mount /tmp| Socat
 ```
 
@@ -43,8 +45,8 @@ Mở terminal WSL (Ubuntu/Debian) và chạy lệnh:
 sudo apt update && sudo apt install -y socat python3-serial
 ```
 
-### 2.2 Đảm bảo [`docker-compose.yml`](ecu-config-platfom/docker-compose.yml) có mount `/tmp`
-Trong file [`docker-compose.yml`](file:///D:/ecu-config-platfom/docker-compose.yml), service `backend` cần mount volume `/tmp:/tmp`, `/dev/pts:/dev/pts` và bật `privileged: true`:
+### 2.2 Đảm bảo `docker-compose.yml` có mount `/tmp`
+Trong file [`docker-compose.yml`](../docker-compose.yml), service `backend` cần mount volume `/tmp:/tmp`, `/dev/pts:/dev/pts` và bật `privileged: true`:
 
 ```yaml
   backend:
@@ -58,6 +60,7 @@ Trong file [`docker-compose.yml`](file:///D:/ecu-config-platfom/docker-compose.y
 ---
 
 ## 🚀 3. Khởi Chạy Môi Trường Test
+
 Thực hiện khởi động môi trường test theo 4 bước tương ứng với 4 terminal:
 
 ### 🔹 Bước 1 (Terminal 1 - WSL): Tạo cặp cổng Serial ảo với `sudo socat`
@@ -76,7 +79,7 @@ sudo chmod 666 /tmp/ttyV* /dev/pts/*
 ---
 
 ### 🔹 Bước 2 (Terminal 2 - WSL): Khởi chạy ECU Simulator
-Chạy script giả lập ECU để bắt đầu lắng nghe tại `/tmp/ttyV1`:
+Chạy script giả lập ECU hỗ trợ giao tiếp hai chiều:
 ```bash
 cd /mnt/d/ecu-config-platfom  # hoặc đường dẫn workspace của bạn
 python3 scripts/ecu_simulator.py
@@ -84,12 +87,22 @@ python3 scripts/ecu_simulator.py
 Màn hình sẽ hiển thị:
 ```text
 ============================================================
-ECU HARDWARE SIMULATOR (MÔ PHỎNG ECU QUA UART ẢO)
+🚗 ECU HARDWARE SIMULATOR (MÔ PHỎNG ECU QUA UART ẢO)
 [-] Cổng kết nối : /tmp/ttyV1
 [-] Baudrate     : 115200
+[-] Auto-ACK     : TẮT
+[-] Periodic TX  : TẮT
 ============================================================
-[*] Đang chờ kết nối từ Backend / Web Platform...
+[*] Đang kết nối tới cổng ảo...
+[*] ECU Simulator sẵn sàng!
+[*] Chế độ tương tác được kích hoạt. Gõ 'help' để xem danh sách lệnh.
+ecu> 
 ```
+
+💡 **Mẹo:** Bạn có thể bật sẵn chế độ tự động phản hồi ACK hoặc phát dữ liệu định kỳ ngay khi khởi động:
+- Tự động gửi ACK khi nhận lệnh: `python3 scripts/ecu_simulator.py --auto-ack`
+- Tự động phát telemetry mỗi 2 giây: `python3 scripts/ecu_simulator.py --periodic 2.0`
+- Kết hợp cả hai: `python3 scripts/ecu_simulator.py --auto-ack --periodic 2.0`
 
 ---
 
@@ -99,9 +112,9 @@ Khởi động cơ sở dữ liệu PostgreSQL và Backend FastAPI:
 docker compose up -d
 ```
 
-Hoặc restart nếu backend container đã được khởi chạy:
+Hoặc restart nếu backend container đã được khởi chạy từ trước:
 ```bash
-docker restart <backend-container-id>
+docker restart ecu_backend
 ```
 
 ---
@@ -116,69 +129,44 @@ Mở trình duyệt truy cập: **`http://localhost:5173`**
 
 ---
 
-## 🖥️ 4. Kiểm Thử Toàn Diện Trên Giao Diện Frontend (Web UI)
-
-Sau khi giao diện Web đã mở tại `http://localhost:5173`, bạn thực hiện theo các bước sau:
+## 🖥️ 4. Kiểm Thử Chiều TX: Gửi Lệnh Từ Web Xuống ECU
 
 ### 1️⃣ Kết nối tới Cổng Ảo (Trang Parameters)
 1. Trên thanh menu, chọn trang **Parameters**.
-2. **Lưu ý quan trọng về quét cổng:** Khi bạn bấm nút **Refresh**, danh sách cổng tự động sẽ **không** thấy `/tmp/ttyV0` vì `/tmp/ttyV0` là liên kết PTY ảo, không phải thiết bị USB vật lý trong kernel.
-3. Tại khung **"Connect to a port manually"**:
+2. Tại khung **"Connect to a port manually"**:
    - **Ô nhập port**: Nhập chính xác `/tmp/ttyV0`
    - **Baudrate**: Chọn `115200 bps`
    - Bấm nút **Connect** (hoặc ấn `Enter`).
-4. Toast thông báo màu xanh `Connected to /tmp/ttyV0 @ 115200 bps` sẽ xuất hiện.
-5. Cổng `/tmp/ttyV0` sẽ được lưu tự động và hiển thị trong danh sách với trạng thái **`Connected @ 115200 bps`** kèm nút **Disconnect**.
-
-```text
-┌────────────────────────────────────────────────────────────────────────────┐
-│ Connect to a port manually   [ /tmp/ttyV0    ]  [ 115200 bps ▾ ]  [Connect]│
-└────────────────────────────────────────────────────────────────────────────┘
-```
+3. Toast thông báo màu xanh `Connected to /tmp/ttyV0 @ 115200 bps` sẽ xuất hiện.
 
 ---
 
 ### 2️⃣ Tạo Cấu Hình Lệnh TX (Trang TX Commands Configuration)
-*(Nếu Database của bạn chưa có lệnh nào, hãy tạo một lệnh mẫu)*:
 1. Vào trang **TX Commands Configuration**.
 2. Bấm **New Command**:
    - **Command ID**: `1` (hoặc Hex: `0x01`)
    - **Name**: `SET_ENGINE_SPEED`
    - **Description**: `Configure engine parameters`
 3. Thêm các trường dữ liệu (**Fields / Payloads**):
-   - **Trường 1 (INPUT)**:
-     - Name: `target_speed`
-     - Type: `INPUT`
-     - Size: `2` (bytes)
-     - Default Value: `3500`
-   - **Trường 2 (SELECT)**:
-     - Name: `mode`
-     - Type: `SELECT`
-     - Size: `1` (byte)
-     - Thêm Options:
-       - Option 1: Name `ECO`, Value `1`
-       - Option 2: Name `SPORT`, Value `2`
+   - **Trường 1 (INPUT)**: Name: `target_speed`, Type: `INPUT`, Size: `2`, Default: `3500`
+   - **Trường 2 (SELECT)**: Name: `mode`, Type: `SELECT`, Size: `1`, Options: `ECO (1)`, `SPORT (2)`
 4. Bấm **Save Command**.
 
 ---
 
 ### 3️⃣ Gửi Lệnh Xuống ECU Ảo (Trang Sending)
 1. Chuyển sang trang **Sending**.
-2. Góc trên bên phải hiển thị chấm xanh: **`Connected: /tmp/ttyV0 @ 115200 bps`**.
-3. Chọn lệnh vừa tạo: **`SET_ENGINE_SPEED`**.
-4. Nhập thông số cần gửi:
-   - `target_speed`: `3500`
-   - `mode`: Chọn `ECO` (`1`)
-5. Bấm nút **Send Command**.
-6. Giao diện thông báo thành công và hiển thị chuỗi Frame Hex vừa gửi (ví dụ: `010300020DACC35F00`).
+2. Chọn lệnh: **`SET_ENGINE_SPEED`**.
+3. Nhập thông số: `target_speed`: `3500`, `mode`: `ECO (1)`.
+4. Bấm nút **Send Command**.
+5. Giao diện thông báo thành công và hiển thị chuỗi Frame Hex vừa gửi (ví dụ: `010300020DACC35F00`).
 
 ---
 
 ### 4️⃣ Quan sát Kết Quả Giải Mã Tại ECU Simulator
-Ngay khi bạn bấm **Send Command** trên Web, quay lại **Terminal 2 (`ecu_simulator.py`)**, bạn sẽ thấy màn hình console hiển thị gói tin được nhận, giải mã COBS và kiểm tra tính hợp lệ của CRC16:
-
+Tại **Terminal 2 (`ecu_simulator.py`)**, bạn sẽ thấy gói tin nhận từ Backend:
 ```text
-==================== [GÓI TIN #1 - 15:30:12] ====================
+==================== [ECU RX TỪ BACKEND #1 - 15:30:12] ====================
 📥 Raw Frame (9 bytes): 010300020DACC35F00
 🔓 COBS Decoded (8 bytes): 0100020DACC35F
   ├─ 🏷️  Command ID     : 1 (Hex: 0x01)
@@ -190,39 +178,185 @@ Ngay khi bạn bấm **Send Command** trên Web, quay lại **Terminal 2 (`ecu_s
 
 ---
 
-### 6️⃣ Ngắt Kết Nối
-Khi hoàn thành kiểm thử, quay lại trang **Parameters** và bấm nút **Disconnect** bên cạnh cổng `/tmp/ttyV0`.
+## 📡 5. Kiểm Thử Chiều RX: Gửi Dữ Liệu Từ ECU Lên Backend
+
+Bạn có 4 cách linh hoạt để gửi dữ liệu từ ECU lên Backend:
+
+### 🌟 Cách 1: Gõ Lệnh Trực Tiếp Trong Terminal Simulator (REPL Interactive)
+Tại prompt `ecu>` của **Terminal 2 (`ecu_simulator.py`)**, bạn có thể gõ các lệnh sau:
+
+#### a) Gửi Frame tùy chỉnh (`send <cmd_id> [payload_hex]`):
+```text
+ecu> send 0x01 0DAC
+```
+Output tại Simulator:
+```text
+==================== [ECU TX LÊN BACKEND - 15:35:10 - MANUAL-SEND] ====================
+📤 Raw Frame (9 bytes): 020106020DACD70700
+  ├─ 🏷️  Command ID     : 1 (Hex: 0x01)
+  ├─ 📏 Payload Length : 2 bytes
+  ├─ 📦 Payload Raw    : 0DAC
+  ├─ 🔢 Payload Int    : 3500
+  └─ 🛡️  CRC16 CCITT    : 0xD707
+[*] Đã truyền gói tin lên Backend thành công!
+```
+
+#### b) Gửi phản hồi ACK cho một lệnh (`ack <cmd_id> [status_hex]`):
+```text
+ecu> ack 0x01
+```
+*(Gửi phản hồi ACK cho Command `0x01` với mã trạng thái `0x00` - OK).*
+
+#### c) Gửi gói tin đo lường mẫu (`telemetry`):
+```text
+ecu> telemetry
+```
+*(Gửi gói tin CMD `0xAA` chứa tốc độ vòng tua RPM và nhiệt độ).*
+
+#### d) Bật/tắt phát định kỳ lúc đang chạy:
+```text
+ecu> periodic 2.0    # Bắt đầu phát mỗi 2 giây
+ecu> periodic off    # Tắt phát định kỳ
+```
+
+#### e) Xem thông tin thống kê:
+```text
+ecu> status
+```
 
 ---
 
-## 🧪 5. Phương Án Dự Phòng: Gọi API Kiểm Thử (Swagger / cURL)
+### 🌟 Cách 2: Chế Độ Tự Động Phản Hồi (Auto-ACK Mode)
+Khi bật chế độ này, mỗi khi bạn bấm **Send Command** trên Web Frontend, ECU sẽ tự động tạo và gửi ngay một gói tin phản hồi ACK lên Backend:
 
-Nếu muốn test nhanh trực tiếp qua API không cần mở giao diện Web, bạn có thể truy cập Swagger UI tại: **`http://localhost:8000/docs`** hoặc dùng lệnh `curl`:
+- **Bật ngay khi khởi động**:
+  ```bash
+  python3 scripts/ecu_simulator.py --auto-ack
+  ```
+- **Hoặc bật khi đang chạy trong console**:
+  ```text
+  ecu> auto-ack on
+  ```
 
-### 1️⃣ Kết nối UART xuống cổng ảo
-- **Endpoint**: `POST /api/v1/ecu/connect`
+---
+
+### 🌟 Cách 3: Chế Độ Phát Telemetry Định Kỳ (Periodic Telemetry)
+Mô phỏng một ECU thực tế đang liên tục gửi thông số cảm biến (RPM, nhiệt độ, mã sequence) lên Backend:
+
 ```bash
-curl -X POST http://localhost:8000/api/v1/ecu/connect \
-  -H "Content-Type: application/json" \
-  -d '{"port": "/tmp/ttyV0", "baudrate": 115200}'
+python3 scripts/ecu_simulator.py --periodic 2.0
+```
+*(Mỗi 2 giây ECU sẽ tự đóng gói và gửi 1 frame CMD `0xAA` lên Backend).*
+
+---
+
+### 🌟 Cách 4: Dùng Tool Dòng Lệnh Độc Lập (`send_from_ecu.py`)
+Nếu không muốn mở giao diện tương tác hoặc muốn dùng trong script tự động / CI:
+
+```bash
+# Gửi 1 gói tin CMD 0x01 kèm payload 0x0DAC
+python3 scripts/send_from_ecu.py --cmd 0x01 --payload 0DAC
+
+# Gửi lặp lại 5 lần, mỗi lần cách nhau 0.5 giây
+python3 scripts/send_from_ecu.py --cmd 0x02 --payload "01 02 03" --repeat 5 --interval 0.5
 ```
 
-### 2️⃣ Kiểm tra trạng thái kết nối
-- **Endpoint**: `GET /api/v1/ecu/status`
+---
+
+## 👀 6. Quan Sát Kết Quả Gói Tin RX Trên Web Frontend & Backend
+
+Ngay khi ECU gửi gói tin lên Backend:
+
+1. **Trên Trình Duyệt Web (Frontend)**:
+   - Chuyển sang trang **Dashboard** (`http://localhost:5173/`).
+   - Nhìn vào ô **Console log**: Bạn sẽ thấy dòng log màu xanh với chiều **`RX`** xuất hiện theo thời gian thực qua WebSocket:
+     ```text
+     [15:35:10] RX CMD: 0x01 020106020DACD70700
+     ```
+
+2. **Qua REST API / Swagger UI**:
+   - Truy cập: `http://localhost:8000/docs` ➔ `GET /api/v1/ecu/logs`
+   - Hoặc curl:
+     ```bash
+     curl http://localhost:8000/api/v1/ecu/logs
+     ```
+   - Trả về danh sách log đầy đủ gồm cả TX và RX:
+     ```json
+     {
+       "id": 2,
+       "direction": "RX",
+       "opcode": 1,
+       "raw_bytes": "020106020DACD70700",
+       "parsed_data": "DATA=0DAC CRC=OK",
+       "timestamp": "2026-09-16T15:35:10.123456Z"
+     }
+     ```
+
+3. **Qua WebSocket trên Postman (Realtime Stream & 0 Byte Disk)**:
+   Postman hỗ trợ kiểm thử WebSocket trực tiếp, giúp bạn theo dõi dữ liệu stream từ Backend trong RAM theo thời gian thực mà không làm phình dung lượng log trên ổ cứng:
+
+   - **Bước 1**: Mở Postman, bấm vào nút **New** (ở góc trên bên trái) ➔ Chọn **WebSocket Request** (hoặc tab **WebSocket**).
+   - **Bước 2**: Nhập URL kết nối WebSocket:
+     ```text
+     ws://localhost:8000/api/v1/ecu/ws/logs
+     ```
+   - **Bước 3**: Bấm nút **Connect**.
+     - Khi kết nối thành công, Postman sẽ hiển thị chấm xanh **`Connected`** và nhận ngay gói tin snapshot lịch sử ban đầu:
+       ```json
+       {"type": "snapshot", "entries": [...]}
+       ```
+   - **Bước 4**: Tại terminal chạy `ecu_simulator.py`, gõ lệnh gửi gói tin bất kỳ:
+     ```text
+     ecu> ack 0x01
+     # hoặc
+     ecu> send 0x01 0DAC
+     ```
+   - **Bước 5**: Quay lại Postman, quan sát khung **Messages**: Gói tin RX mới sẽ xuất hiện ngay lập tức:
+     ```json
+     {
+       "type": "entry",
+       "entry": {
+         "id": 1,
+         "direction": "RX",
+         "opcode": 1,
+         "raw_bytes": "0201020103C14500",
+         "parsed_data": "DATA=00 CRC=OK",
+         "timestamp": "2026-09-16T14:00:12.120611+00:00"
+       }
+     }
+     ```
+
+  💡 **Lưu ý quan trọng nếu không thấy tin nhắn nhảy trên Postman:** Mỗi khi khởi động lại Backend container, Backend sẽ ở trạng thái ngắt kết nối (`disconnected`). Bạn cần kích hoạt Backend kết nối vào cổng UART ảo `/tmp/ttyV0` thì tiến trình đọc `RxReader` mới bắt đầu chạy:
+  - **Cách 1 (Web UI)**: Vào trang **Parameters** ➔ Nhập `/tmp/ttyV0` @ `115200` ➔ Bấm **Connect**.
+  - **Cách 2 (API/cURL)**:
+  ```bash
+  curl -X POST http://localhost:8000/api/v1/ecu/connect \
+    -H "Content-Type: application/json" \
+    -d '{"port": "/tmp/ttyV0", "baudrate": 115200}'
+  ```
+
+---
+
+## 🧪 7. Chạy Unit Tests Cho Bộ Codec & Simulator
+
+Để kiểm tra tính toàn vẹn của thuật toán mã hóa COBS, CRC16 và độ tương thích với Backend parser:
+
 ```bash
-curl http://localhost:8000/api/v1/ecu/status
+python3 scripts/test_simulator.py
+```
+Kết quả:
+```text
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 0.006s
+
+OK
 ```
 
-### 3️⃣ Gửi lệnh cấu hình (Send TX Command)
-- **Endpoint**: `POST /api/v1/ecu/1/send`
-```bash
-curl -X POST http://localhost:8000/api/v1/ecu/1/send \
-  -H "Content-Type: application/json" \
-  -d '{"payload": {"target_speed": 3500, "mode": 1}}'
-```
+---
 
-### 4️⃣ Ngắt kết nối UART
-- **Endpoint**: `POST /api/v1/ecu/disconnect`
-```bash
-curl -X POST http://localhost:8000/api/v1/ecu/disconnect
-```
+## 🛑 8. Ngắt Kết Nối & Dọn Dẹp
+
+1. Tại Terminal chạy `ecu_simulator.py`: gõ `exit` hoặc bấm `Ctrl+C`.
+2. Trên Web UI: vào trang **Parameters** và bấm **Disconnect**.
+3. Tại Terminal chạy `socat`: bấm `Ctrl+C` để giải phóng cổng PTY.
