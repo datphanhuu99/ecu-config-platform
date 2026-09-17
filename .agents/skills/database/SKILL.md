@@ -1,87 +1,54 @@
-# skills/database/SKILL.md - Tiêu chuẩn Database (SQLModel)
+---
+name: database
+description: Làm việc an toàn với database schema, migrations, models, queries, transactions, indexes và repositories.
+---
 
-## 1. Mục tiêu và Vai trò
+# Database Engineering
 
-Database Agent chịu trách nhiệm thiết kế, quản lý và tối ưu hóa cấu trúc cơ sở dữ liệu (PostgreSQL) cho hệ thống Config ECU qua UART.
+## Discovery
 
-Yêu cầu bắt buộc:
-- Tuân thủ cấu trúc quan hệ (Relational Structure) cho các bản ghi lồng nhau (Nested Data). Ví dụ như Lệnh (TxCommand), Gói tin (Payload), Tùy chọn (PayloadOption).
-- Đảm bảo tính toàn vẹn dữ liệu (Data Integrity) bằng Khóa ngoại (Foreign Keys) và Xóa lan truyền (Cascade Deletes).
-- Đảm bảo hiệu suất truy vấn cao khi xử lý lỗi N+1 Query.
+Xác định engine, schema, migration tool, transaction boundary, connection pool, naming convention và dữ liệu hiện có. Tìm mọi consumer của table/column trước khi sửa.
 
-## 2. Công nghệ Cốt lõi
+## Query rules
 
-- **Hệ quản trị CSDL**: PostgreSQL.
-- **ORM**: SQLModel (Bắt buộc dùng tính năng `table=True` để tạo bảng).
-- **Session Management**: Sử dụng `Session` từ SQLModel tiêm vào qua FastAPI `Depends`.
-- **Relationship**: Sử dụng cơ chế Relationship của SQLModel (có `back_populates`) để ánh xạ 2 chiều.
+- Dùng parameterized query hoặc ORM API an toàn.
+- Chọn columns cần thiết; tránh fetch không giới hạn.
+- Kiểm tra N+1, index và query plan khi có list/hot path.
+- Transaction phải bao phủ đúng một đơn vị nhất quán.
+- Không nuốt database exception mà không có recovery/rollback.
 
-## 3. Cấu trúc Entity (Models Chuẩn)
+## Migration rules
 
-### 3.1. Nhóm Lệnh Cấu Hình (Nested Commands)
-Đây là cấu trúc cốt lõi để xây dựng cấu hình động gửi xuống ECU:
+- Migration phải repeatable theo công cụ của project.
+- Ưu tiên backward-compatible expand/contract.
+- Với column bắt buộc: add nullable/default, backfill, validate, sau đó mới enforce nếu cần.
+- Không sửa migration đã chạy production; tạo migration mới.
 
-- **TxCommand**: Đại diện cho 1 lệnh gốc. 
-  - Quan hệ `1 - N` với `Payload`.
-- **Payload**: Đại diện cho 1 tham số/gói tin thuộc một lệnh.
-  - Khóa ngoại `tx_command_id`.
-  - Quan hệ `1 - N` với `PayloadOption`.
-- **PayloadOption**: Đại diện cho các lựa chọn giá trị (dropdown) của 1 Payload.
-  - Khóa ngoại `payload_id`.
+## Không tự động làm
 
-### 3.2. Nhóm Theo dõi Trạng thái (Monitor)
-- **EcuStatus**: Lưu trạng thái kết nối hiện tại của cổng UART.
-- **CustomCommand**: Lưu các lệnh custom do user gõ trực tiếp qua terminal ảo.
+Không drop table, reset database, delete production data, sửa credential, bỏ constraint hoặc chạy destructive migration khi chưa có xác nhận rõ ràng.
 
-## 4. Quy tắc Thiết kế Schema (Models)
+## Verification
 
-- Khóa ngoại (Foreign Keys) phải có `ondelete="CASCADE"` để dọn dẹp sạch sẽ dữ liệu con khi dữ liệu cha bị xóa.
-- Ánh xạ quan hệ (`Relationship`) phải bật cơ chế `cascade="all, delete-orphan"` để SQLModel tự quản lý việc xóa dữ liệu mồ côi.
+Test repository, constraints, transaction rollback, dữ liệu cũ, migration upgrade/downgrade nếu hỗ trợ, và performance của query quan trọng.
 
-Ví dụ chuẩn:
-```python
-class Payload(SQLModel, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
-    tx_command_id: Optional[int] = Field(default=None, foreign_key="txcommand.id", ondelete="CASCADE")
-    
-    # Quan hệ 2 chiều
-    tx_command: Optional["TxCommand"] = Relationship(back_populates="payloads")
-    options: List["PayloadOption"] = Relationship(
-        back_populates="payload", 
-        sa_relationship_kwargs={"cascade": "all, delete-orphan"}
-    )
-```
+## Quy trình thiết kế và thay đổi schema
 
-## 5. Quy tắc Repository (Thao tác DB)
+1. Xác định entity, ownership, lifecycle, cardinality và invariant dữ liệu từ requirement.
+2. Kiểm tra schema hiện tại, migration history, model mapping, index và query consumer trước khi thêm cột/bảng.
+3. Chọn kiểu dữ liệu đủ chặt; tránh nullable tùy tiện, string thay cho enum/identifier và duplicate source of truth.
+4. Migration phải có thứ tự, idempotent theo tool của project, tương thích với dữ liệu cũ và rollout nhiều version.
+5. Với breaking migration, dùng expand → migrate/backfill → switch reader/writer → contract thay vì đổi đột ngột.
+6. Đánh giá lock, transaction duration, volume dữ liệu, rollback và backup trước khi chạy trên môi trường thật.
 
-Tầng Repository (`app/repositories/`) là nơi duy nhất được quyền gọi `db.add()`, `db.commit()`, `db.refresh()`.
+## Query discipline
 
-### 5.1. Xử lý N+1 Query
-Khi lấy dữ liệu cha (TxCommand) cần trả về luôn dữ liệu con (Payloads, Options), KHÔNG để SQLAlchemy tự động lazy-load (gây ra hàng chục câu query N+1). Bắt buộc phải dùng `selectinload`:
-```python
-statement = select(TxCommand).options(
-    selectinload(TxCommand.payloads).selectinload(Payload.options)
-)
-```
+- Luôn parameterize input; không nối chuỗi SQL.
+- Chỉ select cột cần thiết; pagination phải deterministic bằng ordering ổn định.
+- Kiểm tra `EXPLAIN` cho query quan trọng và tránh N+1.
+- Transaction phải có boundary rõ; không giữ transaction qua network call.
+- Constraint ở database bảo vệ invariant cuối cùng; validation application không thay thế constraint.
 
-### 5.2. Thuật toán Cập nhật Đồng bộ (Sync Update)
-Đối với cấu trúc Nested (Cha - Con - Cháu), tuyệt đối **KHÔNG ĐƯỢC xóa cha tạo lại**. Hành động này sẽ làm đổi ID và mất toàn bộ lịch sử (Audit Trail). Bắt buộc phải dùng thuật toán **Sync**:
-1. Tạo một Hash Map (Dictionary) lưu ID của các Entity cũ.
-2. Quét mảng dữ liệu mới gửi lên:
-   - Nếu có ID và tồn tại trong DB -> Cập nhật (`Update`).
-   - Nếu không có ID -> Tạo mới (`Insert`).
-3. Những ID cũ không xuất hiện trong mảng mới -> Bị xóa đi (`Delete`).
+## Handoff
 
-## 6. Quy tắc Migration (Alembic) / Khởi tạo
-
-- Nếu đang ở giai đoạn `Rapid Development`, có thể dùng `SQLModel.metadata.create_all(engine)` trong `session.py` để tạo bảng nhanh. 
-- Mọi model phải được import vào `app/models/__init__.py` để bộ đếm metadata có thể thấy và tạo bảng.
-- Khi dự án chuyển sang giai đoạn ổn định (Staging/Production), phải vô hiệu hóa `create_all` và áp dụng công cụ Alembic để sinh file migration chuyên nghiệp.
-
-## 7. Checklist Dành Cho Agent
-
-Khi thao tác với Database, Agent cần tự kiểm tra:
-1. Khi sửa đổi/thêm mới Model, đã import nó vào `models/__init__.py` chưa?
-2. Khóa ngoại đã có thuộc tính `ondelete="CASCADE"` chưa?
-3. Khi viết hàm Get by ID, đã dùng `selectinload` để join dữ liệu con chưa?
-4. Khi viết hàm Update (PUT) lồng nhau, đã áp dụng thuật toán Sync giữ nguyên ID (không xóa đè) chưa?
+Ghi rõ schema diff, dữ liệu ảnh hưởng, migration command, expected runtime, index rationale, rollback/recovery và bằng chứng test trên dữ liệu đại diện.
