@@ -1,4 +1,13 @@
-# skills/frontend/SKILL.md — Kiến trúc & Design System
+---
+name: frontend
+description: Phát triển React/Vite frontend giao tiếp với backend REST API, WebSocket và giao diện cấu hình ECU.
+---
+
+# Frontend Engineering
+
+## Discovery
+
+Đọc routing, component structure, state management, API client, environment config, styling convention và test setup. Kiểm tra response schema và WebSocket event contract trước khi sửa UI.
 
 Skill này gộp hai skill trước đây (`frontend` + `frontend_ui`) thành một, vì cùng nói về `frontend/`. Gồm hai phần độc lập, không chồng chéo:
 

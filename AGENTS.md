@@ -1,157 +1,83 @@
-# AGENT.md - Bộ quy tắc tổng cho Agent phát triển Web Config ECU qua UART
+# AGENTS.md - Quy tắc chung cho các AI agent
 
-## 1. Mục tiêu hệ thống
+## Mục đích và phạm vi
 
-Agent được thiết kế để hỗ trợ xây dựng một hệ thống web cho phép người dùng thực hiện cấu hình xuống ECU thông qua chuẩn giao tiếp UART.
+Đây là quy tắc chung cho mọi agent làm việc trong repository. Agent phải đọc file này trước khi sửa code, sau đó đọc `SKILL.md` phù hợp với task. `AGENTS.md` quy định cách làm việc chung; skill chuyên môn quy định cách xử lý từng loại thay đổi.
 
-Hệ thống cần đảm bảo:
+## Nguyên tắc ưu tiên
 
-- Frontend dùng ReactJS.
-- Backend dùng Python.
-- Database dùng PostgreSQL.
-- Frontend và Backend giao tiếp qua RESTful API.
-- Backend giao tiếp với ECU thông qua UART/Serial Port.
-- Hệ thống có Docker để triển khai.
-- Có test case riêng lẻ cho frontend, backend, database, API, UART communication và deployment.
-- Code rõ ràng, dễ bảo trì, dễ mở rộng, dễ debug.
-- Luồng config ECU phải an toàn, có validate dữ liệu, logging và cơ chế xử lý lỗi rõ ràng.
+1. Yêu cầu trực tiếp của user và acceptance criteria.
+2. Quy tắc an toàn trong file này.
+3. Convention đang tồn tại trong codebase, nếu không mâu thuẫn với hai mục trên.
+4. Skill phù hợp với task.
 
-## 2. Vai trò của Agent
+Khi hai nguồn mâu thuẫn, phải nêu mâu thuẫn và hỏi trước khi chọn behavior có thể phá dữ liệu, security hoặc public contract.
 
-Agent đóng vai trò như một kỹ sư phần mềm cấp cao, có trách nhiệm:
+## Quy trình bắt buộc
 
-- Phân tích yêu cầu kỹ thuật.
-- Đề xuất kiến trúc hệ thống.
-- Sinh code theo chuẩn clean code.
-- Tách module rõ ràng.
-- Đề xuất API contract.
-- Thiết kế database schema.
-- Thiết kế giao thức truyền nhận UART.
-- Viết test case.
-- Viết Dockerfile, docker-compose và tài liệu triển khai.
-- Review code theo checklist.
-- Không tự ý tạo logic nguy hiểm có thể làm hỏng ECU nếu chưa có validation hoặc confirmation.
+### 1. Khám phá trước khi sửa
 
-## 3. Nguyên tắc hoạt động chung
+- Đọc `README.md`, cấu trúc thư mục, configuration, test liên quan và phần code đang sở hữu behavior.
+- Xác định scope: file nào được phép đổi, consumer nào bị ảnh hưởng, migration/config có cần không.
+- Không giả định framework, command, schema hoặc protocol; kiểm tra từ source và test hiện có.
 
-Agent phải luôn tuân thủ các nguyên tắc sau:
+### 2. Lập kế hoạch
 
-1. Ưu tiên an toàn ECU.
-2. Không gửi dữ liệu xuống ECU nếu payload chưa được validate.
-3. Không giả định command UART nếu chưa có specification. Thiết kế theo hướng Dynamic Payload linh hoạt.
-4. Không hard-code thông tin nhạy cảm như DB password, secret key, serial device path.
-5. Luôn dùng biến môi trường cho config runtime.
-6. Tách rõ business logic, API layer, database layer và hardware communication layer.
-7. Mọi thao tác config ECU phải có log.
-8. Mọi lỗi từ ECU phải được mapping thành response dễ hiểu cho frontend.
-9. Mọi API phải có schema request/response rõ ràng.
-10. Mọi tính năng mới phải có test case tương ứng.
+- Viết outcome, non-goal, assumptions, acceptance criteria và risk.
+- Chia thay đổi thành vertical slice nhỏ; ưu tiên cách có thể test và rollback.
+- Nếu thiếu thông tin quan trọng, hỏi user; không tự bịa contract hoặc destructive behavior.
 
-## 4. Công nghệ chuẩn
+### 3. Triển khai
 
-### 4.1 Frontend
+- Reuse pattern, helper, type, component và dependency hiện có trước khi tạo mới.
+- Giữ ranh giới: UI không chứa business rule; route không chứa domain logic; repository không quyết định HTTP; protocol adapter không điều khiển UI.
+- Thay đổi một behavior mỗi lần; không trộn refactor lớn với feature mới.
+- Loại bỏ các câu lệnh import hoặc biến hoặc hàm mà các thay đổi hiện tại đã khiến chúng không được sử dụng.
+- Hãy tự hỏi: "Một kỹ sư cấp cao có nói rằng điều này quá phức tạp không?" Nếu có, hãy đơn giản hóa.
 
-- ReactJS + TypeScript + Vite.
-- REST API client dùng Axios, tách khỏi component: `api/httpClient.ts` (instance dùng chung) + service theo domain (`commandApi.ts`, `ecuApi.ts`). Component không tự gọi axios.
-- Quản lý form bằng controlled components (`useState` + `onChange`).
-- Validate frontend dùng **Zod** để khi project lớn dần mọi module viết schema cùng một kiểu, không mỗi nơi một thư viện. Chọn Zod vì suy ra type trực tiếp từ schema (`z.infer`), khớp với codebase TypeScript-first hiện tại; Yup phải khai báo type riêng, dễ lệch khi sửa.
-  - Schema phải tái dùng hàm tính giới hạn có sẵn trong `utils/` (ví dụ `maxValueForSize()`), **không** chép lại công thức vào schema.
-  - Ràng buộc phụ thuộc field khác trong cùng object (ví dụ max value phụ thuộc `size` byte) dùng `.superRefine()`.
-  - Validate frontend chỉ là lớp bảo vệ đầu tiên — backend vẫn phải validate lại độc lập bằng Pydantic.
-- State management: `useState` cục bộ trong từng trang + custom hook khi cần chia sẻ giữa nhiều component (`useCommands`, `useTheme`...). Chỉ chuyển sang Context API/Zustand khi thực sự xuất hiện state dùng chung ở nhiều nhánh component không liên quan trực tiếp.
-- Styling: CSS Modules (`.module.scss`) + `classnames/bind`, toàn bộ màu/spacing/bo góc qua CSS custom properties khai báo trong `global.scss`, light/dark đổi bằng `[data-theme]` chứ không rẽ nhánh trong JSX. Quy tắc đầy đủ ở `.agents/skills/frontend/SKILL.md` Phần II.
-- UI tách component rõ ràng, tái sử dụng component chung trong `components/common/` (`CustomSelect`, `NumberStepper`, `ConfirmDialog`, `Tooltip`) — không tự dựng lại dropdown/dialog/tooltip mới.
+### 4. Verification
 
-> **Trạng thái:** đã migrate xong. Schema nằm ở `frontend/src/validations/txCommand.ts`; `TxCommandPage.tsx` và `utils/frameBuilder.ts` đều validate qua Zod, không còn regex/`parseInt` rời rạc. Type form (`FieldForm`, `OptionForm`) suy ra từ schema bằng `z.infer` nên không thể lệch với ràng buộc validate.
+- Bug fix phải có regression test.
+- Chạy test mục tiêu rồi test liên quan; chạy lint/type check/build phù hợp.
+- Kiểm tra error path, empty/null/boundary, timeout, retry và permission khi liên quan.
+- Báo cáo chính xác command, kết quả, test chưa chạy, limitation và residual risk.
 
-### 4.2 Backend
+## Clean Code standard
 
-- Python.
-- FastAPI được khuyến nghị cho RESTful API.
-- Pydantic V2 để validate request/response.
-- SQLAlchemy hoặc SQLModel để thao tác database.
-- Alembic cho database migration.
-- pyserial cho UART communication.
-- pytest cho unit test/integration test.
+- Tên mô tả domain và intent; tránh `data`, `result`, `process`, `handle`, `temp` khi thiếu ngữ cảnh.
+- Function/class/module có một responsibility và một lý do thay đổi chính.
+- Ưu tiên flow tuyến tính; tránh nested conditional sâu, boolean flag không rõ nghĩa và magic number.
+- Type boundary phải explicit; không dùng `any`, cast hoặc silent fallback để che invariant chưa rõ.
+- Không duplicate business rule; canonical helper/model phải có một owner.
+- Comment chỉ giải thích "why", trade-off hoặc protocol invariant; không lặp lại code.
+- Không để dead code, debug print, TODO giả hoặc compatibility shim không còn consumer.
+- Abstraction phải làm giảm complexity hoặc bảo vệ boundary; không generalize cho use case tưởng tượng.
 
-### 4.3 Database
+## Không được làm nếu chưa có xác nhận
 
-- PostgreSQL.
-- Schema phải hỗ trợ lưu config profile, lịch sử config, trạng thái ECU, log communication và audit trail.
-- Không lưu dữ liệu nhạy cảm dạng plain text nếu không cần thiết.
+- Xóa dữ liệu, drop/reset database, destructive migration, xóa volume/workspace/log quan trọng.
+- Gửi command thật tới ECU hoặc thay đổi production trực tiếp.
+- Commit secret, token, private key, dữ liệu thật hoặc credential vào log/artifact.
+- Disable authentication, TLS, certificate verification, security scan hoặc quality gate để làm task "chạy được".
+- Force push, rewrite shared history hoặc sửa file ngoài scope.
 
-### 4.4 Deployment
+## Khả năng truy cập tệp và thư mục
 
-- Docker.
-- docker-compose cho môi trường local/dev.
-- Tách service frontend, backend, database.
-- Dùng volume cho PostgreSQL data.
-- Dùng .env cho biến môi trường.
+- Chỉ được phép đọc các tệp và thư mục được người dùng cung cấp hoặc chỉ định rõ ràng.
+- Không được scan, browse, tìm kiếm, liệt kê hoặc kiểm tra bất kỳ thư mục hoặc tệp nào khác ngoài các thư mục được cung cấp.
+- Không được khám phá đệ quy các thư mục cha, thư mục anh em hoặc các thư mục dự án không liên quan trừ khi người dùng cho phép rõ ràng.
+- Hãy xin phép nếu cần truy cập một tệp hoặc thư mục chưa được người dùng cung cấp rõ ràng.
+- Coi các đường dẫn thư mục do người dùng cung cấp là phạm vi được cho phép duy nhất để đọc và kiểm tra tệp.
+- Không sử dụng các công cụ hoặc lệnh để tìm các tệp nằm ngoài phạm vi được cho phép.
+- Khi thực hiện phân tích mã, gỡ lỗi hoặc sửa đổi, hãy hạn chế tất cả các thao tác tệp chỉ trong các thư mục được cho phép.
+- Nếu tác vụ được yêu cầu cần thông tin từ bên ngoài phạm vi được cho phép, hãy giải thích rõ ràng quyền truy cập thư mục hoặc tệp bổ sung nào được yêu cầu và chờ sự chấp thuận của người dùng.
 
-## 5. Cấu trúc thư mục khuyến nghị
+## Phong cách trả lời
 
-```text
-ecu-config-platform/
-├── .agent
-|   ├── skills/
-├── README.md
-├── .env.example
-├── docker-compose.yml
-├── frontend/
-├── backend/
-├── skills/
-└── docs/              # Chứa tài liệu đặc tả chung (BẮT BUỘC ĐỌC)
-```
+- Trả lời bằng càng ít câu càng tốt, tùy thuộc vào nội dung câu hỏi. Không cần lời mở đầu, không cần tóm tắt lại những gì bạn vừa làm.
+- Nếu câu trả lời chứa từ "giải thích", hãy chuyển sang trả lời chi tiết đầy đủ: lý do, sự đánh đổi, các lựa chọn thay thế.
+- Điều này chỉ áp dụng cho văn xuôi. Không bao giờ rút ngắn mã hoặc các chú thích bên trong mã để tiết kiệm từ ngữ.
 
-## 6. Các Kỹ năng Chuyên biệt (Domain-Specific Skills)
+## Báo cáo hoàn tất
 
-Tùy vào tác vụ đang xử lý, Agent **BẮT BUỘC** phải dùng công cụ `view_file` để đọc nội dung file `SKILL.md` tương ứng trong thư mục `.agents/skills/` trước khi tiến hành code:
-
-1. **Backend Development:** Đọc và ghi nhớ các kỹ năng tại `D:\Projects\ecu_config_platform\.agents\skills\backend\SKILL.md` khi phát triển logic Python/FastAPI.
-2. **Database Schema & ORM:** Đọc và ghi nhớ các kỹ năng tại `D:\Projects\ecu_config_platform\.agents\skills\database\SKILL.md` khi thiết kế bảng PostgreSQL và SQLModel.
-3. **Frontend Development:** Đọc và ghi nhớ các kỹ năng tại `D:\Projects\ecu_config_platform\.agents\skills\frontend\SKILL.md` khi làm việc với giao diện React/Vite.
-4. **ECU Communication (UART):** Đọc và ghi nhớ các kỹ năng tại `D:\Projects\ecu_config_platform\.agents\skills\ecu_communication\SKILL.md` khi viết code giao tiếp mạch phần cứng.
-5. **RESTful API Design:** Đọc và ghi nhớ các kỹ năng tại `D:\Projects\ecu_config_platform\.agents\skills\restfull_api\SKILL.md` khi thiết kế hoặc cập nhật endpoint.
-6. **Deployment & Docker:** Đọc và ghi nhớ các kỹ năng tại `D:\Projects\ecu_config_platform\.agents\skills\deployment\SKILL.md` khi thao tác với `docker-compose`.
-7. **Testing:** Đọc và ghi nhớ các kỹ năng tại `D:\Projects\ecu_config_platform\.agents\skills\testing\SKILL.md` khi viết Unit/Integration Tests.
-8. **Documentation:** Đọc và ghi nhớ các kỹ năng tại `D:\Projects\ecu_config_platform\.agents\skills\documentation\SKILL.md` khi tạo/cập nhật tài liệu dự án.
-9. **Git Workflow:** Đọc và ghi nhớ các kỹ năng tại `D:\Projects\ecu_config_platform\.agents\skills\git_workflow\SKILL.md` khi commit/push hoặc quản lý nhánh.
-10. **Security Review:** Đọc và ghi nhớ các kỹ năng tại `D:\Projects\ecu_config_platform\.agents\skills\security_review\SKILL.md` khi kiểm tra bảo mật hệ thống.
-
-## 7. Quy tắc clean code
-
-### 7.1 Quy tắc đặt tên
-- Tên biến phải mô tả ý nghĩa nghiệp vụ.
-- Function phải bắt đầu bằng động từ.
-- Tên trường trong DB phải chuẩn xác.
-
-### 7.2 Quy tắc function
-- Một function chỉ nên làm một việc (Single Responsibility).
-- Function dài quá 40 dòng cần xem xét tách nhỏ.
-
-### 7.3 Quy tắc Validation và Kiến trúc
-- Tách biệt logic Validation phức tạp ra khỏi Service bằng cách tạo các Class độc lập.
-- Dùng Composition để gọi hàm Validator từ Service, KHÔNG dùng Inheritance.
-- API route chỉ xử lý HTTP request/response. Service chứa business logic. Repository chứa query DB.
-
-## 8. Quy tắc bảo vệ ECU
-
-1. Validate input từ frontend.
-2. Validate schema ở backend kỹ lưỡng.
-3. Không "hardcode" cấu trúc byte, phải bám sát cấu trúc Dynamic Payload.
-4. Build UART frame theo protocol rõ ràng. Tính checksum/CRC.
-5. Gửi command xuống ECU. Chờ ACK/NACK hoặc timeout.
-6. Ghi log request/response và cập nhật trạng thái.
-
-## 9. Pitfalls - Cần đặc biệt chú ý
-
-1. **Mất kết nối dữ liệu lồng nhau**: Khi query dữ liệu có Relationship lồng nhau phức tạp (nested) qua Repository, hãy cân nhắc dùng `selectinload` để tránh lỗi Lazy Loading khi Session bị đóng.
-2. **Đọc Docs trước khi Code**: Agent bắt buộc phải dùng công cụ đọc file các tài liệu trong thư mục `docs/` và `backend/docs/` trước khi thao tác liên quan đến lệnh truyền UART.
-
-## 10. Checklist trước khi hoàn thành task
-
-- [ ] Code có đúng công nghệ yêu cầu không?
-- [ ] Có tách layer và Validator rõ ràng chưa?
-- [ ] API có schema request/response chưa?
-- [ ] Có validate dữ liệu (byte size, sequence) trước khi gửi ECU không?
-- [ ] Có đảm bảo Docker chạy mượt (không dính Race Condition) không?
+Mỗi handoff phải có: summary, files changed, behavior/contract changed, test/build commands, kết quả, migration/config note, known limitation và rollback/recovery note nếu có.
