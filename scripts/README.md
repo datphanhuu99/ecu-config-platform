@@ -268,11 +268,8 @@ python3 scripts/send_from_ecu.py --cmd 0x02 --payload "01 02 03" --repeat 5 --in
 Ngay khi ECU gửi gói tin lên Backend:
 
 1. **Trên Trình Duyệt Web (Frontend)**:
-   - Chuyển sang trang **Dashboard** (`http://localhost:5173/`).
-   - Nhìn vào ô **Console log**: Bạn sẽ thấy dòng log màu xanh với chiều **`RX`** xuất hiện theo thời gian thực qua WebSocket:
-     ```text
-     [15:35:10] RX CMD: 0x01 020106020DACD70700
-     ```
+  - Chuyển sang trang **Dashboard** (`http://localhost:5173/`).
+  - Nhìn vào ô **Console log**: Bạn sẽ thấy log chiều **`RX`** xuất hiện theo thời gian thực qua WebSocket.
 
 2. **Qua REST API / Swagger UI**:
    - Truy cập: `http://localhost:8000/docs` ➔ `GET /api/v1/ecu/logs`
@@ -285,10 +282,17 @@ Ngay khi ECU gửi gói tin lên Backend:
      {
        "id": 2,
        "direction": "RX",
-       "opcode": 1,
-       "raw_bytes": "020106020DACD70700",
-       "parsed_data": "DATA=0DAC CRC=OK",
-       "timestamp": "2026-09-16T15:35:10.123456Z"
+       "raw_frame_hex": "020106020DACD70700",
+       "parsed_data": {
+         "success": true,
+         "command": "ExampleTelemetry (0x01)",
+         "data": {
+           "Value": 3500
+         },
+         "message": null,
+         "raw_cmd_hex": "0100020DAC"
+       },
+       "timestamp": "2026-09-16T15:35:10.123456+00:00"
      }
      ```
 
@@ -318,9 +322,14 @@ Ngay khi ECU gửi gói tin lên Backend:
        "entry": {
          "id": 1,
          "direction": "RX",
-         "opcode": 1,
-         "raw_bytes": "0201020103C14500",
-         "parsed_data": "DATA=00 CRC=OK",
+         "raw_frame_hex": "0201020103C14500",
+         "parsed_data": {
+           "success": false,
+           "command": "Unknown (0x01)",
+           "data": null,
+           "message": "Command opcode 0x01 (1) is not defined.",
+           "raw_cmd_hex": "01000100"
+         },
          "timestamp": "2026-09-16T14:00:12.120611+00:00"
        }
      }

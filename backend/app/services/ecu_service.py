@@ -1,4 +1,3 @@
-import json
 import logging
 from typing import List
 
@@ -70,11 +69,21 @@ class EcuService:
         except Exception as e:
             raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Failed to send via UART: {e}")
 
+        raw_cmd_bytes = bytearray()
+        raw_cmd_bytes.extend(opcode.to_bytes(1, byteorder='big'))
+        raw_cmd_bytes.extend(len(data_bytes).to_bytes(2, byteorder='big'))
+        raw_cmd_bytes.extend(data_bytes)
+
         log_buffer.append(
             direction="TX",
-            opcode=opcode,
-            raw_bytes=final_frame.hex().upper(),
-            parsed_data=json.dumps(request.payload),
+            raw_frame_hex=final_frame.hex().upper(),
+            parsed_data={
+                "success": True,
+                "command": f"{command.name} (0x{opcode:02X})",
+                "data": request.payload,
+                "message": "Command sent successfully",
+                "raw_cmd_hex": raw_cmd_bytes.hex().upper(),
+            },
         )
 
         return {"success": True, "message": "Command sent", "frame_hex": final_frame.hex().upper()}
@@ -86,8 +95,7 @@ class EcuService:
             EcuLogEntry(
                 id=entry.id,
                 direction=entry.direction,
-                opcode=entry.opcode,
-                raw_bytes=entry.raw_bytes,
+                raw_frame_hex=entry.raw_frame_hex,
                 parsed_data=entry.parsed_data,
                 timestamp=entry.timestamp,
             )

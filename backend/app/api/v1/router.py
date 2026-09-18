@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.v1.routes import tx_commands, ecu_control, log_stream
+from app.api.v1.routes import tx_commands, rx_commands, ecu_control, log_stream
 
 api_router = APIRouter()
 
@@ -8,6 +8,12 @@ api_router.include_router(
     tx_commands.router,
     prefix="/tx-commands",
     tags=["TX Commands Configuration"]
+)
+
+api_router.include_router(
+    rx_commands.router,
+    prefix="/rx-commands",
+    tags=["RX Commands Configuration"]
 )
 
 api_router.include_router(

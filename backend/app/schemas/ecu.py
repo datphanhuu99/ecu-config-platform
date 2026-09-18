@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Literal, Optional, List, Dict, Union
+from typing import Literal, Optional, List, Dict, Union, Any
 from datetime import datetime
 
 
@@ -30,10 +30,17 @@ class EcuPayloadSendRequest(BaseModel):
     payload: Dict[str, Union[str, int]] = Field(default_factory=dict)
 
 
+class ParsedDataEnvelope(BaseModel):
+    success: bool
+    command: Optional[str] = None
+    data: Optional[Dict[str, Any]] = None
+    message: Optional[str] = None
+    raw_cmd_hex: Optional[str] = None
+
+
 class EcuLogEntry(BaseModel):
     id: int
     direction: Literal["TX", "RX"]
-    opcode: int
-    raw_bytes: str
-    parsed_data: Optional[str] = None
+    raw_frame_hex: str
+    parsed_data: Optional[Union[ParsedDataEnvelope, Dict[str, Any], str]] = None
     timestamp: datetime

@@ -5,15 +5,12 @@ from typing import Optional
 
 from app.ecu.streaming.log_buffer import LogBuffer
 from app.ecu.protocol.frame_parser import parse_frame
+from app.ecu.protocol.rx_registry import rx_registry
+from app.ecu.protocol.rx_payload_parser import parse_rx_payload
 
 logger = logging.getLogger(__name__)
 
 QUEUE_POLL_TIMEOUT_S = 0.1
-
-# Same fallback as the old _drain_incoming_frames path so the console keeps
-# rendering unparseable traffic with a stable shape.
-UNKNOWN_OPCODE = 0
-UNPARSED_LABEL = "UNPARSED"
 
 
 class RxDispatcher:
@@ -61,14 +58,59 @@ class RxDispatcher:
     def _handle(self, frame: bytes) -> None:
         parsed = parse_frame(frame)
         if parsed is None:
-            opcode, parsed_data = UNKNOWN_OPCODE, UNPARSED_LABEL
+            parsed_data = {
+                "success": False,
+                "command": "Unknown",
+                "data": None,
+                "message": "Malformed frame: unable to decode COBS delimiter or frame header.",
+                "raw_cmd_hex": frame.hex().upper(),
+            }
         else:
             opcode = parsed.cmd
-            parsed_data = f"DATA={parsed.data.hex().upper()} CRC={'OK' if parsed.crc_ok else 'MISMATCH'}"
+            raw_cmd_hex = parsed.raw_cmd.hex().upper()
+            schema, warning = rx_registry.find_command(opcode, len(parsed.data))
+
+            if schema is not None:
+                command_name = f"{schema.name} (0x{opcode:02X})"
+            else:
+                command_name = f"Unknown (0x{opcode:02X})"
+
+            if not parsed.crc_ok:
+                parsed_data = {
+                    "success": False,
+                    "command": command_name,
+                    "data": None,
+                    "message": "CRC16 checksum mismatch. Packet may be corrupted.",
+                    "raw_cmd_hex": raw_cmd_hex,
+                }
+            elif schema is None:
+                parsed_data = {
+                    "success": False,
+                    "command": command_name,
+                    "data": None,
+                    "message": f"Command opcode 0x{opcode:02X} ({opcode}) is not defined.",
+                    "raw_cmd_hex": raw_cmd_hex,
+                }
+            elif warning:
+                parsed_data = {
+                    "success": False,
+                    "command": command_name,
+                    "data": None,
+                    "message": warning,
+                    "raw_cmd_hex": raw_cmd_hex,
+                }
+            else:
+                decoded = parse_rx_payload(parsed.data, schema)
+                parsed_data = {
+                    "success": True,
+                    "command": command_name,
+                    "data": decoded,
+                    "message": None,
+                    "raw_cmd_hex": raw_cmd_hex,
+                }
 
         self._buffer.append(
             direction="RX",
-            opcode=opcode,
-            raw_bytes=frame.hex().upper(),
+            raw_frame_hex=frame.hex().upper(),
             parsed_data=parsed_data,
         )

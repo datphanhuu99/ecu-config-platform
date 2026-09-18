@@ -3,7 +3,7 @@ import threading
 from collections import deque
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Callable, List, Literal, Optional
+from typing import Callable, List, Literal, Optional, Union, Dict, Any
 
 logger = logging.getLogger(__name__)
 
@@ -18,9 +18,8 @@ EntrySubscriber = Callable[["LogEntry"], None]
 class LogEntry:
     id: int
     direction: Direction
-    opcode: int
-    raw_bytes: str
-    parsed_data: Optional[str]
+    raw_frame_hex: str
+    parsed_data: Optional[Union[Dict[str, Any], str]]
     timestamp: datetime
 
 
@@ -44,16 +43,14 @@ class LogBuffer:
     def append(
         self,
         direction: Direction,
-        opcode: int,
-        raw_bytes: str,
-        parsed_data: Optional[str] = None,
+        raw_frame_hex: str,
+        parsed_data: Optional[Union[Dict[str, Any], str]] = None,
     ) -> LogEntry:
         with self._lock:
             entry = LogEntry(
                 id=self._next_id,
                 direction=direction,
-                opcode=opcode,
-                raw_bytes=raw_bytes,
+                raw_frame_hex=raw_frame_hex,
                 parsed_data=parsed_data,
                 timestamp=datetime.now(timezone.utc),
             )
