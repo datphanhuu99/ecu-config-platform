@@ -104,7 +104,10 @@ async def test_client_that_raises_is_dropped():
     broadcaster.attach_loop(asyncio.get_running_loop())
 
     good = AsyncMock()
-    bad = AsyncMock(side_effect=RuntimeError("client gone"))
+    bad = AsyncMock()
+    # The broadcaster calls ws.send_text(), so the failure has to sit on that
+    # child mock — a side_effect on the parent is never reached.
+    bad.send_text.side_effect = RuntimeError("client gone")
     broadcaster.subscribe(good)
     broadcaster.subscribe(bad)
 
@@ -123,11 +126,12 @@ async def test_slow_client_times_out_and_is_dropped():
     async def sleeper(_: str) -> None:
         await asyncio.sleep(5)
 
-    slow = AsyncMock(side_effect=sleeper)
+    slow = AsyncMock()
+    slow.send_text.side_effect = sleeper
     broadcaster.subscribe(slow)
 
     # Patch the module-level timeout so the test does not have to wait a real second.
-    import app.ecu.ws_broadcaster as ws_mod
+    import app.ecu.streaming.ws_broadcaster as ws_mod
     original_timeout = ws_mod.SEND_TIMEOUT_S
     ws_mod.SEND_TIMEOUT_S = 0.05
     try:
