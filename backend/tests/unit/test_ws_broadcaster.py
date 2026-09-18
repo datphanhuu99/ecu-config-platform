@@ -14,9 +14,14 @@ def _make_entry(entry_id: int = 1) -> LogEntry:
     return LogEntry(
         id=entry_id,
         direction="RX",
-        opcode=0x42,
-        raw_bytes="AABB",
-        parsed_data="DATA=AABB CRC=OK",
+        raw_frame_hex="AABB",
+        parsed_data={
+            "success": True,
+            "command": "Test (0x42)",
+            "data": {"val": 1},
+            "message": None,
+            "raw_cmd_hex": "420101",
+        },
         timestamp=datetime(2026, 9, 12, 10, 0, 0, tzinfo=timezone.utc),
     )
 

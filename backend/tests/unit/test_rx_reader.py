@@ -1,8 +1,6 @@
 import queue
 import time
 
-import pytest
-
 from app.ecu.transport.rx_reader import RxReader
 
 

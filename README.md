@@ -1,8 +1,8 @@
 # ECU Configuration Platform over UART
 
-This project provides a complete web platform for configuring Electronic Control Units (ECUs) over a UART connection. The stack consists of a React (Vite + TypeScript) frontend, a Python (FastAPI) backend, and a PostgreSQL database, all containerized with Docker.
+This project provides a web platform for configuring Electronic Control Units (ECUs) over a UART connection. The stack consists of a React (Vite + TypeScript) frontend, a Python (FastAPI) backend, and a PostgreSQL database.
 
-> 🌟 **Core Feature:** This system is highly dynamic. Instead of hardcoding byte arrays, users can visually define any **TxCommand** (Transmit Command) with custom Payload slices, byte sizes, and types directly through the web UI. The backend automatically constructs the byte stream according to your defined schema.
+> 🌟 **Core Feature:** This system is highly dynamic. Instead of hardcoding byte arrays, users can visually define **TxCommands** (Transmit Commands) with custom payload slices, byte sizes, and types. The backend also supports **RxCommands** (Receive Telemetry Commands) with nested payloads, options, and bitfields, then decodes incoming telemetry streams according to those schemas in real time.
 
 ---
 
@@ -25,13 +25,13 @@ You can run the platform either using **Docker Compose** (recommended for a quic
    ```bash
    cp .env.example .env
    ```
-2. **Start all services (Frontend, Backend, Database):**
+2. **Start the Backend and Database:**
    ```bash
    docker compose up -d --build
    ```
 3. **Access the application:**
-   - Frontend Dashboard: `http://localhost:5173`
    - Backend API Docs (Swagger UI): `http://localhost:8000/docs`
+   - Frontend Dashboard: run the frontend locally with `npm run dev` from `frontend/`
 4. **Stop the services:**
    ```bash
    docker compose down

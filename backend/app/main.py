@@ -1,12 +1,15 @@
 from contextlib import asynccontextmanager
 import asyncio
+import logging
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
 from app.core.logging import setup_logging
-from app.db.session import init_db
+from app.db.session import init_db, engine
+from sqlmodel import Session
+from app.ecu.protocol.rx_registry import rx_registry
 from app.ecu.streaming.log_buffer import log_buffer
 from app.ecu.streaming.ws_broadcaster import ws_broadcaster
 
@@ -16,6 +19,12 @@ setup_logging()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    try:
+        with Session(engine) as session:
+            rx_registry.load_all(session)
+    except Exception as e:
+        logging.getLogger(__name__).warning("Failed to preload RX registry: %s", e)
+
     ws_broadcaster.attach_loop(asyncio.get_running_loop())
     log_buffer.subscribe(ws_broadcaster.on_entry)
     try:

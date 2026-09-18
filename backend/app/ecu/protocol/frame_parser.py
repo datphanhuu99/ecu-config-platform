@@ -13,6 +13,7 @@ class ParsedFrame:
     cmd: int
     data: bytes
     crc_ok: bool
+    raw_cmd: bytes
 
 
 def parse_frame(encoded: bytes) -> Optional[ParsedFrame]:
@@ -44,4 +45,5 @@ def parse_frame(encoded: bytes) -> Optional[ParsedFrame]:
         cmd=raw[0],
         data=data,
         crc_ok=calc_crc16_ccitt_false(body) == received_crc,
+        raw_cmd=body,
     )

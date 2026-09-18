@@ -40,6 +40,7 @@ def test_parse_frame_reverses_build_frame():
     assert parsed.cmd == 0x2A
     assert parsed.data == b"\x01\x02\x03"
     assert parsed.crc_ok is True
+    assert parsed.raw_cmd == b"\x2A\x00\x03\x01\x02\x03"
 
 
 def test_parse_frame_handles_empty_data():

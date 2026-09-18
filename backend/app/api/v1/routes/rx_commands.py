@@ -1,0 +1,44 @@
+from typing import List
+from fastapi import APIRouter, Depends, status
+from sqlmodel import Session
+
+from app.db.session import get_session
+from app.services.rx_command_service import RxCommandService
+from app.schemas.rx_command import (
+    RxCommandListItem,
+    RxCommandRead,
+    RxCommandCreate
+)
+
+router = APIRouter()
+
+
+@router.get("/", response_model=List[RxCommandListItem])
+def get_commands(offset: int = 0, limit: int = 100, db: Session = Depends(get_session)):
+    """Retrieve a summary list of configured RX commands."""
+    return RxCommandService.get_all(db, offset=offset, limit=limit)
+
+
+@router.get("/{id}", response_model=RxCommandRead)
+def get_command(id: int, db: Session = Depends(get_session)):
+    """Retrieve a specific RX command by ID with its full 4-level nested structure."""
+    return RxCommandService.get_by_id(db, id)
+
+
+@router.post("/", response_model=RxCommandRead, status_code=status.HTTP_201_CREATED)
+def create_command(payload: RxCommandCreate, db: Session = Depends(get_session)):
+    """Create a new RX command with nested payloads, options, and bits."""
+    return RxCommandService.create(db, payload)
+
+
+@router.put("/{id}", response_model=RxCommandRead)
+def update_command(id: int, payload: RxCommandCreate, db: Session = Depends(get_session)):
+    """Update an RX command and sync its nested payloads, options, and bits."""
+    return RxCommandService.update(db, id, payload)
+
+
+@router.delete("/{id}")
+def delete_command(id: int, db: Session = Depends(get_session)):
+    """Delete an RX command."""
+    RxCommandService.delete(db, id)
+    return {"success": True, "message": "RX command deleted successfully"}

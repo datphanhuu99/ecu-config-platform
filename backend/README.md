@@ -1,6 +1,6 @@
 # ECU Config Platform - Backend
 
-Backend service for the **ECU Config Platform**. Provides REST APIs to manage TX command configurations, a WebSocket stream for realtime communication log, and a background pipeline that reads/writes UART frames to the ECU.
+Backend service for the **ECU Config Platform**. Provides REST APIs to manage TX and RX command configurations, an in-memory decoding registry, a WebSocket stream for realtime communication log, and a background pipeline that reads/writes UART frames to the ECU.
 
 ## 🚀 Tech Stack
 - **Framework:** [FastAPI](https://fastapi.tiangolo.com/)
@@ -22,13 +22,13 @@ flowchart TD
     UI -- "WebSocket" --> API
 
     subgraph BE["Backend process (Uvicorn workers=1)"]
-        API["API layer<br/>REST: /tx-commands, /ecu/*<br/>WS: /ecu/ws/logs"]
-        SVC["Service layer<br/>TxCommandService, EcuService"]
-        REPO["Repository layer<br/>tx_command_repo"]
+        API["API layer<br/>REST: /tx-commands, /rx-commands, /ecu/*<br/>WS: /ecu/ws/logs"]
+        SVC["Service layer<br/>TxCommandService, RxCommandService, EcuService"]
+        REPO["Repository layer<br/>tx_command_repo, rx_command_repo"]
         subgraph ECU_DOM["ECU domain (infra)"]
             TR["transport/<br/>UartClient + RxReader + RxDispatcher"]
             ST["streaming/<br/>log_buffer (ring 200) + ws_broadcaster"]
-            PR["protocol/<br/>COBS + CRC16 + frame builder/parser"]
+            PR["protocol/<br/>COBS + CRC16 + frame builder/parser<br/>+ rx_registry + rx_payload_parser"]
         end
         API --> SVC
         API -- "WS reads" --> ST
@@ -45,7 +45,7 @@ flowchart TD
     TR <-- "UART bytes" --> ECU["ECU device"]
 ```
 
-All flows below run inside the same single Uvicorn worker. The `UartClient` (serial port owner) and the `log_buffer` (ring of last 200 entries) are process-wide singletons; every request and every background thread shares them.
+All flows below run inside the same single Uvicorn worker. The `UartClient` (serial port owner), `log_buffer` (ring of last 200 entries), and `rx_registry` (in-memory cache for $O(1)$ telemetry schema lookup) are process-wide singletons; every request and every background thread shares them.
 
 ---
 
@@ -78,6 +78,41 @@ sequenceDiagram
 ```
 
 `GET` uses `selectinload` on the nested relationship so the response never triggers N+1 queries. `PUT` performs a **deep upsert** — existing children are updated in place, only rows missing from the request are deleted.
+
+---
+
+### Flow 1b — RX Command config CRUD & In-Memory Registry (REST, no hardware)
+
+**Purpose:** manage 4-level RX command schemas (`RxCommand` → `RxPayload` → `RxPayloadOption` → `RxPayloadOptionBit`) and automatically synchronize the in-memory cache (`RxRegistry`) used by the background RX dispatcher thread.
+
+**Routes:** `GET|POST|PUT|DELETE /api/v1/rx-commands[/{id}]`
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant FE as Frontend
+    participant R as routes/rx_commands
+    participant S as RxCommandService
+    participant V as RxCommandValidator
+    participant Repo as rx_command_repo
+    participant Reg as rx_registry (RAM)
+    participant DB as PostgreSQL
+
+    FE->>R: POST /rx-commands { opcode, payloads[] }
+    R->>S: create(payload)
+    S->>V: validate_command(payload)
+    V-->>S: OK
+    S->>Repo: create_rx_command_full(...)
+    Repo->>DB: INSERT rx_command + payloads + options + bits
+    DB-->>Repo: rows
+    Repo-->>S: RxCommand (4 levels loaded)
+    S->>Reg: sync_command(RxCommand)  (updates RAM map)
+    S-->>R: 201 Created
+    R-->>FE: JSON
+```
+
+- **Validation:** checks `0 <= opcode <= 255`, uniqueness of names, bit range capacity (`start_bit + length <= size * 8`), and detects overlapping bit positions.
+- **In-Memory Sync:** every Create, Update, or Delete automatically updates `rx_registry` under a thread-safe mutex lock.
 
 ---
 
@@ -157,7 +192,7 @@ sequenceDiagram
     ES->>UC: send_frame(bytes)
     UC->>SR: write + flush (holds _writer_lock)
     UC-->>ES: OK
-    ES->>LB: append(direction=TX, opcode, raw_bytes, parsed)
+    ES->>LB: append(direction=TX, raw_frame_hex, parsed_data)
     LB->>WB: notify(entry)  (observer)
     WB-->>FE: WS message {"type":"entry", ...}
     ES-->>R: {"success": true, "frame_hex": ...}
@@ -170,7 +205,7 @@ The write path holds only `_writer_lock`; the RX thread reads through a differen
 
 ### Flow 4 — Receive from ECU (RX, background)
 
-**Purpose:** continuously drain bytes coming from the ECU, split them into frames, decode them, and hand each frame to the log buffer. This flow is **not triggered by any HTTP request** — it runs from the moment `connect` succeeds until `disconnect` is called.
+**Purpose:** continuously drain bytes coming from the ECU, split them into frames, decode them with the in-memory RX registry, and hand each standardized envelope frame to the log buffer. This flow is **not triggered by any HTTP request** — it runs from the moment `connect` succeeds until `disconnect` is called.
 
 ```mermaid
 sequenceDiagram
@@ -181,6 +216,8 @@ sequenceDiagram
     participant Q as _rx_queue
     participant RXD as RxDispatcher (thread)
     participant FP as frame_parser
+    participant REG as rx_registry (RAM)
+    participant PP as rx_payload_parser
     participant LB as log_buffer
     participant WB as ws_broadcaster
 
@@ -201,8 +238,16 @@ sequenceDiagram
         RXD->>Q: get(timeout=100 ms)
         Q-->>RXD: frame
         RXD->>FP: parse_frame(frame)
-        FP-->>RXD: ParsedFrame (cmd, data, crc_ok) or None
-        RXD->>LB: append(direction=RX, opcode, hex, parsed)
+        FP-->>RXD: ParsedFrame (cmd, data, crc_ok, raw_cmd) or None
+        alt frame parsed
+            RXD->>REG: find_command(opcode, len)
+            REG-->>RXD: schema, warning
+            opt schema found and crc_ok
+                RXD->>PP: parse_rx_payload(data, schema)
+                PP-->>RXD: decoded dict
+            end
+        end
+        RXD->>LB: append(direction=RX, raw_frame_hex, parsed_data)
         LB->>WB: notify(entry)
     end
 ```
@@ -341,9 +386,42 @@ Once the server is running:
 
 - **Swagger UI:** [http://localhost:8000/docs](http://localhost:8000/docs)
 - **ReDoc:** [http://localhost:8000/redoc](http://localhost:8000/redoc)
+- **REST Endpoints:**
+  - `GET|POST|PUT|DELETE /api/v1/tx-commands`: Manage TX command schemas.
+  - `GET|POST|PUT|DELETE /api/v1/rx-commands`: Manage 4-level RX command schemas and bitfields.
+  - `GET /api/v1/ecu/ports`, `GET /api/v1/ecu/status`: Hardware serial port status.
+  - `POST /api/v1/ecu/connect`, `POST /api/v1/ecu/disconnect`: Port connection lifecycle.
+  - `POST /api/v1/ecu/{id}/send`: Send dynamic TX command over UART.
+  - `GET /api/v1/ecu/logs`: Fetch recent log entries buffer.
 - **WebSocket:** `ws://localhost:8000/api/v1/ecu/ws/logs`
   - First message on connect: `{ "type": "snapshot", "entries": [...] }`
   - Then per frame: `{ "type": "entry", "entry": { ... } }`
+
+### Log Entry Structure (`EcuLogEntry`)
+Each entry emitted over WebSocket or returned by `GET /api/v1/ecu/logs` follows this standardized envelope:
+```json
+{
+  "id": 1,
+  "direction": "RX",
+  "raw_frame_hex": "021008040BB85505A71D00",
+  "parsed_data": {
+    "success": true,
+    "command": "Engine Telemetry (0x10)",
+    "data": {
+      "RPM": 3000,
+      "Temperature": 85
+    },
+    "message": null,
+    "raw_cmd_hex": "1000040BB85505"
+  },
+  "timestamp": "2026-09-18T08:43:14.675659+00:00"
+}
+```
+- `raw_frame_hex`: Physical UART frame with COBS framing and `0x00` delimiter.
+- `parsed_data.raw_cmd_hex`: Un-COBS decoded command packet without CRC16 (`[CMD (1B)] + [Length (2B)] + [Data (nB)]`).
+- `parsed_data.command`: Command name and opcode, or `Unknown (0xXX)`.
+- `parsed_data.success`: `true` if decoded successfully; `false` on CRC mismatch, undefined opcode, or malformed frame.
+- `parsed_data.message`: Error/warning description when `success` is `false`.
 
 Quick manual check without a browser:
 ```bash
@@ -353,10 +431,14 @@ wscat -c ws://localhost:8000/api/v1/ecu/ws/logs
 ```
 
 ## 🔧 Key Features
-- **Background RX pipeline** — a dedicated reader thread drains the serial port continuously, so no frame is lost while the frontend is idle.
-- **Realtime WebSocket push** — every TX and RX frame is fanned out to all connected clients within a few milliseconds of `log_buffer.append`.
-- **Idempotent REST log endpoint** — `GET /ecu/logs` is safe to poll from any tool (curl, monitoring) without side effects; kept as a fallback if WebSocket is blocked.
-- **Nested data syncing** — deep upsert for `Command → Payloads → Options` preserves IDs and avoids destructive delete-then-recreate.
-- **N+1 prevention** — `selectinload` on nested reads through the repository layer.
-- **Structured logging** — every module uses `getLogger(__name__)`, so log levels can be tuned per package via `LOG_LEVEL`.
-- **CORS enabled** — ready to be consumed by any modern frontend.
+- **Dynamic TX/RX Command Schemas** — full visual definition of transmit frames and 4-level receive telemetry structures (`Command → Payloads → Options → Bits`).
+- **In-Memory RX Registry Cache** — $O(1)$ RAM lookups on incoming frames without blocking the byte pump with database queries.
+- **Bitfield Extraction & Big-Endian Decoding** — bitwise shift/mask extraction with capacity and overlap validation.
+- **Unified Log Envelope** — standardized `parsed_data` envelope with clear error messages, CRC status, and raw hex across REST and WebSocket.
+- **Background RX Pipeline** — dedicated reader thread drains the serial port continuously, so no frame is lost while the frontend is idle.
+- **Realtime WebSocket Push** — every TX and RX frame is fanned out to all connected clients within milliseconds of `log_buffer.append`.
+- **Idempotent REST Log Endpoint** — `GET /ecu/logs` is safe to poll without side effects as a fallback.
+- **Nested Data Syncing** — deep upsert for multi-level relationships preserves IDs and avoids destructive recreate.
+- **N+1 Prevention** — `selectinload` on nested reads through the repository layer.
+- **Structured Logging** — tuned per package via `LOG_LEVEL`.
+- **CORS Enabled** — ready to be consumed by any modern frontend.

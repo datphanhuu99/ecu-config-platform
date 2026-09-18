@@ -3,7 +3,7 @@ import os
 
 from sqlmodel import Session, SQLModel, create_engine
 
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://postgres:postgres_password@db:5432/ecu_config")
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://postgres:postgres_password@localhost:5432/ecu_config")
 engine = create_engine(DATABASE_URL, echo=True)
 
 def init_db():
