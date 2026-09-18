@@ -16,6 +16,7 @@ SEND_TIMEOUT_S = 1.0
 
 class WsClientLike(Protocol):
     async def send_text(self, data: str) -> None: ...
+    async def close(self) -> None: ...
 
 
 @dataclass
@@ -81,12 +82,22 @@ class WsBroadcaster:
             await asyncio.wait_for(state.ws.send_text(payload), timeout=SEND_TIMEOUT_S)
             state.sent += 1
         except asyncio.TimeoutError:
-            state.dropped += 1
-            self.unsubscribe(state.ws)
+            await self._drop(state)
         except Exception:
             logger.exception("Unexpected error broadcasting to WS client %d", id(state.ws))
-            state.dropped += 1
-            self.unsubscribe(state.ws)
+            await self._drop(state)
+
+    async def _drop(self, state: _ClientState) -> None:
+        """Stop feeding a client and hang up on it."""
+        state.dropped += 1
+        self.unsubscribe(state.ws)
+        # The route is parked in receive_text(), so dropping the subscription
+        # alone leaves the peer holding a socket that will never carry another
+        # entry and never fires onclose. Close it so the client reconnects.
+        try:
+            await state.ws.close()
+        except Exception:
+            logger.debug("WS client %d already gone while closing", id(state.ws))
 
 
 def entry_to_dict(entry: LogEntry) -> dict[str, Any]:

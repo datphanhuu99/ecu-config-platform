@@ -68,5 +68,7 @@ def test_ws_endpoint_fans_out_to_multiple_clients():
             msg_a = json.loads(ws_a.receive_text())
             msg_b = json.loads(ws_b.receive_text())
 
-    assert msg_a["entry"]["id"] == msg_b["entry"]["id"] == 1
+    # Ids keep counting across tests (clear() empties the ring, not the counter),
+    # so assert both clients saw the same entry rather than a fixed id.
+    assert msg_a["entry"]["id"] == msg_b["entry"]["id"]
     assert msg_a["entry"]["opcode"] == 0x99
