@@ -20,6 +20,7 @@ Chọn skill theo capability thực sự của task:
 - Docker/Docker Compose hoặc liên quan đến deployment → `deployment/`
 - Branch, commit, merge hoặc version → `git-workflow-and-versioning/`
 - Review trước merge → `code-review-and-quality/`
+- Quản lý tài liệu kỹ thuật, kiến trúc hoặc README → `document/`
 
 Có thể dùng nhiều skill nếu task đi qua nhiều boundary. Chỉ đọc phần liên quan, không áp dụng checklist không liên quan một cách máy móc.
 
