@@ -35,13 +35,14 @@ Approve khi thay đổi đáp ứng requirement, cải thiện hoặc giữ code
 - Có edge/error/regression case không?
 - Test có thể fail nếu implementation sai không?
 
-### Bước 3: Review năm trục
+### Bước 3: Review sáu trục
 
 - **Correctness:** contract, state, edge case, concurrency, error path.
 - **Readability:** naming, control flow, duplication, dead code, abstraction.
 - **Architecture:** boundary, dependency direction, coupling, feature leakage.
 - **Security:** input, auth, secret, injection, external data.
 - **Performance:** N+1, unbounded operation, blocking I/O, pagination, memory.
+- **Documentation:** Tính đồng bộ của tài liệu. Bất kỳ thay đổi logic, kiến trúc, API hoặc workflow nào cũng BẮT BUỘC phải được cập nhật tương ứng vào tài liệu (`docs/`) và `README.md`. Hãy block (Request changes) nếu code thay đổi nhưng tài liệu bị bỏ quên hoặc làm sai lệch tài liệu hiện có.
 
 ### Bước 4: Đề xuất remedy
 
@@ -91,4 +92,4 @@ Review không được chỉ đề xuất style cá nhân. Finding phải có fi
 
 ## Approval gate
 
-Chỉ approve khi requirement đã được đối chiếu, test/build evidence đủ cho scope, không còn Critical/Required chưa xử lý, và thay đổi cải thiện hoặc ít nhất không làm xấu architecture, security, performance hay maintainability.
+Chỉ approve khi requirement đã được đối chiếu, test/build evidence đủ cho scope, không còn Critical/Required chưa xử lý, và thay đổi cải thiện hoặc ít nhất không làm xấu architecture, security, performance hay maintainability, ĐỒNG THỜI tài liệu kỹ thuật đã được cập nhật đồng bộ với những thay đổi trong code.

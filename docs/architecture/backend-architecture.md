@@ -1,0 +1,231 @@
+# Backend Architecture & Data Flow
+
+Tài liệu này mô tả kiến trúc kỹ thuật của Backend (FastAPI) trong nền tảng ECU Config Platform, bao gồm ranh giới hệ thống, các luồng tương tác (Sequence Diagrams) và các luồng xử lý phần cứng.
+
+## 1. System Boundaries (Ranh giới hệ thống)
+
+Backend chịu trách nhiệm:
+- Cung cấp REST APIs để quản lý cấu hình TX/RX Commands.
+- Quản lý bộ đệm `rx_registry` trên RAM để decode dữ liệu telemetry tốc độ cao mà không làm nghẽn Database.
+- Duy trì kết nối UART/PTY với ECU vật lý.
+- Đẩy dữ liệu log realtime qua WebSocket cho các UI clients.
+
+Backend KHÔNG chịu trách nhiệm:
+- Render giao diện UI.
+- Quản lý trạng thái kết nối người dùng (hiện tại không có Authentication).
+
+## 2. High-level architecture
+
+```mermaid
+flowchart TD
+    UI["Frontend (React / browser)"]
+    UI -- "HTTP REST" --> API
+    UI -- "WebSocket" --> API
+
+    subgraph BE["Backend process (Uvicorn workers=1)"]
+        API["API layer<br/>REST: /tx-commands, /rx-commands, /ecu/*<br/>WS: /ecu/ws/logs"]
+        SVC["Service layer<br/>TxCommandService, RxCommandService, EcuService"]
+        REPO["Repository layer<br/>tx_command_repo, rx_command_repo"]
+        subgraph ECU_DOM["ECU domain (infra)"]
+            TR["transport/<br/>UartClient + RxReader + RxDispatcher"]
+            ST["streaming/<br/>log_buffer (ring 200) + ws_broadcaster"]
+            PR["protocol/<br/>COBS + CRC16 + frame builder/parser<br/>+ rx_registry + rx_payload_parser"]
+        end
+        API --> SVC
+        API -- "WS reads" --> ST
+        SVC --> REPO
+        SVC --> TR
+        SVC --> ST
+        SVC --> PR
+        TR --> PR
+        TR -- "append entry" --> ST
+        ST -- "observer notify" --> API
+    end
+
+    REPO --> DB[("PostgreSQL")]
+    TR <-- "UART bytes" --> ECU["ECU device"]
+```
+
+Tất cả các luồng dưới đây chạy trong cùng 1 process Uvicorn worker. `UartClient`, `log_buffer` và `rx_registry` là các singleton.
+
+---
+
+## 3. Các luồng nghiệp vụ chính (Sequence Diagrams)
+
+### Flow 1: Command config CRUD (REST, no hardware)
+**Mục đích:** Quản lý schema (opcode, payload) của TX commands (lưu DB, không chạm UART).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant FE as Frontend
+    participant R as routes/tx_commands
+    participant S as TxCommandService
+    participant V as TxCommandValidator
+    participant Repo as tx_command_repo
+    participant DB as PostgreSQL
+
+    FE->>R: POST /tx-commands { opcode, payloads[] }
+    R->>S: create(payload)
+    S->>V: validate_unique_payload_names + validate_payload_options
+    V-->>S: OK
+    S->>Repo: create_tx_command_full(command, payloads)
+    Repo->>DB: INSERT tx_command + tx_payload + tx_payload_option
+    DB-->>Repo: rows
+    Repo-->>S: TxCommand (with nested rows)
+    S-->>R: 201 Created
+    R-->>FE: JSON
+```
+
+### Flow 1b: RX Command config CRUD & In-Memory Registry
+**Mục đích:** Quản lý cấu trúc RX command 4 cấp và tự động đồng bộ in-memory cache `RxRegistry`.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant FE as Frontend
+    participant R as routes/rx_commands
+    participant S as RxCommandService
+    participant V as RxCommandValidator
+    participant Repo as rx_command_repo
+    participant Reg as rx_registry (RAM)
+    participant DB as PostgreSQL
+
+    FE->>R: POST /rx-commands { opcode, payloads[] }
+    R->>S: create(payload)
+    S->>V: validate_command(payload)
+    V-->>S: OK
+    S->>Repo: create_rx_command_full(...)
+    Repo->>DB: INSERT rx_command + payloads + options + bits
+    DB-->>Repo: rows
+    Repo-->>S: RxCommand (4 levels loaded)
+    S->>Reg: sync_command(RxCommand)  (updates RAM map)
+    S-->>R: 201 Created
+    R-->>FE: JSON
+```
+
+### Flow 2: UART connection lifecycle
+**Mục đích:** Mở/đóng kết nối COM port, điều khiển background threads (RX).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant FE as Frontend
+    participant R as routes/ecu_control
+    participant S as EcuService
+    participant UC as UartClient
+    participant SR as serial.Serial
+    participant RXR as RxReader (thread)
+    participant RXD as RxDispatcher (thread)
+
+    FE->>R: POST /ecu/connect { port, baudrate }
+    R->>S: connect(port, baudrate)
+    S->>UC: connect(...)
+    UC->>UC: acquire _writer_lock
+    UC->>SR: open port + reset_input_buffer()
+    UC->>RXD: start()
+    UC->>RXR: start(serial_conn)
+    UC-->>S: OK
+    S-->>R: {"success": true}
+    R-->>FE: 200
+```
+
+### Flow 3: Send command to ECU (TX)
+**Mục đích:** Đóng gói frame từ config lưu sẵn và payload động, gửi xuống port.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant FE as Frontend
+    participant R as routes/ecu_control
+    participant ES as EcuService
+    participant TS as TxCommandService
+    participant FB as frame_builder
+    participant UC as UartClient
+    participant SR as serial port
+    participant LB as log_buffer
+    participant WB as ws_broadcaster
+
+    FE->>R: POST /ecu/{id}/send { payload }
+    R->>ES: send_command_to_ecu(id, payload)
+    ES->>TS: get_by_id(id)
+    TS-->>ES: TxCommand + payloads
+    ES->>FB: build_frame(opcode, data)
+    FB-->>ES: bytes (CMD+Len+Data+CRC16 → COBS)
+    ES->>UC: send_frame(bytes)
+    UC->>SR: write + flush
+    UC-->>ES: OK
+    ES->>LB: append(direction=TX, raw_frame_hex, parsed_data)
+    LB->>WB: notify(entry)
+    WB-->>FE: WS message {"type":"entry", ...}
+    ES-->>R: {"success": true, ...}
+    R-->>FE: 200
+```
+
+### Flow 4: Receive from ECU (RX, background)
+**Mục đích:** Thread ngầm đọc byte liên tục, parse khung COBS, decode CRC16, và decode telemetry nhờ RAM Registry.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant ECU as ECU device
+    participant SR as serial port
+    participant RXR as RxReader (thread)
+    participant Q as _rx_queue
+    participant RXD as RxDispatcher (thread)
+    participant FP as frame_parser
+    participant REG as rx_registry (RAM)
+    participant PP as rx_payload_parser
+    participant LB as log_buffer
+    participant WB as ws_broadcaster
+
+    ECU->>SR: bytes... 0x00
+    loop reader loop (timeout 100 ms)
+        RXR->>SR: read(1)
+        RXR->>RXR: append to buffer
+        alt byte == 0x00
+            RXR->>Q: put_nowait(frame)
+        end
+    end
+
+    loop dispatcher loop
+        RXD->>Q: get(timeout=100 ms)
+        RXD->>FP: parse_frame(frame)
+        FP-->>RXD: ParsedFrame (cmd, data, crc_ok)
+        RXD->>REG: find_command(opcode, len)
+        REG-->>RXD: schema, warning
+        RXD->>PP: parse_rx_payload(data, schema)
+        PP-->>RXD: decoded dict
+        RXD->>LB: append(direction=RX, ...)
+        LB->>WB: notify(entry)
+    end
+```
+
+### Flow 5: Realtime log stream (WebSocket)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant FE as Frontend
+    participant R as routes/log_stream
+    participant WB as ws_broadcaster
+    participant LB as log_buffer
+    participant TH as any source thread
+
+    FE->>R: WS handshake /ecu/ws/logs
+    R->>WB: subscribe(ws)
+    R->>LB: list_entries()
+    LB-->>R: last 200 entries
+    R->>FE: send_text {"type":"snapshot","entries":[...]}
+
+    par background traffic
+        TH->>LB: append(entry)
+        LB->>WB: notify(entry)
+        WB->>FE: send_text {"type":"entry","entry":{...}}
+    end
+```
+
+## 4. Error Handling & Retry Rules
+- **Queue Overflow:** Queue có `maxsize=1000`. Nếu ECU bắn dữ liệu quá nhanh, RXDispatcher xử lý không kịp, RxReader sẽ drop frame (lỗi không chặn thread đọc).
+- **Client treo WebSocket:** Nếu UI ngắt kết nối không sạch, WebSocket broadcaster áp dụng timeout `asyncio.wait_for`. Nếu không gửi được trong vòng 1s, socket đó bị drop silently để không nghẽn các clients khác.
+- **N+1 Prevention:** Các thao tác truy vấn CSDL 4 cấp độ đều dùng `selectinload` để xử lý eager load.

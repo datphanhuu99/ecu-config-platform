@@ -18,7 +18,7 @@ Tài liệu liên quan:
 
 | File | Vai trò |
 |---|---|
-| `docs/frontend-design-system.md` | Catalog chi tiết từng component (props, class, ví dụ) — bổ sung cho Phần II, không lặp lại nội dung |
+| `docs/design/frontend-design-system.md` | Catalog chi tiết từng component (props, class, ví dụ) — bổ sung cho Phần II, không lặp lại nội dung |
 | [DESIGN.md](DESIGN.md), [DESIGN-vercel.md](DESIGN-vercel.md) (cùng thư mục) | Tài liệu **cảm hứng** (phân tích Ollama, Vercel). Không phải spec thi hành — xem §D11 |
 
 ---
@@ -479,7 +479,7 @@ Không thêm mức thứ 4. Không dùng shadow màu (glow) ngoài toast (xem §
 
 ## D6. Component chuẩn
 
-Danh sách đầy đủ (props, variant, class) ở [docs/frontend-design-system.md](../../../docs/frontend-design-system.md). Ở đây chỉ chốt **thành phần dùng lại** — trước khi viết input/dropdown/nút mới, phải dùng component/class sau, không viết lại:
+Danh sách đầy đủ (props, variant, class) ở [docs/design/frontend-design-system.md](../../../docs/design/frontend-design-system.md). Ở đây chỉ chốt **thành phần dùng lại** — trước khi viết input/dropdown/nút mới, phải dùng component/class sau, không viết lại:
 
 | Loại | Dùng | File |
 |---|---|---|
