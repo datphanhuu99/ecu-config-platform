@@ -1,6 +1,7 @@
 from typing import List
 from fastapi import APIRouter, Depends, status
 from sqlmodel import Session
+from uuid import UUID
 
 from app.db.session import get_session
 from app.services.rx_command_service import RxCommandService
@@ -20,7 +21,7 @@ def get_commands(offset: int = 0, limit: int = 100, db: Session = Depends(get_se
 
 
 @router.get("/{id}", response_model=RxCommandRead)
-def get_command(id: int, db: Session = Depends(get_session)):
+def get_command(id: UUID, db: Session = Depends(get_session)):
     """Retrieve a specific RX command by ID with its full 4-level nested structure."""
     return RxCommandService.get_by_id(db, id)
 
@@ -32,13 +33,13 @@ def create_command(payload: RxCommandCreate, db: Session = Depends(get_session))
 
 
 @router.put("/{id}", response_model=RxCommandRead)
-def update_command(id: int, payload: RxCommandCreate, db: Session = Depends(get_session)):
+def update_command(id: UUID, payload: RxCommandCreate, db: Session = Depends(get_session)):
     """Update an RX command and sync its nested payloads, options, and bits."""
     return RxCommandService.update(db, id, payload)
 
 
 @router.delete("/{id}")
-def delete_command(id: int, db: Session = Depends(get_session)):
+def delete_command(id: UUID, db: Session = Depends(get_session)):
     """Delete an RX command."""
     RxCommandService.delete(db, id)
     return {"success": True, "message": "RX command deleted successfully"}

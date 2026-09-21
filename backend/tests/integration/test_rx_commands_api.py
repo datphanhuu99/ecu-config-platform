@@ -75,7 +75,7 @@ def test_rx_command_crud_api_lifecycle(client_with_db):
     # Verify that in-memory rx_registry got synced immediately
     matched, warning = rx_registry.find_command(0x1B, data_len=3)
     assert matched is not None
-    assert matched.id == cmd_id
+    assert str(matched.id) == cmd_id
     assert warning is None
 
     # 2. Get list of commands

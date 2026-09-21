@@ -1,4 +1,5 @@
 from typing import List
+from uuid import UUID
 from fastapi import HTTPException, status
 from sqlmodel import Session
 
@@ -16,7 +17,12 @@ class RxCommandService:
         return rx_command_repo.get_rx_commands(db, offset, limit)
 
     @staticmethod
-    def get_by_id(db: Session, id: int) -> RxCommand:
+    def get_all_full(db: Session) -> List[RxCommand]:
+        """Retrieve all commands with their full nested structure."""
+        return rx_command_repo.get_all_rx_commands_full(db)
+
+    @staticmethod
+    def get_by_id(db: Session, id: UUID) -> RxCommand:
         """Retrieve a specific RX command with its full 4-level nested structure."""
         command = rx_command_repo.get_rx_command_by_id(db, id)
         if not command:
@@ -39,7 +45,7 @@ class RxCommandService:
         return created
 
     @staticmethod
-    def update(db: Session, id: int, payload: RxCommandCreate) -> RxCommand:
+    def update(db: Session, id: UUID, payload: RxCommandCreate) -> RxCommand:
         """Update an RX command and sync its 4-level nested data."""
         existing = rx_command_repo.get_rx_command_by_id(db, id)
         if not existing:
@@ -61,7 +67,7 @@ class RxCommandService:
         return updated
 
     @staticmethod
-    def delete(db: Session, id: int) -> None:
+    def delete(db: Session, id: UUID) -> None:
         """Delete an RX command and remove it from in-memory cache."""
         success = rx_command_repo.delete_rx_command(db, id)
         if not success:
