@@ -1,5 +1,6 @@
 from pydantic import BaseModel, Field
 from typing import List, Optional
+from uuid import UUID
 from app.models.tx_command import TxPayloadType
 
 
@@ -7,23 +8,23 @@ from app.models.tx_command import TxPayloadType
 # TxPayloadOption schemas
 # ==========================================
 class TxPayloadOptionCreate(BaseModel):
-    id: Optional[int] = Field(default=None, description="Optional ID for updating existing option")
+    id: Optional[UUID] = Field(default=None, description="Optional ID for updating existing option")
     name: str = Field(..., description="Display name for the UI")
     value: str = Field(..., description="Actual value to be parsed and sent (e.g. '125000' or '1')")
 
 
 class TxPayloadOptionRead(BaseModel):
-    id: int
+    id: UUID
     name: str
     value: str
-    payload_id: int
+    payload_id: UUID
 
 
 # ==========================================
 # TxPayload schemas
 # ==========================================
 class TxPayloadCreate(BaseModel):
-    id: Optional[int] = Field(default=None, description="Optional ID for updating existing payload")
+    id: Optional[UUID] = Field(default=None, description="Optional ID for updating existing payload")
     name: str
     size: int = Field(..., gt=0, description="Size in bytes")
     description: Optional[str] = None
@@ -33,14 +34,14 @@ class TxPayloadCreate(BaseModel):
 
 
 class TxPayloadRead(BaseModel):
-    id: int
+    id: UUID
     name: str
     sequence: int
     size: int
     description: Optional[str] = None
     type: TxPayloadType
     value: Optional[str] = None
-    tx_command_id: int
+    tx_command_id: UUID
 
 
 class TxPayloadReadWithOptions(TxPayloadRead):
@@ -61,7 +62,7 @@ class TxCommandCreateWithPayloads(TxCommandCreate):
 
 
 class TxCommandRead(BaseModel):
-    id: int
+    id: UUID
     opcode: int
     name: str
     description: Optional[str] = None

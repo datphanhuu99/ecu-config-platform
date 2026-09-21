@@ -1,6 +1,7 @@
 import logging
 import threading
 from typing import Dict, List, Optional, Tuple
+from uuid import UUID
 from sqlmodel import Session
 
 from app.models.rx_command import RxCommand
@@ -58,7 +59,7 @@ class RxRegistry:
 
         logger.debug("RxRegistry synced command id=%s, opcode=0x%02X.", command.id, command.opcode)
 
-    def remove_command(self, command_id: int) -> None:
+    def remove_command(self, command_id: UUID) -> None:
         """Remove an RX command by ID from cache."""
         with self._lock:
             for op, cmd_list in list(self._commands_by_opcode.items()):

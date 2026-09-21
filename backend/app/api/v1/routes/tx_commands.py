@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, status
 from sqlmodel import Session
 from typing import List
+from uuid import UUID
 
 from app.db.session import get_session
 from app.services.tx_command_service import TxCommandService
@@ -18,7 +19,7 @@ def get_commands(offset: int = 0, limit: int = 100, db: Session = Depends(get_se
 
 
 @router.get("/{id}", response_model=TxCommandReadWithPayloads)
-def get_command(id: int, db: Session = Depends(get_session)):
+def get_command(id: UUID, db: Session = Depends(get_session)):
     """Retrieve a specific command by ID with its full nested structure."""
     return TxCommandService.get_by_id(db, id)
 
@@ -30,13 +31,13 @@ def create_command(payload: TxCommandCreateWithPayloads, db: Session = Depends(g
 
 
 @router.put("/{id}", response_model=TxCommandReadWithPayloads)
-def update_command(id: int, payload: TxCommandCreateWithPayloads, db: Session = Depends(get_session)):
+def update_command(id: UUID, payload: TxCommandCreateWithPayloads, db: Session = Depends(get_session)):
     """Update a command and sync its nested payloads and options."""
     return TxCommandService.update(db, id, payload)
 
 
 @router.delete("/{id}")
-def delete_command(id: int, db: Session = Depends(get_session)):
+def delete_command(id: UUID, db: Session = Depends(get_session)):
     """Delete a command."""
     TxCommandService.delete(db, id)
     return {"success": True, "message": "Command deleted successfully"}

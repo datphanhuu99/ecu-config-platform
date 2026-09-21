@@ -1,6 +1,7 @@
 from fastapi import HTTPException, status
 from sqlmodel import Session
 from typing import List
+from uuid import UUID
 
 from app.repositories import tx_command_repo
 from app.schemas.tx_command import TxCommandCreateWithPayloads
@@ -15,7 +16,12 @@ class TxCommandService:
         return tx_command_repo.get_tx_commands(db, offset, limit)
 
     @staticmethod
-    def get_by_id(db: Session, id: int) -> TxCommand:
+    def get_all_full(db: Session) -> List[TxCommand]:
+        """Retrieve all commands with their full nested structure."""
+        return tx_command_repo.get_tx_commands_full(db)
+
+    @staticmethod
+    def get_by_id(db: Session, id: UUID) -> TxCommand:
         """Retrieve a specific command with its nested structure."""
         command = tx_command_repo.get_tx_command_by_id(db, id)
         if not command:
@@ -38,7 +44,7 @@ class TxCommandService:
         return tx_command_repo.create_tx_command_full(db, command_data, payloads_data)
 
     @staticmethod
-    def update(db: Session, id: int, payload: TxCommandCreateWithPayloads) -> TxCommand:
+    def update(db: Session, id: UUID, payload: TxCommandCreateWithPayloads) -> TxCommand:
         """Update a command and sync its nested data."""
         existing = tx_command_repo.get_tx_command_by_id(db, id)
         if not existing:
@@ -59,7 +65,7 @@ class TxCommandService:
         return updated
 
     @staticmethod
-    def delete(db: Session, id: int):
+    def delete(db: Session, id: UUID):
         """Delete a command from the system."""
         success = tx_command_repo.delete_tx_command(db, id)
         if not success:
