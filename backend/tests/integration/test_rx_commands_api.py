@@ -54,8 +54,8 @@ def test_rx_command_crud_api_lifecycle(client_with_db):
                         "name": "StatusByte",
                         "size": 1,
                         "bits": [
-                            {"name": "Charging", "start_bit": 0, "length": 1},
-                            {"name": "Full", "start_bit": 1, "length": 1}
+                            {"name": "Charging", "start_bit": 0},
+                            {"name": "Full", "start_bit": 1}
                         ]
                     }
                 ]
@@ -116,7 +116,7 @@ def test_rx_command_crud_api_lifecycle(client_with_db):
                         "size": 1,
                         "bits": [
                             # Only Charging bit is kept, Full bit is omitted
-                            {"id": charging_bit_id, "name": "Charging", "start_bit": 0, "length": 1}
+                            {"id": charging_bit_id, "name": "Charging", "start_bit": 0}
                         ]
                     }
                 ]

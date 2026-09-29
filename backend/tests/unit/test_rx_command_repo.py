@@ -42,8 +42,8 @@ def test_create_and_get_rx_command_4_levels(db_session):
                     "name": "Flags",
                     "size": 1,
                     "bits": [
-                        {"name": "Run", "start_bit": 0, "length": 1},
-                        {"name": "Fault", "start_bit": 1, "length": 1},
+                        {"name": "Run", "start_bit": 0},
+                        {"name": "Fault", "start_bit": 1},
                     ],
                 }
             ],
@@ -82,9 +82,9 @@ def test_update_deletes_omitted_option_and_bits(db_session):
             "type": "SELECT",
             "sequence": 1,
             "options": [
-                {"name": "Opt1", "size": 1, "bits": [{"name": "B1", "start_bit": 0, "length": 1}]},
-                {"name": "Opt2", "size": 1, "bits": [{"name": "B2", "start_bit": 0, "length": 1}]},
-                {"name": "Opt3", "size": 1, "bits": [{"name": "B3", "start_bit": 0, "length": 1}]},
+                {"name": "Opt1", "size": 1, "bits": [{"name": "B1", "start_bit": 0}]},
+                {"name": "Opt2", "size": 1, "bits": [{"name": "B2", "start_bit": 0}]},
+                {"name": "Opt3", "size": 1, "bits": [{"name": "B3", "start_bit": 0}]},
             ],
         }
     ]
@@ -134,7 +134,7 @@ def test_delete_command_cascades_all(db_session):
             "type": "SELECT",
             "sequence": 1,
             "options": [
-                {"name": "Opt1", "size": 1, "bits": [{"name": "B1", "start_bit": 0, "length": 1}]}
+                {"name": "Opt1", "size": 1, "bits": [{"name": "B1", "start_bit": 0}]}
             ],
         }
     ]

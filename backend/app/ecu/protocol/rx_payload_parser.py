@@ -45,9 +45,7 @@ def parse_rx_payload(data: bytes, schema: RxCommand) -> Dict[str, Any]:
                 else:
                     bits_dict: Dict[str, int] = {}
                     for bit in opt.bits:
-                        mask = (1 << bit.length) - 1
-                        bit_val = (val >> bit.start_bit) & mask
-                        bits_dict[bit.name] = bit_val
+                        bits_dict[bit.name] = (val >> bit.start_bit) & 1
                     sel_dict[opt.name] = bits_dict
 
                 offset += opt_size

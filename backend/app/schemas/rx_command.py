@@ -9,15 +9,13 @@ from uuid import UUID
 class RxPayloadOptionBitCreate(BaseModel):
     id: Optional[UUID] = Field(default=None, description="Optional ID for updating existing bit")
     name: str = Field(..., description="Bitfield name (e.g., 'ENABLE', 'FAULT')")
-    start_bit: int = Field(..., ge=0, description="0-based start bit position")
-    length: int = Field(..., gt=0, description="Bit length (>= 1)")
+    start_bit: int = Field(..., ge=0, description="0-based position of the single bit")
 
 
 class RxPayloadOptionBitRead(BaseModel):
     id: UUID
     name: str
     start_bit: int
-    length: int
     option_id: UUID
 
 
