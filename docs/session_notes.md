@@ -70,4 +70,15 @@
     *   Bổ sung regression tests cho write timeout/result contract, TX status, idempotent disconnect,
         immediate reconnect và stale-worker guard.
 *   **Known gap:**
-    *   Chưa xác minh trên ECU/serial loopback thật hoặc tình huống RTS/CTS bị giữ khiến write timeout.
+*   Chưa xác minh trên ECU/serial loopback thật hoặc tình huống RTS/CTS bị giữ khiến write timeout.
+
+---
+
+## 6. Cập nhật phiên 2026-09-28
+
+*   **F4 UART contract:** Đồng bộ tool theo F4 commit `06ad73d` (`update protocol uart ecu`): COBS raw frame là
+    `CMD | OP | PARAM | DATA... | CRC16_CCITT_FALSE_BE`; bỏ `LEN_BE` và wire-level `target_id`.
+*   **Power control:** Thêm YAML command/response cho `POWER_CONTROL=0x03`, gồm F4 power/restart và F1 power/restart
+    từ các F4 commits `c209d56`, `38928b7`, và `d56ac51`.
+*   **Verification gap:** Unit tests xác minh golden vectors và parsing; chưa có ECU F4 hoặc serial loopback để xác
+    nhận wiring/baudrate và phản hồi trên phần cứng thực.

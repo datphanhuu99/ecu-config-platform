@@ -80,7 +80,7 @@ graph TD
 
 ### Lớp Vận chuyển & Tạo khung (Transport & Framing Layer - `uart/`)
 *   **`SerialManager`:** Quản lý kết nối vật lý với cổng Serial, đọc ghi dữ liệu thô và ghi log tập tin.
-*   **`FrameCodec`:** Đảm nhận việc đóng khung dữ liệu truyền đi và gom các byte nhận được thành gói tin hoàn chỉnh dựa theo thuật toán (Legacy Header/CRC16 Modbus hoặc COBS Encoding).
+*   **`FrameCodec`:** Đảm nhận việc đóng khung dữ liệu truyền đi và gom các byte nhận được thành gói tin hoàn chỉnh. Ở COBS mode, contract F4 là `CMD | OP | PARAM | DATA... | CRC16_CCITT_FALSE_BE`; không có `LEN_BE` hoặc `target_id` trên wire.
 *   **`RXWorker`:** Một luồng chạy ngầm độc lập (Thread) chuyên trách việc liên tục đọc dữ liệu từ cổng Serial và đẩy vào bộ giải khung `FrameCodec`.
 
 ---

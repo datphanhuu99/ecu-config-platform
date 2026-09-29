@@ -2,374 +2,343 @@
   msg_id: 0
   direction: tx
   payload:
-  - name: target_id
-    type: uint8
-    default: 0
-    enum:
-      0: ECU
-    description: Request target. Current firmware supports ECU only.
   - name: op
     type: uint8
     default: 1
-    enum:
-      1: GET
-    description: Request operation. Current public system API supports GET.
+    enum: {1: GET}
   - name: param_id
     type: uint8
     default: 0
-    enum:
-      0: PING
-    description: PING request parameter; response uses PONG.
+    enum: {0: PING}
 - name: GET_STATUS
   msg_id: 2
   direction: tx
   payload:
-  - name: target_id
-    type: uint8
-    default: 0
-    enum:
-      0: ECU
   - name: op
     type: uint8
     default: 1
-    enum:
-      1: GET
+    enum: {1: GET}
   - name: param_id
     type: uint8
     default: 0
-    enum:
-      0: STATUS
-    description: Reserved; current firmware returns unsupported.
-- name: RESET_POWER
-  msg_id: 5
+    enum: {0: STATUS}
+- name: F4_POWER_GET
+  msg_id: 3
   direction: tx
   payload:
-  - name: target_id
-    type: uint8
-    default: 0
-    enum:
-      0: ECU
   - name: op
     type: uint8
     default: 1
-    enum:
-      1: GET
+    enum: {1: GET}
   - name: param_id
+    type: uint8
+    default: 1
+    enum: {1: F4_POWER}
+- name: F4_POWER_SET
+  msg_id: 3
+  direction: tx
+  payload:
+  - name: op
+    type: uint8
+    default: 2
+    enum: {2: SET}
+  - name: param_id
+    type: uint8
+    default: 1
+    enum: {1: F4_POWER}
+  - name: desired_bitmap
     type: uint8
     default: 0
     enum:
-      0: DEFAULT
-    description: Recognized command; current firmware returns unsupported.
+      0: ALL_OFF
+      1: 5V_USB
+      3: 5V_USB + USB_HUB
+      7: 5V_USB + USB_HUB + HUB2
+      11: 5V_USB + USB_HUB + HUB3
+      15: 5V_USB + USB_HUB + HUB2 + HUB3
+      19: 5V_USB + USB_HUB + HUB4
+      23: 5V_USB + USB_HUB + HUB2 + HUB4
+      27: 5V_USB + USB_HUB + HUB3 + HUB4
+      31: ALL_ON
+    description: Valid F4 USB power combinations; HUB2/3/4 require 5V_USB and USB_HUB.
+- name: F4_RESTART_GET
+  msg_id: 3
+  direction: tx
+  payload:
+  - name: op
+    type: uint8
+    default: 1
+    enum: {1: GET}
+  - name: param_id
+    type: uint8
+    default: 2
+    enum: {2: F4_RESTART}
+- name: F4_RESTART_EXEC
+  msg_id: 3
+  direction: tx
+  payload:
+  - name: op
+    type: uint8
+    default: 3
+    enum: {3: EXEC}
+  - name: param_id
+    type: uint8
+    default: 2
+    enum: {2: F4_RESTART}
+  - name: requested_bitmap
+    type: uint16
+    endian: big
+    enum:
+      1: ECU_SYSTEM_RESET
+      2: MCU2
+      4: IMU
+      8: LR
+      16: EEPROM
+      32: UART2
+      64: UART1
+      128: CAN1
+      256: CAN2
+      511: ALL_TARGETS
+    description: F4 restart target bitmap. ECU_SYSTEM_RESET drops the current UART session.
+- name: F1_POWER_GET
+  msg_id: 3
+  direction: tx
+  payload:
+  - name: op
+    type: uint8
+    default: 1
+    enum: {1: GET}
+  - name: param_id
+    type: uint8
+    default: 3
+    enum: {3: F1_POWER}
+- name: F1_POWER_SET
+  msg_id: 3
+  direction: tx
+  payload:
+  - name: op
+    type: uint8
+    default: 2
+    enum: {2: SET}
+  - name: param_id
+    type: uint8
+    default: 3
+    enum: {3: F1_POWER}
+  - name: desired_mask
+    type: uint16
+    endian: big
+    description: >-
+      Big-endian mask: DATA[0] bit0=STEERING1, bit1=STEERING2, bit2=LIFT,
+      bit3=MD1_RS, bit4=MD2_RS, bit5=CHARGER_CP, bit6=CHARGER_EN,
+      bit7=reserved(0); DATA[1] bit0=24V, bit1=20V, bit2=12V, bit3=DISPLAY,
+      bit4=ENCODER1, bit5=ENCODER2, bit6=AUDIO, bit7=FAN. Valid range 0x0000..0x7FFF.
+- name: F1_RESTART_GET
+  msg_id: 3
+  direction: tx
+  payload:
+  - name: op
+    type: uint8
+    default: 1
+    enum: {1: GET}
+  - name: param_id
+    type: uint8
+    default: 4
+    enum: {4: F1_RESTART}
+- name: F1_RESTART_EXEC
+  msg_id: 3
+  direction: tx
+  payload:
+  - name: op
+    type: uint8
+    default: 3
+    enum: {3: EXEC}
+  - name: param_id
+    type: uint8
+    default: 4
+    enum: {4: F1_RESTART}
+  - name: restart_target_id
+    type: uint8
+  - name: duration_ms
+    type: uint16
+    endian: big
 - name: CONFIG
   msg_id: 6
   direction: tx
   payload:
-  - name: target_id
-    type: uint8
-    default: 0
-    enum:
-      0: ECU
   - name: op
     type: uint8
     default: 1
-    enum:
-      1: GET
+    enum: {1: GET}
   - name: param_id
     type: uint8
     default: 0
-    enum:
-      0: DEFAULT
-    description: Recognized command; current firmware returns unsupported.
+    enum: {0: DEFAULT}
 - name: GET_ERROR
   msg_id: 7
   direction: tx
   payload:
-  - name: target_id
-    type: uint8
-    default: 0
-    enum:
-      0: ECU
   - name: op
     type: uint8
     default: 1
-    enum:
-      1: GET
+    enum: {1: GET}
   - name: param_id
     type: uint8
     default: 0
-    enum:
-      0: ERROR_HISTORY
+    enum: {0: ERROR_HISTORY}
 - name: GET_UPTIME
   msg_id: 9
   direction: tx
   payload:
-  - name: target_id
-    type: uint8
-    default: 0
-    enum:
-      0: ECU
   - name: op
     type: uint8
     default: 1
-    enum:
-      1: GET
+    enum: {1: GET}
   - name: param_id
     type: uint8
     default: 0
-    enum:
-      0: UPTIME
+    enum: {0: UPTIME}
 - name: DEBUG
   msg_id: 10
   direction: tx
   payload:
-  - name: target_id
-    type: uint8
-    default: 0
-    enum:
-      0: ECU
   - name: op
     type: uint8
     default: 1
-    enum:
-      1: GET
+    enum: {1: GET}
   - name: param_id
     type: uint8
     default: 0
-    enum:
-      0: DEFAULT
-    description: Recognized command; current firmware returns unsupported.
+    enum: {0: DEFAULT}
 - name: GET_INFO
   msg_id: 11
   direction: tx
   payload:
-  - name: target_id
-    type: uint8
-    default: 0
-    enum:
-      0: ECU
   - name: op
     type: uint8
     default: 1
-    enum:
-      1: GET
+    enum: {1: GET}
   - name: param_id
     type: uint8
     default: 0
-    enum:
-      0: INFO
+    enum: {0: INFO}
 - name: GET_BMS
   msg_id: 12
   direction: tx
   payload:
-  - name: target_id
-    type: uint8
-    default: 0
-    enum:
-      0: ECU
   - name: op
     type: uint8
     default: 1
-    enum:
-      1: GET
+    enum: {1: GET}
   - name: param_id
     type: uint8
     default: 0
-    enum:
-      0: ALL
-      1: SNAPSHOT
-      2: HEALTH
-      3: IDENTITY
-      4: RUNTIME
+    enum: {0: ALL, 1: SNAPSHOT, 2: HEALTH, 3: IDENTITY, 4: RUNTIME}
 - name: CONFIG_IMU_GET
   msg_id: 32
   direction: tx
   payload:
-  - name: target_id
-    type: uint8
-    default: 0
-    enum:
-      0: ECU
   - name: op
     type: uint8
     default: 1
-    enum:
-      1: GET
+    enum: {1: GET}
   - name: param_id
     type: uint8
     default: 0
-    enum:
-      0: IMU_CONFIG
+    enum: {0: IMU_CONFIG}
 - name: CONFIG_IMU_SET
   msg_id: 32
   direction: tx
   payload:
-  - name: target_id
-    type: uint8
-    default: 0
-    enum:
-      0: ECU
   - name: op
     type: uint8
     default: 2
-    enum:
-      2: SET
+    enum: {2: SET}
   - name: param_id
     type: uint8
     default: 0
-    enum:
-      0: IMU_CONFIG
+    enum: {0: IMU_CONFIG}
   - name: read_source
     type: uint8
-    enum:
-      0: FIFO_STREAM
-      1: DIRECT_UI_DATA
+    enum: {0: FIFO_STREAM, 1: DIRECT_UI_DATA}
   - name: power_mode
     type: uint8
     default: 7
-    enum:
-      0: SLEEP
-      1: STANDBY
-      2: ACCEL_LP
-      3: GYRO_LP
-      4: SIX_AXIS_LP
-      5: ACCEL_LN
-      6: GYRO_LN
-      7: SIX_AXIS_LN
+    enum: {0: SLEEP, 1: STANDBY, 2: ACCEL_LP, 3: GYRO_LP, 4: SIX_AXIS_LP, 5: ACCEL_LN, 6: GYRO_LN, 7: SIX_AXIS_LN}
   - name: accel_fsr
     type: uint8
-    enum:
-      1: 16G
-      2: 8G
-      3: 4G
-      4: 2G
+    enum: {1: 16G, 2: 8G, 3: 4G, 4: 2G}
   - name: gyro_fsr
     type: uint8
-    enum:
-      1: 2000_DPS
-      2: 1000_DPS
-      3: 500_DPS
-      4: 250_DPS
+    enum: {1: 2000_DPS, 2: 1000_DPS, 3: 500_DPS, 4: 250_DPS}
   - name: accel_odr
     type: uint8
-    enum:
-      8: 200_HZ
-      9: 100_HZ
-      10: 50_HZ
-      11: 25_HZ
-      12: 12_5_HZ
+    enum: {8: 200_HZ, 9: 100_HZ, 10: 50_HZ, 11: 25_HZ, 12: 12_5_HZ}
   - name: gyro_odr
     type: uint8
-    enum:
-      8: 200_HZ
-      9: 100_HZ
-      10: 50_HZ
-      11: 25_HZ
-      12: 12_5_HZ
+    enum: {8: 200_HZ, 9: 100_HZ, 10: 50_HZ, 11: 25_HZ, 12: 12_5_HZ}
 - name: CONFIG_IMU_SAVE
   msg_id: 32
   direction: tx
   payload:
-  - name: target_id
-    type: uint8
-    default: 0
-    enum:
-      0: ECU
   - name: op
     type: uint8
     default: 3
-    enum:
-      3: EXEC
+    enum: {3: EXEC}
   - name: param_id
     type: uint8
     default: 1
-    enum:
-      1: SAVE
-    description: Save current runtime IMU config to EEPROM.
+    enum: {1: SAVE}
 - name: CONFIG_IMU_RESTORE
   msg_id: 32
   direction: tx
   payload:
-  - name: target_id
-    type: uint8
-    default: 0
-    enum:
-      0: ECU
   - name: op
     type: uint8
     default: 3
-    enum:
-      3: EXEC
+    enum: {3: EXEC}
   - name: param_id
     type: uint8
     default: 2
-    enum:
-      2: RESTORE
-    description: Restore EEPROM IMU config to the runtime config.
+    enum: {2: RESTORE}
 - name: IMU_RAW_SAMPLE
   msg_id: 64
   direction: tx
   payload:
-  - name: target_id
-    type: uint8
-    default: 0
-    enum:
-      0: ECU
   - name: op
     type: uint8
     default: 1
-    enum:
-      1: GET
+    enum: {1: GET}
   - name: param_id
     type: uint8
     default: 0
-    enum:
-      0: RAW_SAMPLE
+    enum: {0: RAW_SAMPLE}
 - name: IMU_RAW_STREAM_CTRL
   msg_id: 65
   direction: tx
   payload:
-  - name: target_id
-    type: uint8
-    default: 0
-    enum:
-      0: ECU
   - name: op
     type: uint8
     default: 2
-    enum:
-      2: SET
+    enum: {2: SET}
   - name: param_id
     type: uint8
     default: 0
-    enum:
-      0: RAW_STREAM
+    enum: {0: RAW_STREAM}
   - name: enable
     type: uint8
-    enum:
-      0: disabled
-      1: enabled
-    description: Enable or disable IMU raw stream.
+    enum: {0: disabled, 1: enabled}
   - name: period_ms
     type: uint16
     endian: big
-    description: Stream period in milliseconds. Firmware accepts 20..1000 when enabled.
 - name: CAN_PING_PONG_STATUS
   msg_id: 240
   direction: tx
   payload:
-  - name: target_id
-    type: uint8
-    default: 0
-    enum:
-      0: ECU
   - name: op
     type: uint8
     default: 1
-    enum:
-      1: GET
+    enum: {1: GET}
   - name: param_id
     type: uint8
     default: 0
-    enum:
-      0: CAN_PING_PONG_STATUS
-    description: Bench/debug command; response payload is defined by the implemented firmware protocol.
+    enum: {0: CAN_PING_PONG_STATUS}

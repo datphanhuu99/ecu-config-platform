@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import yaml
 
+from uart.cobs import cobs_decode
 from uart.controller import UARTController
 from uart.serial_manager import SerialManager
 
@@ -33,6 +34,7 @@ class FakeSerialManager:
         self.is_connected = False
         self.port = "FAKE"
         self.send_result = (True, "Sent")
+        self.sent_data = []
         self.connect_count = 0
         self.disconnect_count = 0
         self.read_entered = threading.Event()
@@ -51,7 +53,8 @@ class FakeSerialManager:
         self._read_release.set()
         return True, "Disconnected"
 
-    def send_raw(self, _data):
+    def send_raw(self, data):
+        self.sent_data.append(data)
         return self.send_result
 
     def read(self, _size):
@@ -139,6 +142,40 @@ class TestSerialManager(unittest.TestCase):
 
 
 class TestUARTControllerLifecycle(unittest.TestCase):
+    def test_f4_power_set_uses_cmd_op_param_data_vector(self):
+        controller = UARTController(formats_dir="formats")
+        transport = FakeSerialManager()
+        controller.serial_manager = transport
+
+        success = controller.send_command(
+            "F4_POWER_SET",
+            {"op": 2, "param_id": 1, "desired_bitmap": 0x1F},
+        )
+
+        self.assertTrue(success)
+        self.assertEqual(cobs_decode(transport.sent_data[0][1:])[:-2], bytes.fromhex("03 02 01 1F"))
+
+    def test_f4_power_response_parses_without_wire_target_id(self):
+        controller = UARTController(formats_dir="formats")
+        received = []
+        controller.on_message_received_cb = lambda *message: received.append(message)
+        payload = bytes.fromhex("81 01 00 1F 1F 02")
+
+        controller._internal_on_message_received(0x03, payload)
+
+        self.assertEqual(received[0][0], 0x03)
+        self.assertEqual(
+            received[0][2],
+            {
+                "response_op": "RESP_OK",
+                "param_id": "F4_POWER",
+                "status": "OK",
+                "desired_bitmap": 0x1F,
+                "commanded_bitmap": 0x1F,
+                "power_status": 2,
+            },
+        )
+
     def test_successful_send_emits_one_tx_status(self):
         with tempfile.TemporaryDirectory() as formats_dir:
             controller = make_controller(formats_dir)

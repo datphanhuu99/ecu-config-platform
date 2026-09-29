@@ -45,3 +45,27 @@ class TestFormatLoader(unittest.TestCase):
             names = [variant["name"] for variant in reloaded.rx_message_variants[12]]
 
         self.assertEqual(names, ["RESP_IMU_RAW_STREAM", "STREAM_IMU_DATA"])
+
+    def test_rx_message_variant_selects_f4_power_parameter(self):
+        with tempfile.TemporaryDirectory() as formats_dir:
+            for filename, content in (
+                ("maps.yaml", {}),
+                ("commands.yaml", []),
+                (
+                    "rx_messages.yaml",
+                    [
+                        {"name": "F1_POWER", "msg_id": 3, "payload_len": 8,
+                         "selector": {"response_op": 129, "param_id": 3}, "payload": []},
+                        {"name": "F1_RESTART", "msg_id": 3, "payload_len": 8,
+                         "selector": {"response_op": 129, "param_id": 4}, "payload": []},
+                    ],
+                ),
+            ):
+                with open(os.path.join(formats_dir, filename), "w") as file:
+                    yaml.safe_dump(content, file)
+
+            loader = FormatLoader(formats_dir)
+            loader.load_all()
+
+            self.assertEqual(loader.get_rx_message(3, 8, bytes([129, 3]))["name"], "F1_POWER")
+            self.assertEqual(loader.get_rx_message(3, 8, bytes([129, 4]))["name"], "F1_RESTART")

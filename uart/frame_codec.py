@@ -41,10 +41,11 @@ class FrameCodec:
             crc = crc16_modbus(crc_data)
             return header + payload + struct.pack('<H', crc)
 
-        # Implemented MCU protocol is fixed to:
-        # 0x00 + COBS(CMD + LEN_BE + PAYLOAD + CRC16_CCITT_FALSE_BE) + 0x00
-        header = struct.pack(">BH", msg_id, len(payload))
-        packet_to_crc = header + payload
+        # F4 COBS framing carries CMD | OP | PARAM | DATA directly; DATA length
+        # is derived from the decoded frame size rather than an inner length field.
+        packet_to_crc = bytes([msg_id]) + payload
+        if len(packet_to_crc) + 2 > 128:
+            raise ValueError("F4 COBS raw frame exceeds 128 bytes")
         crc_bytes = struct.pack(">H", crc16_ccitt(packet_to_crc))
         raw_packet = packet_to_crc + crc_bytes
         return b"\x00" + cobs_encode(raw_packet)
@@ -116,19 +117,14 @@ class FrameCodec:
 
                 try:
                     decoded = cobs_decode(frame)
-                    min_len = 1 + 2 + 2
-                    if len(decoded) < min_len:
+                    min_len = 1 + 1 + 1 + 2
+                    if len(decoded) < min_len or len(decoded) > 128:
                         continue
 
                     cmd = decoded[0]
-                    payload_len = struct.unpack(">H", decoded[1:3])[0]
-                    expected_len = 1 + 2 + payload_len + 2
-                    if len(decoded) != expected_len:
-                        continue
-
-                    payload = decoded[3:3 + payload_len]
-                    received_crc = decoded[3 + payload_len:expected_len]
-                    packet_to_crc = decoded[:3 + payload_len]
+                    payload = decoded[1:-2]
+                    received_crc = decoded[-2:]
+                    packet_to_crc = decoded[:-2]
                     expected_crc = struct.pack(">H", crc16_ccitt(packet_to_crc))
 
                     if received_crc == expected_crc:

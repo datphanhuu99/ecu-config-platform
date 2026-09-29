@@ -65,7 +65,7 @@ class FormatLoader:
         """
         return self.commands.get(name)
 
-    def get_rx_message(self, msg_id: int, payload_len: int | None = None):
+    def get_rx_message(self, msg_id: int, payload_len: int | None = None, payload: bytes | None = None):
         """
         Get RX message definition by Msg ID.
         """
@@ -76,12 +76,21 @@ class FormatLoader:
         if payload_len is None or len(variants) == 1:
             return variants[0]
 
-        for variant in variants:
-            expected_len = variant.get("payload_len")
-            if expected_len == payload_len:
-                return variant
+        length_matches = [variant for variant in variants if variant.get("payload_len") == payload_len]
+        if not length_matches:
+            return variants[0]
 
-        return variants[0]
+        if payload is not None:
+            for variant in length_matches:
+                selector = variant.get("selector", {})
+                if all(
+                    (field == "response_op" and len(payload) > 0 and payload[0] == value)
+                    or (field == "param_id" and len(payload) > 1 and payload[1] == value)
+                    for field, value in selector.items()
+                ):
+                    return variant
+
+        return length_matches[0]
         
     def get_map(self, map_name: str):
         """

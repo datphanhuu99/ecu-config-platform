@@ -5,7 +5,7 @@ A Python-based terminal tool for ECU communication, featuring a modern Textual T
 ## Features
 
 - **Terminal UI**: Real-time TX/RX display with timestamped logs.
-- **Protocol Frame**: Implements `0x00 | COBS(CMD | LEN_BE | PAYLOAD | CRC16_BE) | 0x00`.
+- **Protocol Frame**: Implements F4 `0x00 | COBS(CMD | OP | PARAM | DATA... | CRC16_CCITT_FALSE_BE) | 0x00`.
 - **YAML Definitions**: Define commands (TX) and messages (RX) in simple YAML files.
 - **Dynamic Forms**: Automatically generates a configuration UI for sending commands based on YAML definitions.
 - **Value Mapping**: Translates raw numeric values to human-readable labels (enums and error codes).
@@ -43,12 +43,14 @@ python main.py --port /dev/ttyUSB0 --baudrate 115200
 
 ### Commands (TX)
 Edit `formats/commands.yaml` to define your ECU commands.
+For current F4 firmware, the payload begins with `OP | PARAM`; it has no inner length or wire-level `target_id`.
+`POWER_CONTROL` uses command ID `0x03` for F4/F1 power and restart operations.
 For enum/map fields, add `default: <raw_value>` to preselect a preferred option in the command sender.
 The selected default is marked with `★` in the UI.
 
 ### RX Messages
 Edit `formats/rx_messages.yaml` to define how incoming frames should be parsed.
-When a `msg_id` has multiple payload layouts, add multiple entries with the same `msg_id` and distinguish them using `payload_len`.
+When a `msg_id` has multiple payload layouts, add multiple entries with the same `msg_id` and distinguish them using `payload_len`; add `selector` for variants with the same length.
 
 ### Maps
 Edit `formats/maps.yaml` for shared lookup tables (e.g., error codes).

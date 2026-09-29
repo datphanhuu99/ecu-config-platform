@@ -1,12 +1,8 @@
 - name: RESP_PING
   msg_id: 0
   direction: rx
-  payload_len: 8
+  payload_len: 7
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -32,12 +28,8 @@
 - name: RESP_PING_ERROR
   msg_id: 0
   direction: rx
-  payload_len: 4
+  payload_len: 3
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -58,12 +50,8 @@
 - name: RESP_GET_STATUS_ERROR
   msg_id: 2
   direction: rx
-  payload_len: 4
+  payload_len: 3
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -74,34 +62,39 @@
     type: uint8
     enum:
       1: UNSUPPORTED
-- name: RESP_RESET_POWER_ERROR
-  msg_id: 5
+- name: RESP_GET_STATUS
+  msg_id: 2
   direction: rx
-  payload_len: 4
+  payload_len: 15
+  selector: {response_op: 129, param_id: 0}
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
-    enum:
-      130: RESP_ERROR
+    enum: {129: RESP_OK}
   - name: param_id
     type: uint8
+    enum: {0: STATUS}
   - name: status
     type: uint8
-    enum:
-      1: UNSUPPORTED
+    enum: {0: OK}
+  - name: schema_version
+    type: uint8
+  - name: ecu_state_flags
+    type: uint8
+  - name: ready_flags
+    type: uint16
+    endian: big
+  - name: active_fault_mask
+    type: uint32
+    endian: big
+  - name: latched_fault_mask
+    type: uint32
+    endian: big
 - name: RESP_CONFIG_ERROR
   msg_id: 6
   direction: rx
-  payload_len: 4
+  payload_len: 3
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -116,10 +109,6 @@
   msg_id: 7
   direction: rx
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -155,12 +144,8 @@
 - name: RESP_GET_ERROR_ERROR
   msg_id: 7
   direction: rx
-  payload_len: 4
+  payload_len: 3
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -178,12 +163,8 @@
 - name: RESP_GET_UPTIME
   msg_id: 9
   direction: rx
-  payload_len: 8
+  payload_len: 7
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -207,12 +188,8 @@
 - name: RESP_GET_UPTIME_ERROR
   msg_id: 9
   direction: rx
-  payload_len: 4
+  payload_len: 3
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -230,12 +207,8 @@
 - name: RESP_DEBUG_ERROR
   msg_id: 10
   direction: rx
-  payload_len: 4
+  payload_len: 3
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -250,10 +223,6 @@
   msg_id: 11
   direction: rx
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -288,12 +257,8 @@
 - name: RESP_GET_INFO_ERROR
   msg_id: 11
   direction: rx
-  payload_len: 4
+  payload_len: 3
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -311,12 +276,8 @@
 - name: RESP_GET_BMS_ALL
   msg_id: 12
   direction: rx
-  payload_len: 42
+  payload_len: 41
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -411,12 +372,8 @@
 - name: RESP_GET_BMS_SNAPSHOT
   msg_id: 12
   direction: rx
-  payload_len: 19
+  payload_len: 18
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -465,12 +422,8 @@
 - name: RESP_GET_BMS_HEALTH
   msg_id: 12
   direction: rx
-  payload_len: 11
+  payload_len: 10
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -504,12 +457,8 @@
 - name: RESP_GET_BMS_IDENTITY
   msg_id: 12
   direction: rx
-  payload_len: 15
+  payload_len: 14
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -549,12 +498,8 @@
 - name: RESP_GET_BMS_RUNTIME
   msg_id: 12
   direction: rx
-  payload_len: 8
+  payload_len: 7
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -590,12 +535,8 @@
 - name: RESP_GET_BMS_ERROR
   msg_id: 12
   direction: rx
-  payload_len: 4
+  payload_len: 3
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -613,12 +554,8 @@
 - name: RESP_CONFIG_IMU
   msg_id: 32
   direction: rx
-  payload_len: 12
+  payload_len: 11
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -689,12 +626,8 @@
 - name: RESP_CONFIG_IMU_ERROR
   msg_id: 32
   direction: rx
-  payload_len: 4
+  payload_len: 3
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -712,12 +645,8 @@
 - name: RESP_IMU_RAW_SAMPLE
   msg_id: 64
   direction: rx
-  payload_len: 20
+  payload_len: 19
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -759,12 +688,8 @@
 - name: RESP_IMU_RAW_SAMPLE_ERROR
   msg_id: 64
   direction: rx
-  payload_len: 4
+  payload_len: 3
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -782,12 +707,8 @@
 - name: RESP_IMU_RAW_STREAM_CTRL
   msg_id: 65
   direction: rx
-  payload_len: 7
+  payload_len: 6
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -816,12 +737,8 @@
 - name: RESP_IMU_RAW_STREAM_CTRL_ERROR
   msg_id: 65
   direction: rx
-  payload_len: 4
+  payload_len: 3
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -839,12 +756,8 @@
 - name: EVENT_IMU_RAW_STREAM_DATA
   msg_id: 66
   direction: rx
-  payload_len: 24
+  payload_len: 23
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -889,12 +802,8 @@
 - name: RESP_CAN_PING_PONG_STATUS
   msg_id: 240
   direction: rx
-  payload_len: 35
+  payload_len: 34
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -942,12 +851,8 @@
 - name: RESP_CAN_PING_PONG_STATUS_ERROR
   msg_id: 240
   direction: rx
-  payload_len: 4
+  payload_len: 3
   payload:
-  - name: target_id
-    type: uint8
-    enum:
-      0: ECU
   - name: response_op
     type: uint8
     enum:
@@ -962,3 +867,115 @@
       3: INVALID_OP
       4: ERROR
       6: INVALID_PARAM
+- name: RESP_F4_POWER
+  msg_id: 3
+  direction: rx
+  payload_len: 6
+  selector: {response_op: 129, param_id: 1}
+  payload:
+  - name: response_op
+    type: uint8
+    enum: {129: RESP_OK}
+  - name: param_id
+    type: uint8
+    enum: {1: F4_POWER}
+  - name: status
+    type: uint8
+    enum: {0: OK, 1: UNSUPPORTED, 2: INVALID_LENGTH, 3: INVALID_OP, 4: ERROR, 5: UNKNOWN_CMD, 6: INVALID_PARAM, 7: BUSY, 8: DEPENDENCY}
+  - name: desired_bitmap
+    type: uint8
+  - name: commanded_bitmap
+    type: uint8
+  - name: power_status
+    type: uint8
+- name: RESP_F4_RESTART
+  msg_id: 3
+  direction: rx
+  payload_len: 12
+  selector: {response_op: 129, param_id: 2}
+  payload:
+  - name: response_op
+    type: uint8
+    enum: {129: RESP_OK}
+  - name: param_id
+    type: uint8
+    enum: {2: F4_RESTART}
+  - name: status
+    type: uint8
+    enum: {0: OK, 1: UNSUPPORTED, 2: INVALID_LENGTH, 3: INVALID_OP, 4: ERROR, 5: UNKNOWN_CMD, 6: INVALID_PARAM, 7: BUSY, 8: DEPENDENCY}
+  - name: requested_bitmap
+    type: uint16
+    endian: big
+  - name: completed_bitmap
+    type: uint16
+    endian: big
+  - name: failed_bitmap
+    type: uint16
+    endian: big
+  - name: current_target
+    type: uint8
+  - name: restart_status
+    type: uint8
+  - name: error_detail
+    type: uint8
+- name: RESP_F1_POWER
+  msg_id: 3
+  direction: rx
+  payload_len: 8
+  selector: {response_op: 129, param_id: 3}
+  payload:
+  - name: response_op
+    type: uint8
+    enum: {129: RESP_OK}
+  - name: param_id
+    type: uint8
+    enum: {3: F1_POWER}
+  - name: status
+    type: uint8
+    enum: {0: OK, 1: UNSUPPORTED, 2: INVALID_LENGTH, 3: INVALID_OP, 4: ERROR, 5: UNKNOWN_CMD, 6: INVALID_PARAM, 7: BUSY, 8: DEPENDENCY}
+  - name: desired_mask
+    type: uint16
+    endian: big
+  - name: commanded_mask
+    type: uint16
+    endian: big
+  - name: power_status
+    type: uint8
+- name: RESP_F1_RESTART
+  msg_id: 3
+  direction: rx
+  payload_len: 8
+  selector: {response_op: 129, param_id: 4}
+  payload:
+  - name: response_op
+    type: uint8
+    enum: {129: RESP_OK}
+  - name: param_id
+    type: uint8
+    enum: {4: F1_RESTART}
+  - name: status
+    type: uint8
+    enum: {0: OK, 1: UNSUPPORTED, 2: INVALID_LENGTH, 3: INVALID_OP, 4: ERROR, 5: UNKNOWN_CMD, 6: INVALID_PARAM, 7: BUSY, 8: DEPENDENCY}
+  - name: restart_target_id
+    type: uint8
+  - name: duration_ms
+    type: uint16
+    endian: big
+  - name: restart_status
+    type: uint8
+  - name: error_detail
+    type: uint8
+- name: RESP_POWER_CONTROL_ERROR
+  msg_id: 3
+  direction: rx
+  payload_len: 3
+  selector: {response_op: 130}
+  payload:
+  - name: response_op
+    type: uint8
+    enum: {130: RESP_ERROR}
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum: {1: UNSUPPORTED, 2: INVALID_LENGTH, 3: INVALID_OP, 4: ERROR, 5: UNKNOWN_CMD, 6: INVALID_PARAM, 7: BUSY, 8: DEPENDENCY}
