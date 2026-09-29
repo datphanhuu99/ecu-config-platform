@@ -1,5 +1,6 @@
 import logging
 from typing import List
+from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlmodel import Session
@@ -45,7 +46,7 @@ class EcuService:
             raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
 
     @staticmethod
-    def send_command_to_ecu(db: Session, id: int, request: EcuPayloadSendRequest) -> dict:
+    def send_command_to_ecu(db: Session, id: UUID, request: EcuPayloadSendRequest) -> dict:
         """Assemble payload, build frame and send via UART."""
         command = TxCommandService.get_by_id(db, id)
 
