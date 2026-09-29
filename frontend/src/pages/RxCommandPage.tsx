@@ -6,9 +6,10 @@ import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
 import { Save, Plus, Code, Edit2, Search, Trash2, ArrowLeft, List } from 'lucide-react';
 import { RxCommand, RxPayload, RxPayloadOption, RxPayloadOptionBit } from '../types';
 import { RxPayloadFieldCard, RxFieldForm } from '../components/configure/RxPayloadFieldCard';
-import { RxOptionForm, bitCapacityOf, lengthOf, startBitsOf } from '../components/configure/RxPayloadOptionRow';
+import { RxOptionForm, bitCapacityOf } from '../components/configure/RxPayloadOptionRow';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { toHexString } from '../utils/hexUtils';
+import { INVALID_OPCODE_MESSAGE, MAX_OPCODE, isValidOpcode, normalizeOpcode } from '../validations/opcode';
 import { getErrorMessage } from '../utils/errorUtils';
 import classNames from 'classnames/bind';
 import styles from '../assets/styles/CmdConfigPage.module.scss';
@@ -19,15 +20,15 @@ const defaultField = (): RxFieldForm => ({ name: '', description: '', type: 'INP
 
 type View = 'list' | 'form';
 
-const snapshotOf = (data: { idHex: string; name: string; description: string; fields: RxFieldForm[] }) =>
+const snapshotOf = (data: { opcode: string; name: string; description: string; fields: RxFieldForm[] }) =>
   JSON.stringify(data);
 
 export const RxCommandPage: React.FC = () => {
   const { commands, fetchCommands } = useRxCommands();
   const [view, setView] = useState<View>('list');
-  const [editingCommandId, setEditingCommandId] = useState<number | null>(null);
+  const [editingCommandId, setEditingCommandId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [idHex, setIdHex] = useState('');
+  const [opcode, setOpcode] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const descriptionRef = useAutoResizeTextarea(description);
@@ -36,10 +37,9 @@ export const RxCommandPage: React.FC = () => {
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [initialSnapshot, setInitialSnapshot] = useState('');
   const [confirmBackOpen, setConfirmBackOpen] = useState(false);
-  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
-  const cleanIdHex = idHex.replace(/\s+/g, '');
-  const isValidId = cleanIdHex !== '' && /^[0-9A-Fa-f]{1,2}$/.test(cleanIdHex);
+  const cleanOpcode = normalizeOpcode(opcode);
 
   useEffect(() => {
     fetchCommands();
@@ -47,17 +47,17 @@ export const RxCommandPage: React.FC = () => {
 
   const resetForm = () => {
     setEditingCommandId(null);
-    setIdHex('');
+    setOpcode('');
     setName('');
     setDescription('');
     setFields([defaultField()]);
   };
 
-  const isDirty = () => snapshotOf({ idHex, name, description, fields }) !== initialSnapshot;
+  const isDirty = () => snapshotOf({ opcode, name, description, fields }) !== initialSnapshot;
 
   const handleAddNew = () => {
     resetForm();
-    setInitialSnapshot(snapshotOf({ idHex: '', name: '', description: '', fields: [defaultField()] }));
+    setInitialSnapshot(snapshotOf({ opcode: '', name: '', description: '', fields: [defaultField()] }));
     setView('form');
   };
 
@@ -85,18 +85,16 @@ export const RxCommandPage: React.FC = () => {
     if (option.bits.length === 0) return `Option "${option.name}" in field "${fieldName}" has bits enabled but no bit field.`;
 
     const capacity = bitCapacityOf(option.size);
-    const starts = startBitsOf(option.bits);
-    const seenNames = new Set<string>();
+    if (option.bits.length > capacity) {
+      return `Option "${option.name}" in field "${fieldName}" has ${option.bits.length} bit fields but only holds ${capacity} bits (${option.size} byte(s)).`;
+    }
 
-    for (const [i, b] of option.bits.entries()) {
+    const seenNames = new Set<string>();
+    for (const b of option.bits) {
       if (!b.name.trim()) return `Option "${option.name}" in field "${fieldName}" has a bit field with empty Name.`;
       const key = b.name.trim().toLowerCase();
       if (seenNames.has(key)) return `Bit "${b.name}" in option "${option.name}" is duplicated. Bit names must be unique within an option.`;
       seenNames.add(key);
-
-      const length = lengthOf(b);
-      if (length < 1) return `Bit "${b.name}" in option "${option.name}" must have Length >= 1.`;
-      if (starts[i] + length > capacity) return `Bit "${b.name}" in option "${option.name}" exceeds ${capacity} bits (${option.size} byte(s)).`;
     }
     return null;
   };
@@ -127,7 +125,7 @@ export const RxCommandPage: React.FC = () => {
 
   const handleSave = async () => {
     if (!name.trim()) { toast.warning('Please enter a Command Name.'); return; }
-    if (!isValidId) { toast.warning('Invalid Command ID (must be 1-2 Hex characters).'); return; }
+    if (!isValidOpcode(opcode)) { toast.warning(INVALID_OPCODE_MESSAGE); return; }
 
     const fieldError = validateFields();
     if (fieldError) { toast.warning(fieldError); return; }
@@ -140,27 +138,25 @@ export const RxCommandPage: React.FC = () => {
       type: f.type,
       size: f.type === 'INPUT' ? parseInt(f.size, 10) : null,
       options: f.type === 'SELECT'
-        ? f.options.map((o): RxPayloadOption => {
-            const starts = startBitsOf(o.bits);
-            return {
-              ...(o.id ? { id: o.id } : {}),
-              name: o.name,
-              size: parseInt(o.size, 10),
-              bits: o.bitMode
-                ? o.bits.map((b, bi): RxPayloadOptionBit => ({ ...(b.id ? { id: b.id } : {}), name: b.name, start_bit: starts[bi], length: lengthOf(b) }))
-                : [],
-            };
-          })
+        ? f.options.map((o): RxPayloadOption => ({
+            ...(o.id ? { id: o.id } : {}),
+            name: o.name,
+            size: parseInt(o.size, 10),
+            // Row order is the bit order: the row at index i maps to bit i of the option.
+            bits: o.bitMode
+              ? o.bits.map((b, bi): RxPayloadOptionBit => ({ ...(b.id ? { id: b.id } : {}), name: b.name, start_bit: bi }))
+              : [],
+          }))
         : [],
     }));
 
     try {
-      const id = parseInt(cleanIdHex, 16);
+      const parsedOpcode = parseInt(cleanOpcode, 10);
       if (editingCommandId !== null) {
-        await rxCommandApi.updateCommand(editingCommandId, { id: editingCommandId, name, description: description || null, payloads });
+        await rxCommandApi.updateCommand(editingCommandId, { opcode: parsedOpcode, name, description: description || null, payloads });
         toast.success('RX command updated successfully!');
       } else {
-        await rxCommandApi.createCommand({ id, name, description: description || null, payloads });
+        await rxCommandApi.createCommand({ opcode: parsedOpcode, name, description: description || null, payloads });
         toast.success('RX command saved successfully!');
       }
       fetchCommands();
@@ -175,7 +171,7 @@ export const RxCommandPage: React.FC = () => {
     try {
       const res = await rxCommandApi.getCommand(c.id);
       const full = res.data;
-      const loadedIdHex = toHexString(full.id, 2);
+      const loadedOpcode = String(full.opcode);
       const loadedDescription = full.description || '';
       const sorted = [...full.payloads].sort((a, b) => a.sequence - b.sequence);
       const loadedFields = sorted.map((p): RxFieldForm => ({
@@ -191,16 +187,16 @@ export const RxCommandPage: React.FC = () => {
           bitMode: o.bits.length > 0,
           bits: [...o.bits]
             .sort((a, b) => a.start_bit - b.start_bit)
-            .map(b => ({ id: b.id, name: b.name, length: String(b.length) })),
+            .map(b => ({ id: b.id, name: b.name })),
         })),
       }));
 
       setEditingCommandId(full.id);
-      setIdHex(loadedIdHex);
+      setOpcode(loadedOpcode);
       setName(full.name);
       setDescription(loadedDescription);
       setFields(loadedFields);
-      setInitialSnapshot(snapshotOf({ idHex: loadedIdHex, name: full.name, description: loadedDescription, fields: loadedFields }));
+      setInitialSnapshot(snapshotOf({ opcode: loadedOpcode, name: full.name, description: loadedDescription, fields: loadedFields }));
       setView('form');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to load RX command details.'));
@@ -271,7 +267,8 @@ export const RxCommandPage: React.FC = () => {
 
   const filteredCommands = commands.filter(c =>
     c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    c.id.toString(16).toLowerCase().includes(searchQuery.toLowerCase())
+    c.opcode.toString().includes(searchQuery.toLowerCase()) ||
+    toHexString(c.opcode, 2).toLowerCase().includes(searchQuery.toLowerCase().replace(/^0x/, ''))
   );
 
   if (view === 'form') {
@@ -297,15 +294,14 @@ export const RxCommandPage: React.FC = () => {
               <input type="text" className={cx('form-control')} placeholder="Motor Status Report" value={name} onChange={e => setName(e.target.value)} />
             </div>
             <div className={cx('form-group', 'form-col')}>
-              <label>Command ID (Hex, 0x)</label>
+              <label>Opcode (Decimal, 0-{MAX_OPCODE})</label>
               <input
                 type="text"
+                inputMode="numeric"
                 className={cx('form-control')}
-                placeholder="1A"
-                value={idHex}
-                onChange={e => setIdHex(e.target.value)}
-                disabled={editingCommandId !== null}
-                title={editingCommandId !== null ? 'ID cannot be changed after creation' : undefined}
+                placeholder="161"
+                value={opcode}
+                onChange={e => setOpcode(e.target.value.replace(/[^0-9]/g, ''))}
               />
             </div>
           </div>
@@ -392,7 +388,7 @@ export const RxCommandPage: React.FC = () => {
                 <div className={cx('cmd-name')}>{c.name}</div>
                 {c.description && <div className={cx('cmd-desc')}>{c.description}</div>}
                 <div className={cx('cmd-meta')}>
-                  ID: <span className={cx('cmd-hex')}>0x{toHexString(c.id, 2)}</span>
+                  Opcode: <span className={cx('cmd-hex')}>0x{toHexString(c.opcode, 2)}</span>
                 </div>
               </div>
               <div className={cx('item-actions')}>

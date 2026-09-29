@@ -100,7 +100,7 @@ class RxCommandValidator:
 
     @staticmethod
     def validate_bits(payload_name: str, option_name: str, option_size: int, bits: list) -> None:
-        """Validate bit definitions: capacity, uniqueness, non-overlapping positions."""
+        """Validate bit definitions: each bit occupies exactly one position inside the option."""
         capacity = option_size * 8
         seen_bit_names = set()
         occupied_bit_indices = set()
@@ -127,24 +127,15 @@ class RxCommandValidator:
                     detail=f"Bit '{bit.name}' has invalid start_bit {bit.start_bit}. Must be >= 0."
                 )
 
-            if bit.length < 1:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Bit '{bit.name}' has invalid length {bit.length}. Must be >= 1."
-                )
-
-            if bit.start_bit + bit.length > capacity:
+            if bit.start_bit >= capacity:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"Bit '{bit.name}' in option '{option_name}' exceeds capacity ({capacity} bits for {option_size} bytes)."
                 )
 
-            # Check overlapping bit ranges
-            bit_indices = set(range(bit.start_bit, bit.start_bit + bit.length))
-            overlap = occupied_bit_indices.intersection(bit_indices)
-            if overlap:
+            if bit.start_bit in occupied_bit_indices:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Bit '{bit.name}' overlaps with existing bit fields at bit positions {sorted(overlap)}."
+                    detail=f"Bit '{bit.name}' overlaps with an existing bit field at position {bit.start_bit}."
                 )
-            occupied_bit_indices.update(bit_indices)
+            occupied_bit_indices.add(bit.start_bit)

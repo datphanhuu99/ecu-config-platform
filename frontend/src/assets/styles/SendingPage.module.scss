@@ -1,15 +1,66 @@
+@use './breakpoints' as bp;
+
 .sending-grid {
   display: grid;
-  grid-template-columns: 350px 1fr;
-  grid-auto-rows: 1fr;
+  /* Hàng trên: Console log trải hết bề ngang.
+     Hàng dưới: Select ~28% (1 / 3.6), Execute chiếm phần còn lại.
+     minmax(0, ...) chứ không phải 1fr/2fr trần — để hàng co được nhỏ hơn
+     nội dung, nhờ vậy danh sách bên trong cuộn thay vì làm tràn cả grid. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 2fr);
   height: 100%;
   gap: 2rem;
+
+  @include bp.below(bp.$xl) {
+    gap: var(--space-lg);
+  }
+
+  /* Trang đã trả về document flow (xem global.scss) nên grid không còn
+     khoá 100% chiều cao — hàng cao theo nội dung. */
+  @include bp.unlocked {
+    height: auto;
+    grid-template-rows: auto auto;
+  }
+
+  @include bp.below(bp.$md) {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Đặt vị trí tường minh: thứ tự trong DOM là select → execute → log, khác
+   thứ tự hiển thị nên không thể để grid tự xếp. */
+.log-card {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+.select-card {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.execute-card {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+/* Một cột: trả lại cho grid tự xếp theo thứ tự DOM — select → execute →
+   log. Trên điện thoại thao tác đi đúng trình tự đó, mà console cao 60vh
+   nên đưa lên đầu sẽ đẩy hai khung kia ra khỏi màn ngay từ đầu. */
+.log-card,
+.select-card,
+.execute-card {
+  @include bp.below(bp.$md) {
+    grid-column: auto;
+    grid-row: auto;
+  }
 }
 
 /* Both cards become fixed-height columns so their bottom edge lines up
    with the sidebar; only the inner list/field area scrolls. */
 .select-card,
-.execute-card {
+.execute-card,
+.log-card {
   display: flex;
   flex-direction: column;
 }
@@ -19,23 +70,45 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
+
+  /* Trong flex column cao tự động, `flex: 1` = flex-basis 0 nên vùng này co
+     về 0 thay vì hiện nội dung. Ở nhánh document-flow thì bỏ khung scroll
+     riêng, để danh sách dài theo nội dung và cuộn chung với trang. */
+  @include bp.unlocked {
+    flex: none;
+    overflow-y: visible;
+  }
 }
 
 .commands-list-col {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.5rem;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding-right: 0.5rem;
+
+
+  /* Trong flex column cao tự động, `flex: 1` = flex-basis 0 nên vùng này co
+     về 0 thay vì hiện nội dung. Ở nhánh document-flow thì bỏ khung scroll
+     riêng, để danh sách dài theo nội dung và cuộn chung với trang. */
+  @include bp.unlocked {
+    flex: none;
+    overflow-y: visible;
+  }
 }
 
 .selectable-cmd {
+  /* flex + gap thay cho margin-bottom từng dòng: khoảng cách đều nhau và
+     không dư margin ở dòng cuối, kể cả khi lệnh không có mô tả. */
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
   background: var(--canvas);
   border: 1px solid var(--hairline);
-  border-radius: var(--rounded-lg);
-  padding: 1rem;
+  border-radius: var(--rounded-md);
+  padding: 0.6rem 0.75rem;
   cursor: pointer;
 }
 
@@ -50,20 +123,30 @@
 }
 
 .cmd-name {
+  font-size: 0.85rem;
   font-weight: 500;
   color: var(--ink);
-  margin-bottom: 0.25rem;
+  /* Tên lệnh dài không được xuống dòng — mỗi thẻ phải cao bằng nhau. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cmd-desc {
-  font-size: 0.8rem;
+  font-size: 0.72rem;
+  line-height: 1.45;
   color: var(--muted);
-  margin-bottom: 0.5rem;
   font-style: italic;
+  /* Mô tả dài cắt còn một dòng: đây là thứ duy nhất có thể kéo thẻ cao lên
+     không lường trước được. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cmd-meta {
-  font-size: 0.85rem;
+  font-size: 0.72rem;
+  line-height: 1.45;
   color: var(--body);
 }
 
@@ -115,6 +198,14 @@
   background: var(--surface-soft);
   border-radius: var(--rounded-lg);
   border: 1px solid var(--hairline);
+
+  /* Nhãn 150px + input trên cột hẹp còn lại quá ít chỗ cho giá trị;
+     xếp nhãn trên, input dưới. */
+  @include bp.below(bp.$md) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
 }
 
 .override-key {
@@ -123,6 +214,10 @@
   font-weight: 500;
   color: var(--body-strong);
   cursor: default;
+
+  @include bp.below(bp.$md) {
+    width: 100%;
+  }
 }
 
 /* Wraps the field name + its info tooltip trigger */
@@ -152,4 +247,32 @@
   overflow-y: auto;
   padding-right: 0.5rem;
   margin-bottom: 1.5rem;
+
+  /* Trong flex column cao tự động, `flex: 1` = flex-basis 0 nên vùng này co
+     về 0 thay vì hiện nội dung. Ở nhánh document-flow thì bỏ khung scroll
+     riêng, để danh sách dài theo nội dung và cuộn chung với trang. */
+  @include bp.unlocked {
+    flex: none;
+    overflow-y: visible;
+  }
+}
+
+/* Two classes so this beats the default 350px height LogTerminal ships with:
+   the console column runs the full height of the card, like a stream chat. */
+.log-card .log-card-terminal {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+
+  /* Ở nhánh auto-height, `flex: 1` + `min-height: 0` làm khung chat co gần về 0
+     vì không còn chiều cao cha để chia. Nhưng chỉ đặt sàn thì `height: auto` ở
+     trên vẫn cho khung cao theo số dòng log: console tràn dài xuống hết trang,
+     không có điểm neo để cuộn bên trong. Ở đây phải trả lại chiều cao xác định
+     — trần theo viewport để màn nhỏ không bị console chiếm hết. */
+  @include bp.unlocked {
+    flex: none;
+    height: 60vh;
+    max-height: 520px;
+    min-height: 280px;
+  }
 }

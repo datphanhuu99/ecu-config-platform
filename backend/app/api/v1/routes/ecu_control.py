@@ -1,4 +1,5 @@
 from typing import List
+from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from sqlmodel import Session
@@ -29,6 +30,6 @@ def disconnect():
     return EcuService.disconnect()
 
 @router.post("/{id}/send")
-def send_command(id: int, request: EcuPayloadSendRequest, db: Session = Depends(get_session)):
+def send_command(id: UUID, request: EcuPayloadSendRequest, db: Session = Depends(get_session)):
     """Assemble payload, build frame and send via UART."""
     return EcuService.send_command_to_ecu(db, id, request)

@@ -46,9 +46,9 @@ def test_parse_select_with_and_without_bits():
                         name="Flags",
                         size=1,
                         bits=[
-                            RxPayloadOptionBit(id=101, name="Enable", start_bit=0, length=1),
-                            RxPayloadOptionBit(id=102, name="Fault", start_bit=1, length=1),
-                            RxPayloadOptionBit(id=103, name="Mode", start_bit=2, length=2),
+                            RxPayloadOptionBit(id=101, name="Enable", start_bit=0),
+                            RxPayloadOptionBit(id=102, name="Fault", start_bit=1),
+                            RxPayloadOptionBit(id=103, name="Latched", start_bit=3),
                         ],
                     ),
                 ],
@@ -59,7 +59,7 @@ def test_parse_select_with_and_without_bits():
     # Flags = 0x0D = binary 0000 1101
     # - Enable (bit 0): 1
     # - Fault (bit 1): 0
-    # - Mode (bits 2..3): (0x0D >> 2) & 0x03 = 3 & 3 = 3
+    # - Latched (bit 3): 1 -> positions may be non-contiguous, bit 2 is simply not mapped
     data = bytes([0x42, 0x0D])
 
     result = parse_rx_payload(data, cmd)
@@ -67,7 +67,7 @@ def test_parse_select_with_and_without_bits():
     assert result["MotorInfo"]["RawId"] == 66
     assert result["MotorInfo"]["Flags"]["Enable"] == 1
     assert result["MotorInfo"]["Flags"]["Fault"] == 0
-    assert result["MotorInfo"]["Flags"]["Mode"] == 3
+    assert result["MotorInfo"]["Flags"]["Latched"] == 1
 
 
 def test_parse_unexpected_end_of_data():

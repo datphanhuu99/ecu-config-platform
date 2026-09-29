@@ -1,13 +1,13 @@
 export type TxPayloadType = 'SELECT' | 'INPUT';
 
 export interface TxPayloadOption {
-  id?: number;
+  id?: string; // UUID, absent until the option is persisted
   name: string;
   value: string; // decimal string, e.g. "1"
 }
 
 export interface TxPayload {
-  id?: number;
+  id?: string; // UUID, absent until the payload is persisted
   name: string;
   sequence: number;
   size: number;
@@ -18,7 +18,7 @@ export interface TxPayload {
 }
 
 export interface TxCommand {
-  id: number; // Database Primary Key (auto-increment)
+  id: string; // Database Primary Key (UUID)
   opcode: number; // Opcode byte (0-255, user-assigned)
   name: string;
   description?: string | null;

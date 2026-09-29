@@ -6,34 +6,14 @@ import styles from '../../assets/styles/CmdConfigPage.module.scss';
 
 const cx = classNames.bind(styles);
 
-export type RxBitForm = { id?: number; name: string; length: string };
-export type RxOptionForm = { id?: number; name: string; size: string; bitMode: boolean; bits: RxBitForm[] };
+export type RxBitForm = { id?: string; name: string };
+export type RxOptionForm = { id?: string; name: string; size: string; bitMode: boolean; bits: RxBitForm[] };
 
 const BITS_PER_BYTE = 8;
 
 export const bitCapacityOf = (size: string): number => {
   const bytes = parseInt(size, 10);
   return Number.isInteger(bytes) && bytes > 0 ? bytes * BITS_PER_BYTE : 0;
-};
-
-export const lengthOf = (bit: RxBitForm): number => {
-  const length = parseInt(bit.length, 10);
-  return Number.isInteger(length) && length >= 1 ? length : 0;
-};
-
-/** Start bit of each row, derived from the order of the array: bits are packed back to back from bit 0. */
-export const startBitsOf = (bits: RxBitForm[]): number[] => {
-  let next = 0;
-  return bits.map(b => {
-    const start = next;
-    next += lengthOf(b);
-    return start;
-  });
-};
-
-const bitRangeLabel = (start: number, length: number): string => {
-  if (length === 0) return '—';
-  return length === 1 ? `bit ${start}` : `bit ${start}-${start + length - 1}`;
 };
 
 interface RxPayloadOptionRowProps {
@@ -46,27 +26,23 @@ export const RxPayloadOptionRow: React.FC<RxPayloadOptionRowProps> = ({ option, 
   const [bitsCollapsed, setBitsCollapsed] = useState(false);
 
   const capacity = bitCapacityOf(option.size);
-  const starts = startBitsOf(option.bits);
-  const usedBits = option.bits.reduce((acc, b) => acc + lengthOf(b), 0);
+  // One row = one bit, packed from bit 0, so a row's position is simply its index.
+  const usedBits = option.bits.length;
 
-  const isBitInvalid = (index: number): boolean => {
-    const length = lengthOf(option.bits[index]);
-    if (length === 0) return true;
-    return starts[index] + length > capacity;
-  };
+  const isBitInvalid = (index: number): boolean => index >= capacity;
 
-  const hasBitError = option.bits.some((_, i) => isBitInvalid(i));
+  const hasBitError = usedBits > capacity;
 
   const handleToggleBitMode = (enabled: boolean) => {
     if (enabled && option.bits.length === 0) {
-      onChange({ bitMode: true, bits: [{ name: '', length: '1' }] });
+      onChange({ bitMode: true, bits: [{ name: '' }] });
     } else {
       onChange({ bitMode: enabled });
     }
   };
 
   const handleAddBit = () => {
-    onChange({ bits: [...option.bits, { name: '', length: '1' }] });
+    onChange({ bits: [...option.bits, { name: '' }] });
   };
 
   const handleRemoveBit = (bitIndex: number) => {
@@ -136,13 +112,9 @@ export const RxPayloadOptionRow: React.FC<RxPayloadOptionRowProps> = ({ option, 
                     onChange={e => handleBitChange(bi, { name: e.target.value })}
                   />
                 </div>
-                <div className={cx('form-group', 'form-col', 'form-col-bit-length')}>
-                  <label>Length</label>
-                  <NumberStepper value={b.length} onChange={v => handleBitChange(bi, { length: v })} min={1} max={capacity} />
-                </div>
                 <div className={cx('form-group', 'form-col', 'form-col-bit-position')}>
                   <label>Position</label>
-                  <span className={cx('bit-range')}>{bitRangeLabel(starts[bi], lengthOf(b))}</span>
+                  <span className={cx('bit-range')}>bit {bi}</span>
                 </div>
                 <button
                   className={cx('btn', 'btn-secondary', 'btn-delete', 'option-delete-btn')}

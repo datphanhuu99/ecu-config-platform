@@ -1,9 +1,28 @@
-export interface CommunicationLog {
+/**
+ * What the backend attaches to every frame it logs (ParsedDataEnvelope in
+ * schemas/ecu.py). `success: false` means the frame arrived but could not be
+ * decoded — bad CRC, unknown opcode or a length that does not match the RX
+ * schema — and `message` says which.
+ */
+export interface ParsedFrameData {
+  success: boolean;
+  /** Command label already carrying the opcode, e.g. "RX_ENGINE_STATE (0xA1)". */
+  command?: string | null;
+  /** Decoded payload keyed by field name; SELECT fields nest one level per bit group. */
+  data?: Record<string, unknown> | null;
+  message?: string | null;
+  /** Opcode + length + payload, before COBS encoding. */
+  raw_cmd_hex?: string | null;
+}
+
+export interface EcuLogEntry {
+  /** Ring-buffer sequence number; restarts at 1 when the backend restarts. */
   id: number;
   direction: 'TX' | 'RX';
-  opcode: number;
-  raw_bytes: string;
-  parsed_data: string | null;
+  /** The COBS-encoded frame as it went over the wire. */
+  raw_frame_hex: string;
+  /** A plain string only in legacy entries — the backend contract still allows it. */
+  parsed_data?: ParsedFrameData | string | null;
   timestamp: string;
 }
 

@@ -9,7 +9,7 @@ export type FrameResult =
 const sortedPayloadsOf = (cmd: TxCommandWithPayloads): TxPayload[] =>
   [...cmd.payloads].sort((a, b) => a.sequence - b.sequence);
 
-export const buildTxFrame = (cmd: TxCommandWithPayloads, overrides: Record<number, string>): FrameResult => {
+export const buildTxFrame = (cmd: TxCommandWithPayloads, overrides: Record<string, string>): FrameResult => {
   const sortedPayloads = sortedPayloadsOf(cmd);
   let dataHex = '';
   for (const p of sortedPayloads) {

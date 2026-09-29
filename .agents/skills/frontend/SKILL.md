@@ -305,7 +305,7 @@ Model dữ liệu (`types/index.ts`) khác chiều TX, đừng dùng nhầm:
 |---|---|---|
 | Kích thước | `size` bắt buộc, tính bằng **byte**, nằm trên chính payload | `size` chỉ có khi `type = INPUT`; khi `SELECT` thì kích thước nằm ở **từng option** |
 | Option | `PayloadOption` = cặp `name` + `value` (giá trị gửi đi) | `RxPayloadOption` = `name` + `size` (byte) + danh sách `bits` |
-| Mức bit | không có | `RxPayloadOptionBit` = `name` + `start_bit` (0-based) + `length` (số bit) |
+| Mức bit | không có | `RxPayloadOptionBit` = `name` + `start_bit` (0-based). Mỗi entry là **đúng 1 bit**, không có `length`; `start_bit` do UI gán theo vị trí row |
 
 Quy tắc khi làm tiếp:
 
@@ -454,7 +454,9 @@ Font: **Google Sans** (self-host qua `@font-face` trong global.scss, weight 400/
 
 Không có bậc UPPERCASE + letter-spacing bắt buộc trong hệ thống hiện tại (khác bản thiết kế BMW M cũ). Chữ hoa chỉ dùng cho giá trị nghiệp vụ thật sự là hoa (`CONNECTED`, `DISCONNECTED`, hướng log `TX`/`RX`), không dùng làm quy ước trình bày nhãn.
 
-**Command ID hiển thị dạng thập phân (decimal), không phải hex.** `TxCommandPage.tsx`/`SendingPage.tsx` nhập/hiện ID command bằng số thập phân 0-255 (ví dụ `26`, không phải `1A`/`0x1A`) — đổi từ hex sang decimal để người dùng không phải quy đổi tay. Bên trong, khi dựng frame UART thật (`frameBuilder.ts`), giá trị vẫn được convert sang hex 1-byte (`toHexString(cmd.id, 2)`) vì đó là định dạng byte của giao thức — chỉ **lớp hiển thị/nhập liệu** đổi, không đổi định dạng frame. Do đổi muộn, class `.cmd-hex` (trong `CmdConfigPage.module.scss`/`SendingPage.module.scss`) hiện hiển thị số thập phân — tên class không còn khớp nội dung, nhưng đây là class dùng chung nhiều nơi nên chưa đổi tên (xem §D7 về rủi ro rename).
+**Opcode nhập bằng số thập phân (decimal), ở cả TX lẫn RX.** Cột `opcode` trong database là `integer`, nên ô nhập của `TxCommandPage.tsx` và `RxCommandPage.tsx` đều nhận số thập phân 0-255 (ví dụ `161`, không phải `A1`/`0x1A`) và lọc ký tự không phải chữ số ngay khi gõ — người dùng không phải quy đổi tay. Quy tắc dùng chung nằm ở [validations/opcode.ts](../../../frontend/src/validations/opcode.ts) (`MAX_OPCODE`, `isValidOpcode`, `INVALID_OPCODE_MESSAGE`); cả zod schema của TX lẫn validate thủ công của RX đều gọi lại, **không** chép lại regex hay hằng 255.
+
+Ngược lại, chỗ **hiển thị** một opcode đã lưu thì dùng hex 1 byte (`0x{toHexString(c.opcode, 2)}`, class `.cmd-hex`) ở danh sách command của cả ba trang TX/RX/Sending, vì đó là dạng byte đi trên frame và khớp với log console. Ô tìm kiếm nhận cả hai: gõ `161` hay `a1` đều ra cùng command. Frame thật trong `frameBuilder.ts` luôn là hex — lớp nhập liệu không ảnh hưởng tới định dạng frame.
 
 ---
 

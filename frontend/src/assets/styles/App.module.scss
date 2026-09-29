@@ -1,8 +1,19 @@
+@use './breakpoints' as bp;
+
 .app-shell {
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow: hidden;
+
+  /* Song song với nhánh unlocked trong global.scss: khi trang trả về
+     document flow thì shell phải cao theo nội dung, nếu không nó vẫn khoá
+     100% chiều cao viewport và tiếp tục cắt phần thừa. */
+  @include bp.unlocked {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+  }
 }
 
 .header {
@@ -11,39 +22,96 @@
   align-items: center;
   padding: 1rem;
   background: var(--canvas);
+  /* Hamburger + status pill + user + avatar + theme toggle không vừa một
+     hàng trên máy nhỏ; cho xuống dòng thay vì tràn ngang. */
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+
+  /* Ở nhánh document-flow trang cuộn bằng body, header sẽ trôi mất theo —
+     kéo theo cả nút mở drawer, muốn đổi trang phải cuộn ngược lên đầu.
+     Ghim lại bằng sticky chứ không fixed: sticky vẫn giữ chỗ trong flow nên
+     không phải bù padding-top cho phần nội dung bên dưới, và không sinh lỗi
+     nội dung bị header che mất khi header xuống hai hàng.
+     z-index dưới 50 để backdrop của drawer vẫn phủ được lên header. */
+  @include bp.unlocked {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+  }
+
+  @include bp.below(bp.$sm) {
+    padding: var(--space-sm);
+  }
 }
 
 .header-brand {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem;
+  /* min-width:0 để tên app co lại được thay vì đẩy cụm tài khoản ra ngoài. */
+  min-width: 0;
 }
 
-.header-brand-text {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
+.header-brand > svg {
+  flex-shrink: 0;
+
+  @include bp.below(bp.$sm) {
+    width: 20px;
+    height: 20px;
+  }
 }
 
 .header-brand-title {
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   font-weight: 600;
   color: var(--ink);
-}
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 
-.header-brand-subtitle {
-  font-size: 0.7rem;
-  color: var(--muted);
+  @include bp.below(bp.$sm) {
+    font-size: 0.95rem;
+  }
 }
 
 .header-actions {
   display: flex;
   align-items: center;
   gap: 1.5rem;
+  /* Cụm phải tự co và tự xuống dòng khi không đủ bề ngang. */
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+  /* Header chỉ còn hamburger bên trái (và trên PC thì không còn gì), nên
+     đẩy cụm tài khoản về sát phải bằng auto margin thay vì space-between. */
+  margin-left: auto;
+
+  @include bp.below(bp.$lg) {
+    gap: var(--space-sm);
+  }
+
+  @include bp.below(bp.$sm) {
+    gap: var(--space-xs);
+  }
+}
+
+/* Pill trạng thái kết nối. Ẩn ở khổ phone: nó là thứ duy nhất đẩy header
+   xuống hai hàng, mà trạng thái này vẫn xem được đầy đủ ở trang Parameters.
+   Class riêng chứ không ẩn thẳng .status-pill — ConnectionStatus bên
+   Parameters dùng chung class đó. */
+.header-status {
+  @include bp.below(bp.$sm) {
+    display: none;
+  }
 }
 
 .header-user {
   text-align: right;
+
+  /* Tên + email trùng thông tin với avatar ngay bên cạnh, bỏ được khi hẹp. */
+  @include bp.below(bp.$md) {
+    display: none;
+  }
 }
 
 .header-user-name {
@@ -68,6 +136,12 @@
   color: var(--on-primary);
   font-weight: 600;
   font-size: 0.85rem;
+
+  @include bp.below(bp.$sm) {
+    width: 28px;
+    height: 28px;
+    font-size: 0.7rem;
+  }
 }
 
 .theme-toggle {
@@ -81,6 +155,18 @@
   border-radius: var(--rounded-full);
   color: var(--ink);
   cursor: pointer;
+
+  @include bp.below(bp.$sm) {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+.theme-toggle > svg {
+  @include bp.below(bp.$sm) {
+    width: 18px;
+    height: 18px;
+  }
 }
 
 .theme-toggle:hover {

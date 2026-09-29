@@ -64,8 +64,7 @@ class RxPayloadOptionBit(SQLModel, table=True):
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     name: str = Field(description="Name of the bit field (e.g., 'ENABLE', 'FAULT')")
-    start_bit: int = Field(description="0-based start bit index inside option")
-    length: int = Field(description="Length in bits")
+    start_bit: int = Field(description="0-based index of the single bit inside option")
     option_id: Optional[uuid.UUID] = Field(default=None, foreign_key="rx_payload_option.id", ondelete="CASCADE")
 
     option: Optional[RxPayloadOption] = Relationship(back_populates="bits")

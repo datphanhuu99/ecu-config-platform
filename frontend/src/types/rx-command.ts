@@ -1,21 +1,20 @@
 export type RxPayloadType = 'SELECT' | 'INPUT';
 
 export interface RxPayloadOptionBit {
-  id?: number;
+  id?: string; // UUID, absent until the bit is persisted
   name: string;
-  start_bit: number; // 0-based bit index inside the option
-  length: number; // number of bits
+  start_bit: number; // 0-based index of the single bit inside the option
 }
 
 export interface RxPayloadOption {
-  id?: number;
+  id?: string; // UUID, absent until the option is persisted
   name: string;
   size: number; // size in bytes for this option
   bits: RxPayloadOptionBit[]; // empty when the option is not split into bits
 }
 
 export interface RxPayload {
-  id?: number;
+  id?: string; // UUID, absent until the payload is persisted
   name: string;
   sequence: number;
   description?: string | null;
@@ -25,7 +24,8 @@ export interface RxPayload {
 }
 
 export interface RxCommand {
-  id: number; // this IS the CMD code, user-assigned
+  id: string; // Database Primary Key (UUID)
+  opcode: number; // Opcode byte (0-255, user-assigned)
   name: string;
   description?: string | null;
 }
@@ -35,7 +35,7 @@ export interface RxCommandWithPayloads extends RxCommand {
 }
 
 export interface RxCommandCreatePayload {
-  id: number;
+  opcode: number;
   name: string;
   description?: string | null;
   payloads: RxPayload[];

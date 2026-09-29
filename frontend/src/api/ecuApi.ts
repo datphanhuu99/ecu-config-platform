@@ -1,5 +1,5 @@
 import { httpClient } from './httpClient';
-import { EcuStatusData, CommunicationLog } from '../types';
+import { EcuStatusData, EcuLogEntry } from '../types';
 
 const API_BASE_V1 = '/api/v1';
 
@@ -21,10 +21,10 @@ export const ecuApi = {
   },
 
   getLogs: () => {
-    return httpClient.get<CommunicationLog[]>(`${API_BASE_V1}/ecu/logs`);
+    return httpClient.get<EcuLogEntry[]>(`${API_BASE_V1}/ecu/logs`);
   },
 
-  sendCustomCommand: (id: number, payload: Record<string, string>) => {
+  sendCustomCommand: (id: string, payload: Record<string, string>) => {
     return httpClient.post<{ success: boolean; message: string; frame_hex: string }>(
       `${API_BASE_V1}/ecu/${id}/send`, { payload },
     );

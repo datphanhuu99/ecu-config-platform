@@ -24,9 +24,9 @@ def test_valid_rx_command_passes():
                         name="Flags",
                         size=1,
                         bits=[
-                            RxPayloadOptionBitCreate(name="Run", start_bit=0, length=1),
-                            RxPayloadOptionBitCreate(name="Error", start_bit=1, length=1),
-                            RxPayloadOptionBitCreate(name="Mode", start_bit=2, length=2),
+                            RxPayloadOptionBitCreate(name="Run", start_bit=0),
+                            RxPayloadOptionBitCreate(name="Error", start_bit=1),
+                            RxPayloadOptionBitCreate(name="Mode", start_bit=2),
                         ],
                     )
                 ],
@@ -159,10 +159,10 @@ def test_bits_capacity_exceeded_raises():
                 options=[
                     RxPayloadOptionCreate(
                         name="Flags",
-                        size=1,  # 8 bits capacity
+                        size=1,  # 8 bits capacity -> valid positions are 0..7
                         bits=[
-                            RxPayloadOptionBitCreate(name="B1", start_bit=0, length=4),
-                            RxPayloadOptionBitCreate(name="B2", start_bit=4, length=5),  # 4 + 5 = 9 > 8
+                            RxPayloadOptionBitCreate(name="B1", start_bit=0),
+                            RxPayloadOptionBitCreate(name="B2", start_bit=8),  # out of the 0..7 range
                         ],
                     ),
                 ],
@@ -188,8 +188,8 @@ def test_overlapping_bits_raises():
                         name="Flags",
                         size=1,
                         bits=[
-                            RxPayloadOptionBitCreate(name="B1", start_bit=0, length=3),  # 0, 1, 2
-                            RxPayloadOptionBitCreate(name="B2", start_bit=2, length=2),  # 2, 3 -> overlap on 2
+                            RxPayloadOptionBitCreate(name="B1", start_bit=2),
+                            RxPayloadOptionBitCreate(name="B2", start_bit=2),  # same position as B1
                         ],
                     ),
                 ],
@@ -199,4 +199,4 @@ def test_overlapping_bits_raises():
     with pytest.raises(HTTPException) as exc:
         RxCommandValidator.validate_command(cmd)
     assert exc.value.status_code == 400
-    assert "overlaps with existing bit fields" in exc.value.detail
+    assert "overlaps with an existing bit field" in exc.value.detail

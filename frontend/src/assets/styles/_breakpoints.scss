@@ -1,0 +1,40 @@
+/* Breakpoint dùng chung cho toàn app.
+   Cách dùng:  @use './breakpoints' as bp;  →  @include bp.below(bp.$lg) { ... }
+   Phải là biến SCSS, không phải custom property: media query không đọc var(). */
+
+$xl: 1280px; // desktop hẹp — layout 3 cột bắt đầu chật
+$lg: 1024px; // tablet ngang — bỏ khung full-height, trả về document scroll
+$md: 768px;  // tablet dọc — sidebar thành thanh ngang
+$sm: 560px;  // mobile
+
+@mixin below($bp) {
+  @media (max-width: $bp - 1px) {
+    @content;
+  }
+}
+
+@mixin from($bp) {
+  @media (min-width: $bp) {
+    @content;
+  }
+}
+
+/* Điều kiện "mở khoá" layout full-height.
+   Gồm cả max-height: cửa sổ bị thu thấp trên desktop cũng bị cắt nội dung
+   y như màn hình hẹp, nên hai trường hợp phải dùng chung một nhánh. */
+@mixin unlocked {
+  @media (max-width: $lg - 1px), (max-height: 600px) {
+    @content;
+  }
+}
+
+/* Chế độ rail: sidebar thu còn icon, tự bung khi hover/focus.
+   Áp dụng cho mọi bề rộng PC (>= $lg), không giới hạn ở dải hẹp.
+   Dùng min-width chứ không phải below($xl): dưới $lg nav đã là thanh ngang,
+   mà `.sidebar:hover` (specificity 0,2,0) sẽ đè lên rule thanh ngang
+   (0,1,0) và bóp thanh lại khi rê chuột. */
+@mixin rail {
+  @media (min-width: $lg) {
+    @content;
+  }
+}

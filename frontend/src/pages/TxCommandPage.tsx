@@ -9,12 +9,8 @@ import { PayloadFieldCard, FieldForm } from '../components/configure/PayloadFiel
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { getErrorMessage } from '../utils/errorUtils';
 import { toHexString } from '../utils/hexUtils';
-import {
-  MAX_OPCODE,
-  firstIssueMessage,
-  normalizeOpcode,
-  txCommandFormSchema,
-} from '../validations/txCommand';
+import { firstIssueMessage, txCommandFormSchema } from '../validations/txCommand';
+import { MAX_OPCODE, normalizeOpcode } from '../validations/opcode';
 import classNames from 'classnames/bind';
 import styles from '../assets/styles/CmdConfigPage.module.scss';
 
@@ -30,7 +26,7 @@ const snapshotOf = (data: { opcode: string; name: string; description: string; f
 export const TxCommandPage: React.FC = () => {
   const { commands, fetchCommands } = useCommands();
   const [view, setView] = useState<View>('list');
-  const [editingCommandId, setEditingCommandId] = useState<number | null>(null);
+  const [editingCommandId, setEditingCommandId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [opcode, setOpcode] = useState('');
   const [name, setName] = useState('');
@@ -41,7 +37,7 @@ export const TxCommandPage: React.FC = () => {
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [initialSnapshot, setInitialSnapshot] = useState('');
   const [confirmBackOpen, setConfirmBackOpen] = useState(false);
-  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
   const cleanOpcode = normalizeOpcode(opcode);
 
@@ -210,8 +206,7 @@ export const TxCommandPage: React.FC = () => {
   const filteredCommands = commands.filter(c =>
     c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     c.opcode.toString().includes(searchQuery.toLowerCase()) ||
-    toHexString(c.opcode, 2).toLowerCase().includes(searchQuery.toLowerCase().replace(/^0x/, '')) ||
-    c.id.toString().includes(searchQuery.toLowerCase())
+    toHexString(c.opcode, 2).toLowerCase().includes(searchQuery.toLowerCase().replace(/^0x/, ''))
   );
 
   if (view === 'form') {
