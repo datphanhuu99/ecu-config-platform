@@ -1,3 +1,5 @@
+@use './breakpoints' as bp;
+
 @keyframes iconSpin {
   to {
     transform: rotate(360deg);
@@ -105,19 +107,36 @@
   align-items: center;
   gap: var(--space-md);
   padding: var(--space-sm) var(--space-md);
+  /* Hàng manual port có input + select + nút; trên máy nhỏ phải xuống dòng
+     thay vì đẩy nhau tràn khỏi entry. */
+  flex-wrap: wrap;
+
+  @include bp.below(bp.$sm) {
+    gap: var(--space-sm);
+  }
 }
 
 :global(.form-control).port-manual-input {
   width: 160px;
+
+  @include bp.below(bp.$sm) {
+    width: 100%;
+  }
 }
 
 .port-baudrate-select {
   width: 150px;
   flex-shrink: 0;
+
+  @include bp.below(bp.$sm) {
+    width: 100%;
+    flex-shrink: 1;
+  }
 }
 
 .port-row-title {
   flex: 1;
+  min-width: 0;
   font-size: 0.9rem;
   color: var(--body-strong);
 }
@@ -186,7 +205,13 @@
 }
 
 .port-detail {
+  /* Trần cho animation collapse. Khi .port-detail-inner wrap thành nhiều
+     hàng trên máy nhỏ, 200px không đủ và phần dưới bị cắt mất. */
   max-height: 200px;
+
+  @include bp.below(bp.$sm) {
+    max-height: 420px;
+  }
   /* Visible while open so the Baudrate dropdown can overflow the entry;
      the collapse animation only needs clipping on the way down. */
   overflow: visible;

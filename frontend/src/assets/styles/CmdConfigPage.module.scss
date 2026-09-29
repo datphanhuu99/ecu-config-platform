@@ -1,3 +1,5 @@
+@use './breakpoints' as bp;
+
 @keyframes tabUnderline {
   from {
     opacity: 0;
@@ -20,6 +22,25 @@
   gap: 1rem;
   border-bottom: 1px solid var(--hairline);
   padding-bottom: 0.5rem;
+
+  /* Cuộn ngang thay vì xuống dòng: gạch chân active được định vị theo
+     hàng tab, xuống dòng sẽ làm nó lệch khỏi tab đang chọn. */
+  @include bp.below(bp.$md) {
+    gap: var(--space-xs);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
+.inner-tabs-navigation::-webkit-scrollbar {
+  display: none;
+}
+
+.inner-tab-btn {
+  @include bp.below(bp.$md) {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
 }
 
 .inner-tab-btn {
@@ -73,17 +94,41 @@
 
 .page-stack.full {
   height: 100%;
+
+  @include bp.unlocked {
+    height: auto;
+  }
 }
 
 .form-row {
   display: flex;
   gap: 1rem;
   margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+
+  /* Cột giữa đã hẹp sẵn trên tablet; các ô max-width cố định bên dưới làm
+     hàng vỡ nham nhở, nên xếp dọc hẳn cho dễ đọc. */
+  @include bp.below(bp.$md) {
+    flex-direction: column;
+  }
 }
 
 .form-col {
   flex: 1;
+  /* Không có min-width:0 thì input không co được dưới kích thước nội dung
+     và hàng tràn ra ngoài card. */
+  min-width: 0;
   margin-bottom: 0 !important;
+}
+
+/* Các ô số/enum bị giới hạn bề ngang cho gọn trên desktop; khi hàng đã xếp
+   dọc thì giới hạn đó chỉ làm ô lọt thỏm, nên bỏ. */
+.form-col-size,
+.form-col-type,
+.form-col-bit-position {
+  @include bp.below(bp.$md) {
+    max-width: none;
+  }
 }
 
 .form-col-size {
@@ -94,12 +139,8 @@
   max-width: 150px;
 }
 
-/* Bit-level breakdown of an RX option: chieu rong vua du cho stepper va nhan
-   dai bit, de hang Name ben trai chiem phan con lai. */
-.form-col-bit-length {
-  max-width: 130px;
-}
-
+/* Bit-level breakdown of an RX option: chieu rong vua du cho nhan vi tri bit,
+   de hang Name ben trai chiem phan con lai. */
 .form-col-bit-position {
   max-width: 110px;
 }
@@ -116,14 +157,26 @@
   display: flex;
   gap: 1rem;
   margin-top: 1.25rem;
+  flex-wrap: wrap;
 }
 
 .search-wrap-header {
   width: 250px;
+
+  /* Nuốt hết chỗ trống còn lại của hàng action; min-width:0 để input thật sự
+     co được — mặc định min-width:auto của input giữ nó ở bề rộng nội tại và
+     đẩy nút bên cạnh ra ngoài card. */
+  @include bp.below(bp.$md) {
+    width: auto;
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 .btn-add-command {
   white-space: nowrap;
+  /* Nút giữ nguyên bề rộng, phần co dành cho ô tìm kiếm. */
+  flex-shrink: 0;
 }
 
 .payload-label {
@@ -258,6 +311,7 @@
   gap: 0.5rem;
   margin-bottom: 0.5rem;
   align-items: flex-end;
+  flex-wrap: wrap;
 }
 
 .option-delete-btn {
@@ -287,6 +341,14 @@
   min-height: 0;
   overflow-y: auto;
   padding-right: 0.5rem;
+
+  /* Trong flex column cao tự động, `flex: 1` = flex-basis 0 nên vùng này co
+     về 0 thay vì hiện nội dung. Ở nhánh document-flow thì bỏ khung scroll
+     riêng, để danh sách dài theo nội dung và cuộn chung với trang. */
+  @include bp.unlocked {
+    flex: none;
+    overflow-y: visible;
+  }
 }
 
 .saved-command-item {
@@ -297,6 +359,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
 }
 
 .cmd-name {

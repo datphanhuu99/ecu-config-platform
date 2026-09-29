@@ -1,0 +1,149 @@
+@use '../breakpoints' as bp;
+
+/* Khung log kiểu chat stream: hàng sát nhau, tin mới trôi vào từ dưới. */
+.chat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 350px;
+  background-color: var(--surface-dark);
+  border: 1px solid var(--hairline);
+  border-radius: var(--rounded-lg);
+  overflow: hidden;
+
+  @include bp.below(bp.$md) {
+    height: 280px;
+  }
+}
+
+.chat-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-xs) 0;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.chat-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+  padding: 0.2rem var(--space-sm);
+  animation: chat-in 0.18s ease-out;
+}
+
+.chat-row:hover {
+  background-color: var(--surface-elevated);
+}
+
+.chat-time {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  /* Giờ không nhảy cột khi chữ số đổi bề rộng. */
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-badge {
+  flex-shrink: 0;
+  padding: 0.05rem 0.4rem;
+  border-radius: var(--rounded-full);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.chat-badge.badge-tx {
+  color: #38bdf8;
+  background-color: rgba(56, 189, 248, 0.14);
+}
+
+.chat-badge.badge-rx {
+  color: var(--success);
+  background-color: rgba(16, 185, 129, 0.14);
+}
+
+.chat-body {
+  /* min-width:0 để frame dài xuống hàng thay vì kéo giãn hàng chat. */
+  min-width: 0;
+  flex: 1;
+  word-break: break-all;
+}
+
+.chat-command {
+  color: var(--body);
+  margin-right: 0.4rem;
+}
+
+/* Frame hỏng hiển thị message thay cho tên lệnh, nên chính chỗ này phải bắt mắt. */
+.chat-command.failed {
+  color: var(--error);
+}
+
+.chat-hex {
+  color: var(--body-strong);
+}
+
+/* Giá trị đã decode xuống dòng riêng để hex không bị chen ngang. */
+.chat-data {
+  display: block;
+  color: var(--muted);
+}
+
+.chat-empty {
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* Nổi trên khung chat khi người dùng cuộn lên đọc lại. */
+.jump-pill {
+  position: absolute;
+  bottom: var(--space-sm);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.8rem;
+  border: none;
+  border-radius: var(--rounded-full);
+  background-color: var(--accent);
+  color: var(--on-primary);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 35%);
+  /* Không dùng chat-in: keyframe đó chạy transform, sẽ phá translateX căn giữa. */
+  animation: fade-in 0.18s ease-out;
+}
+
+.jump-pill:hover {
+  filter: brightness(1.1);
+}
+
+@keyframes chat-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-row,
+  .jump-pill {
+    animation: none;
+  }
+}

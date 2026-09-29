@@ -4,9 +4,11 @@ import { commandApi } from '../api/commandApi';
 import { ecuApi } from '../api/ecuApi';
 import { useCommands } from '../hooks/useCommands';
 import { useEcuConnectionContext } from '../contexts/EcuConnectionContext';
+import { useLogStreamContext } from '../contexts/LogStreamContext';
 import { TxCommand, TxCommandWithPayloads } from '../types';
-import { Send, MousePointerClick, Zap, Search, Info } from 'lucide-react';
+import { Send, MousePointerClick, Zap, Search, Info, Terminal } from 'lucide-react';
 import { CustomSelect } from '../components/common/CustomSelect';
+import { LogTerminal } from '../components/common/LogTerminal';
 import { Tooltip } from '../components/common/Tooltip';
 import { maxValueForSize, toHexString } from '../utils/hexUtils';
 import { buildTxFrame } from '../utils/frameBuilder';
@@ -19,9 +21,10 @@ const cx = classNames.bind(styles);
 export const SendingPage: React.FC = () => {
   const { commands, fetchCommands } = useCommands();
   const { status } = useEcuConnectionContext();
+  const logs = useLogStreamContext();
   const [selectedCmd, setSelectedCmd] = useState<TxCommandWithPayloads | null>(null);
-  const [overrides, setOverrides] = useState<Record<number, string>>({});
-  const [selectedOptionNames, setSelectedOptionNames] = useState<Record<number, string>>({});
+  const [overrides, setOverrides] = useState<Record<string, string>>({});
+  const [selectedOptionNames, setSelectedOptionNames] = useState<Record<string, string>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [isSending, setIsSending] = useState(false);
 
@@ -34,8 +37,8 @@ export const SendingPage: React.FC = () => {
       const res = await commandApi.getCommand(cmd.id);
       const full = res.data;
       setSelectedCmd(full);
-      const initialOverrides: Record<number, string> = {};
-      const initialOptionNames: Record<number, string> = {};
+      const initialOverrides: Record<string, string> = {};
+      const initialOptionNames: Record<string, string> = {};
       full.payloads.forEach(p => {
         if (!p.id) return;
         if (p.type === 'INPUT') {
@@ -52,7 +55,7 @@ export const SendingPage: React.FC = () => {
     }
   };
 
-  const handleOverrideChange = (payloadId: number, val: string) => {
+  const handleOverrideChange = (payloadId: string, val: string) => {
     setOverrides(prev => ({ ...prev, [payloadId]: val }));
   };
 
@@ -92,8 +95,7 @@ export const SendingPage: React.FC = () => {
       c.name.toLowerCase().includes(q) ||
       (c.description && c.description.toLowerCase().includes(q)) ||
       c.opcode.toString().includes(q) ||
-      toHexString(c.opcode, 2).toLowerCase().includes(q.replace(/^0x/, '')) ||
-      c.id.toString().includes(q)
+      toHexString(c.opcode, 2).toLowerCase().includes(q.replace(/^0x/, ''))
     );
   });
 
@@ -218,6 +220,13 @@ export const SendingPage: React.FC = () => {
             </button>
           </div>
         )}
+      </div>
+
+      {/* RIGHT COLUMN: the same feed the Dashboard shows, parked beside the form
+          so a sent frame and the ECU's reply are visible without leaving here. */}
+      <div className={cx('card', 'log-card')}>
+        <h2 className={cx('card-title')}><Terminal size={20} /> Console log</h2>
+        <LogTerminal logs={logs} className={cx('log-card-terminal')} />
       </div>
     </div>
   );

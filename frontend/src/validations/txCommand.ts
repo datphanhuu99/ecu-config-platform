@@ -1,23 +1,19 @@
 import { z } from 'zod';
 import { maxValueForSize } from '../utils/hexUtils';
 import { TxPayload } from '../types';
+import { INVALID_OPCODE_MESSAGE, isValidOpcode } from './opcode';
 
 /** Payload values are entered as plain decimal strings (inputs filter to digits). */
 const DECIMAL_RE = /^[0-9]+$/;
 
-/** CMD opcode occupies exactly 1 byte in the UART frame. */
-export const MAX_OPCODE = 255;
-
-export const normalizeOpcode = (raw: string): string => raw.replace(/\s+/g, '');
-
 const payloadOptionBaseSchema = z.object({
-  id: z.number().optional(),
+  id: z.uuid().optional(),
   name: z.string(),
   value: z.string(),
 });
 
 const payloadFieldBaseSchema = z.object({
-  id: z.number().optional(),
+  id: z.uuid().optional(),
   name: z.string().trim().min(1, 'Every payload field must have a Name.'),
   size: z.string(),
   description: z.string(),
@@ -103,10 +99,7 @@ export const payloadFieldSchema = payloadFieldBaseSchema.superRefine((field, ctx
  */
 export const txCommandFormSchema = z.object({
   name: z.string().trim().min(1, 'Please enter a Command Name.'),
-  opcode: z.string().refine(raw => {
-                                const code = normalizeOpcode(raw);
-                                return code !== '' && DECIMAL_RE.test(code) && parseInt(code, 10) <= MAX_OPCODE;
-                              }, `Invalid Opcode (must be a decimal number between 0 and ${MAX_OPCODE}).`),
+  opcode: z.string().refine(isValidOpcode, INVALID_OPCODE_MESSAGE),
   fields: z.array(payloadFieldSchema),
 }).superRefine((val, ctx) => {
   const seenNames = new Set<string>();

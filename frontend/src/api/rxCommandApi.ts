@@ -8,7 +8,7 @@ export const rxCommandApi = {
     return httpClient.get<RxCommand[]>(`${API_BASE_V1}/rx-commands`, { params: { offset, limit } });
   },
 
-  getCommand: (id: number) => {
+  getCommand: (id: string) => {
     return httpClient.get<RxCommandWithPayloads>(`${API_BASE_V1}/rx-commands/${id}`);
   },
 
@@ -16,11 +16,11 @@ export const rxCommandApi = {
     return httpClient.post<RxCommandWithPayloads>(`${API_BASE_V1}/rx-commands`, payload);
   },
 
-  updateCommand: (id: number, payload: RxCommandCreatePayload) => {
+  updateCommand: (id: string, payload: RxCommandCreatePayload) => {
     return httpClient.put<RxCommandWithPayloads>(`${API_BASE_V1}/rx-commands/${id}`, payload);
   },
 
-  deleteCommand: (id: number) => {
+  deleteCommand: (id: string) => {
     return httpClient.delete(`${API_BASE_V1}/rx-commands/${id}`);
   }
 };

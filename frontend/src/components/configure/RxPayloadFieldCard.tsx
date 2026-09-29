@@ -10,7 +10,7 @@ import styles from '../../assets/styles/CmdConfigPage.module.scss';
 const cx = classNames.bind(styles);
 
 export type RxFieldForm = {
-  id?: number;
+  id?: string;
   name: string;
   description: string;
   type: RxPayloadType;

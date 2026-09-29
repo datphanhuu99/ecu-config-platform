@@ -8,7 +8,7 @@ export const commandApi = {
     return httpClient.get<TxCommand[]>(`${API_BASE_V1}/tx-commands`, { params: { offset, limit } });
   },
 
-  getCommand: (id: number) => {
+  getCommand: (id: string) => {
     return httpClient.get<TxCommandWithPayloads>(`${API_BASE_V1}/tx-commands/${id}`);
   },
 
@@ -16,11 +16,11 @@ export const commandApi = {
     return httpClient.post<TxCommandWithPayloads>(`${API_BASE_V1}/tx-commands`, payload);
   },
 
-  updateCommand: (id: number, payload: TxCommandCreatePayload) => {
+  updateCommand: (id: string, payload: TxCommandCreatePayload) => {
     return httpClient.put<TxCommandWithPayloads>(`${API_BASE_V1}/tx-commands/${id}`, payload);
   },
 
-  deleteCommand: (id: number) => {
+  deleteCommand: (id: string) => {
     return httpClient.delete(`${API_BASE_V1}/tx-commands/${id}`);
   }
 };
