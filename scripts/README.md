@@ -143,11 +143,11 @@ Mở trình duyệt truy cập: **`http://localhost:5173`**
 
 ### 2️⃣ Tạo Cấu Hình Lệnh TX (Trang TX Commands Configuration)
 1. Vào trang **TX Commands Configuration**.
-2. Bấm **New Command**:
-   - **Command ID**: `1` (hoặc Hex: `0x01`)
-   - **Name**: `SET_ENGINE_SPEED`
-   - **Description**: `Configure engine parameters`
-3. Thêm các trường dữ liệu (**Fields / Payloads**):
+2. Bấm **Add Command**:
+   - **Command Name**: `SET_ENGINE_SPEED`
+   - **Opcode (Decimal, 0-255)**: `1` — ô này chỉ nhận số thập phân, gõ `0x01` sẽ bị lọc bỏ
+   - **Description (Optional)**: `Configure engine parameters`
+3. Thêm các trường dữ liệu (**Payload Fields**) bằng nút **Add Field**:
    - **Trường 1 (INPUT)**: Name: `target_speed`, Type: `INPUT`, Size: `2`, Default: `3500`
    - **Trường 2 (SELECT)**: Name: `mode`, Type: `SELECT`, Size: `1`, Options: `ECO (1)`, `SPORT (2)`
 4. Bấm **Save Command**.
@@ -158,7 +158,7 @@ Mở trình duyệt truy cập: **`http://localhost:5173`**
 1. Chuyển sang trang **Sending**.
 2. Chọn lệnh: **`SET_ENGINE_SPEED`**.
 3. Nhập thông số: `target_speed`: `3500`, `mode`: `ECO (1)`.
-4. Bấm nút **Send Command**.
+4. Bấm nút **Send to ECU** (nút bị khoá nếu chưa Connect ở bước 1).
 5. Giao diện thông báo thành công và hiển thị chuỗi Frame Hex vừa gửi (ví dụ: `010300020DACC35F00`).
 
 ---
@@ -277,24 +277,29 @@ Ngay khi ECU gửi gói tin lên Backend:
      ```bash
      curl http://localhost:8000/api/v1/ecu/logs
      ```
-   - Trả về danh sách log đầy đủ gồm cả TX và RX:
+   - Trả về **mảng** log đầy đủ gồm cả TX và RX (cũ nhất trước, tối đa 200 entry trong ring buffer):
      ```json
-     {
-       "id": 2,
-       "direction": "RX",
-       "raw_frame_hex": "020106020DACD70700",
-       "parsed_data": {
-         "success": true,
-         "command": "ExampleTelemetry (0x01)",
-         "data": {
-           "Value": 3500
+     [
+       {
+         "id": 2,
+         "direction": "RX",
+         "raw_frame_hex": "020106020DACD70700",
+         "parsed_data": {
+           "success": true,
+           "command": "RX_ENGINE_STATE (0xA1)",
+           "data": {
+             "rpm": 3200,
+             "coolant_temp_c": 86,
+             "engine_flags": { "FLAGS": { "RUNNING": 1, "WARMED_UP": 1 } }
+           },
+           "message": null,
+           "raw_cmd_hex": "A100040C805603"
          },
-         "message": null,
-         "raw_cmd_hex": "0100020DAC"
-       },
-       "timestamp": "2026-09-16T15:35:10.123456+00:00"
-     }
+         "timestamp": "2026-09-16T15:35:10.123456+00:00"
+       }
+     ]
      ```
+   - Trong `data`, payload `INPUT` cho ra một số; payload `SELECT` cho ra một object lồng thêm một tầng cho mỗi option, và nếu option có khai báo bit thì tầng trong cùng là từng bit với giá trị `0`/`1`.
 
 3. **Qua WebSocket trên Postman (Realtime Stream & 0 Byte Disk)**:
    Postman hỗ trợ kiểm thử WebSocket trực tiếp, giúp bạn theo dõi dữ liệu stream từ Backend trong RAM theo thời gian thực mà không làm phình dung lượng log trên ổ cứng:
@@ -343,6 +348,25 @@ Ngay khi ECU gửi gói tin lên Backend:
     -H "Content-Type: application/json" \
     -d '{"port": "/tmp/ttyV0", "baudrate": 115200}'
   ```
+
+---
+
+## 📦 6.1. Hợp đồng `parsed_data` và cách Console log đọc nó
+
+Mọi entry log — cả TX lẫn RX, qua REST lẫn WebSocket — đều mang cùng một envelope do [`rx_dispatcher.py`](../backend/app/ecu/transport/rx_dispatcher.py) (chiều RX) và [`ecu_service.py`](../backend/app/services/ecu_service.py) (chiều TX) dựng ra:
+
+| Trường | Ý nghĩa |
+|---|---|
+| `success` | `true` khi frame giải mã được trọn vẹn; `false` khi hỏng COBS/header, sai CRC, opcode chưa cấu hình, hoặc độ dài payload không khớp schema RX |
+| `command` | Tên lệnh kèm opcode, ví dụ `RX_ENGINE_STATE (0xA1)`. Khi opcode chưa cấu hình sẽ là `Unknown (0xA1)` |
+| `data` | Giá trị đã decode theo schema RX (chiều TX là payload vừa gửi). **Luôn `null` khi `success = false`** |
+| `message` | Lý do thất bại. `null` với frame RX decode thành công; riêng entry TX thành công mang chuỗi `"Command sent successfully"` |
+| `raw_cmd_hex` | Opcode + length + payload, trước khi mã hoá COBS |
+
+**Quy tắc hiển thị của Console log** ([`LogTerminal.tsx`](../frontend/src/components/common/LogTerminal.tsx)): `success = true` thì hiện `command`, `success = false` thì hiện `message` ở đúng vị trí đó và tô màu lỗi. Hai trường này loại trừ nhau nên không bao giờ có chuyện hiện cả hai. Dòng hex `raw_frame_hex` luôn hiện ở cả hai trường hợp; riêng các cặp `key=value` decode từ `data` chỉ xuất hiện khi thành công.
+
+> [!IMPORTANT]
+> Frame RX chỉ decode được khi **đã có RX Command cấu hình sẵn với đúng opcode và đúng tổng số byte payload**. Thiếu cấu hình sẽ ra `Command opcode 0x.. is not defined.`, còn đúng opcode nhưng sai số byte sẽ ra cảnh báo lệch độ dài — cả hai đều là `success = false`. Tạo cấu hình ở trang **RX Commands Configuration** (ô **Opcode** cũng nhập số thập phân như bên TX).
 
 ---
 

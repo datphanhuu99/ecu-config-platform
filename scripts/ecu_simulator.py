@@ -223,6 +223,10 @@ def send_frame(
 # SIMULATOR CONTROLLER
 # ============================================================================
 
+# Nhịp kiểm tra lại khi telemetry đang tắt — đủ ngắn để bật lại thấy tức thì.
+IDLE_POLL_S = 0.2
+
+
 class EcuSimulator:
     """
     Trình quản lý mô phỏng ECU:
@@ -383,9 +387,21 @@ class EcuSimulator:
     def _periodic_loop(self):
         """Phát telemetry mô phỏng định kỳ."""
         while not self.stop_event.is_set():
-            time.sleep(self.periodic_interval or 2.0)
+            interval = self.periodic_interval
+
+            # Lệnh "periodic off" chỉ xoá chu kỳ; thread vẫn sống và nghỉ ngắn
+            # để "periodic <giây>" bật lại được ngay, không cần tạo thread mới.
+            if interval is None:
+                time.sleep(IDLE_POLL_S)
+                continue
+
+            time.sleep(interval)
             if self.stop_event.is_set():
                 break
+
+            # Có thể đã bị tắt ngay trong lúc đang ngủ — không phát frame thừa.
+            if self.periodic_interval is None:
+                continue
 
             # Tạo payload giả lập: RPM (2 bytes) + Temp (1 byte) + Seq (1 byte)
             self._sim_rpm = (self._sim_rpm + 50) if self._sim_rpm < 4500 else 2000
