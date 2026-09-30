@@ -81,7 +81,7 @@ sudo chmod 666 /tmp/ttyV* /dev/pts/*
 ### 🔹 Bước 2 (Terminal 2 - WSL): Khởi chạy ECU Simulator
 Chạy script giả lập ECU hỗ trợ giao tiếp hai chiều:
 ```bash
-cd /mnt/d/ecu-config-platfom  # hoặc đường dẫn workspace của bạn
+cd /mnt/d/ecu-config-platform  # hoặc đường dẫn workspace của bạn
 python3 scripts/ecu_simulator.py
 ```
 Màn hình sẽ hiển thị:
