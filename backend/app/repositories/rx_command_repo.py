@@ -12,6 +12,43 @@ def get_rx_commands(db: Session, offset: int = 0, limit: int = 100) -> List[RxCo
     return db.exec(statement).all()
 
 
+def get_existing_rx_ids(db: Session, ids: List[UUID]) -> List[UUID]:
+    """Check which of the given IDs already exist in the database."""
+    if not ids:
+        return []
+    statement = select(RxCommand.id).where(RxCommand.id.in_(ids))
+    return db.exec(statement).all()
+
+
+def create_rx_commands_bulk(db: Session, commands_data: List[tuple[dict, List[dict]]]) -> List[RxCommand]:
+    """Bulk create RX commands and their nested structures without individual commits."""
+    db_commands = []
+
+    for command_data, payloads_data in commands_data:
+        db_command = RxCommand(**command_data)
+
+        for p_data in payloads_data:
+            options_data = p_data.pop("options", [])
+            db_payload = RxPayload(**p_data)
+
+            for o_data in options_data:
+                bits_data = o_data.pop("bits", [])
+                db_option = RxPayloadOption(**o_data)
+
+                for b_data in bits_data:
+                    db_bit = RxPayloadOptionBit(**b_data)
+                    db_option.bits.append(db_bit)
+
+                db_payload.options.append(db_option)
+
+            db_command.payloads.append(db_payload)
+
+        db_commands.append(db_command)
+
+    db.add_all(db_commands)
+    return db_commands
+
+
 def get_all_rx_commands_full(db: Session) -> List[RxCommand]:
     """Retrieve all commands with their full 4-level nested relations for caching."""
     statement = (
@@ -37,6 +74,22 @@ def get_rx_command_by_id(db: Session, id: UUID) -> Optional[RxCommand]:
         )
     )
     return db.exec(statement).first()
+
+
+def get_rx_commands_by_ids_full(db: Session, ids: List[UUID]) -> List[RxCommand]:
+    """Retrieve multiple RX commands by ID with full 4-level nested structure."""
+    if not ids:
+        return []
+    statement = (
+        select(RxCommand)
+        .where(RxCommand.id.in_(ids))
+        .options(
+            selectinload(RxCommand.payloads)
+            .selectinload(RxPayload.options)
+            .selectinload(RxPayloadOption.bits)
+        )
+    )
+    return db.exec(statement).all()
 
 
 def create_rx_command_full(db: Session, command_data: dict, payloads_data: List[dict]) -> RxCommand:

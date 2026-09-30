@@ -17,22 +17,30 @@ from app.ecu.protocol.rx_registry import rx_registry
 
 class SyncService:
     @staticmethod
+    def _parse_uuid_list(id_string: str) -> set[UUID]:
+        """Safely parse a comma-separated string of UUIDs."""
+        target_ids = set()
+        for i in id_string.split(","):
+            i = i.strip()
+            if not i:
+                continue
+            try:
+                target_ids.add(UUID(i))
+            except ValueError:
+                pass
+        return target_ids
+
+    @staticmethod
     def create_export_zip(db: Session, tx_ids: Optional[str] = None, rx_ids: Optional[str] = None) -> io.BytesIO:
         tx_commands = TxCommandService.get_all_full(db)
         if tx_ids:
-            try:
-                target_tx = {UUID(i.strip()) for i in tx_ids.split(",") if i.strip()}
-                tx_commands = [c for c in tx_commands if c.id in target_tx]
-            except ValueError:
-                pass # Ignore invalid UUIDs
+            target_tx = SyncService._parse_uuid_list(tx_ids)
+            tx_commands = [c for c in tx_commands if c.id in target_tx]
 
         rx_commands = RxCommandService.get_all_full(db)
         if rx_ids:
-            try:
-                target_rx = {UUID(i.strip()) for i in rx_ids.split(",") if i.strip()}
-                rx_commands = [c for c in rx_commands if c.id in target_rx]
-            except ValueError:
-                pass
+            target_rx = SyncService._parse_uuid_list(rx_ids)
+            rx_commands = [c for c in rx_commands if c.id in target_rx]
 
         metadata = {
             "version": "1.0",
@@ -67,10 +75,9 @@ class SyncService:
         return zip_buffer
 
     @staticmethod
-    def process_import_zip(db: Session, zip_bytes: bytes):
+    def process_import_zip(db: Session, zip_file_obj):
         try:
-            zip_buffer = io.BytesIO(zip_bytes)
-            with zipfile.ZipFile(zip_buffer, "r") as zip_file:
+            with zipfile.ZipFile(zip_file_obj, "r") as zip_file:
                 if "metadata.json" not in zip_file.namelist():
                     raise HTTPException(status_code=400, detail="Invalid package: metadata.json missing.")
 
@@ -83,57 +90,76 @@ class SyncService:
                 manifest = metadata.get("manifest", {})
                 tx_paths = manifest.get("tx_commands", [])
                 rx_paths = manifest.get("rx_commands", [])
-                
-                parsed_tx_commands = []
-                parsed_rx_commands = []
 
+                # Bulk extract and parse IDs to fail fast
+                parsed_tx_commands = []
+                incoming_tx_ids = []
                 for path in tx_paths:
                     if path not in zip_file.namelist():
                         raise HTTPException(status_code=400, detail=f"Missing file declared in manifest: {path}")
                     file_bytes = zip_file.read(path)
                     data = json.loads(file_bytes.decode("utf-8"))
-                    
-                    command_id = UUID(data["id"])
-                    existing = tx_command_repo.get_tx_command_by_id(db, command_id)
-                    if existing:
-                        raise HTTPException(status_code=409, detail=f"TX Command conflict: {command_id} already exists.")
-                    
-                    # Validate schema and business rules
-                    parsed_tx = TxCommandCreateWithPayloads(**data)
-                    from app.validators.tx_command_validator import TxCommandValidator
-                    TxCommandValidator.validate_unique_payload_names(parsed_tx.payloads)
-                    TxCommandValidator.validate_payload_options(parsed_tx.payloads)
-
+                    incoming_tx_ids.append(UUID(data["id"]))
                     parsed_tx_commands.append(data)
 
+                if incoming_tx_ids:
+                    existing_tx = tx_command_repo.get_existing_tx_ids(db, incoming_tx_ids)
+                    if existing_tx:
+                        raise HTTPException(status_code=409, detail=f"TX Command conflict: {existing_tx[0]} already exists.")
+
+                parsed_rx_commands = []
+                incoming_rx_ids = []
                 for path in rx_paths:
                     if path not in zip_file.namelist():
                         raise HTTPException(status_code=400, detail=f"Missing file declared in manifest: {path}")
                     file_bytes = zip_file.read(path)
                     data = json.loads(file_bytes.decode("utf-8"))
-                    
-                    command_id = UUID(data["id"])
-                    existing = rx_command_repo.get_rx_command_by_id(db, command_id)
-                    if existing:
-                        raise HTTPException(status_code=409, detail=f"RX Command conflict: {command_id} already exists.")
-                        
-                    # Validate schema and business rules
-                    parsed_rx = RxCommandCreate(**data)
-                    from app.validators.rx_command_validator import RxCommandValidator
-                    RxCommandValidator.validate_command(parsed_rx)
-
+                    incoming_rx_ids.append(UUID(data["id"]))
                     parsed_rx_commands.append(data)
 
-                # If no conflicts, proceed to insert
+                if incoming_rx_ids:
+                    existing_rx = rx_command_repo.get_existing_rx_ids(db, incoming_rx_ids)
+                    if existing_rx:
+                        raise HTTPException(status_code=409, detail=f"RX Command conflict: {existing_rx[0]} already exists.")
+
+                # Validate schema and business rules
+                from app.validators.tx_command_validator import TxCommandValidator
+                from app.validators.rx_command_validator import RxCommandValidator
+
+                tx_bulk_data = []
                 for data in parsed_tx_commands:
+                    parsed_tx = TxCommandCreateWithPayloads(**data)
+                    TxCommandValidator.validate_unique_payload_names(parsed_tx.payloads)
+                    TxCommandValidator.validate_payload_options(parsed_tx.payloads)
                     payloads_data = data.pop("payloads", [])
-                    # We pass data (which includes id) directly to repo
-                    tx_command_repo.create_tx_command_full(db, data, payloads_data)
-                    
+                    tx_bulk_data.append((data, payloads_data))
+
+                rx_bulk_data = []
                 for data in parsed_rx_commands:
+                    parsed_rx = RxCommandCreate(**data)
+                    RxCommandValidator.validate_command(parsed_rx)
                     payloads_data = data.pop("payloads", [])
-                    created = rx_command_repo.create_rx_command_full(db, data, payloads_data)
-                    rx_registry.sync_command(created)
+                    rx_bulk_data.append((data, payloads_data))
+
+                # If no conflicts, proceed to bulk insert
+                if tx_bulk_data:
+                    tx_command_repo.create_tx_commands_bulk(db, tx_bulk_data)
+
+                created_rx = []
+                if rx_bulk_data:
+                    created_rx = rx_command_repo.create_rx_commands_bulk(db, rx_bulk_data)
+
+                # Capture IDs before commit to avoid detaching issues
+                created_rx_ids = [cmd.id for cmd in created_rx]
+
+                # Commit all commands in a single transaction
+                db.commit()
+
+                # Sync to in-memory registry only after successful commit
+                if created_rx_ids:
+                    created_rx_eager = rx_command_repo.get_rx_commands_by_ids_full(db, created_rx_ids)
+                    for rx_cmd in created_rx_eager:
+                        rx_registry.sync_command(rx_cmd)
 
         except zipfile.BadZipFile:
             raise HTTPException(status_code=400, detail="Invalid zip file.")
