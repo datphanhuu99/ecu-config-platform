@@ -12,6 +12,37 @@ def get_tx_commands(db: Session, offset: int = 0, limit: int = 100) -> List[TxCo
     return db.exec(statement).all()
 
 
+def get_existing_tx_ids(db: Session, ids: List[UUID]) -> List[UUID]:
+    """Check which of the given IDs already exist in the database."""
+    if not ids:
+        return []
+    statement = select(TxCommand.id).where(TxCommand.id.in_(ids))
+    return db.exec(statement).all()
+
+
+def create_tx_commands_bulk(db: Session, commands_data: List[tuple[dict, List[dict]]]) -> List[TxCommand]:
+    """Bulk create TX commands and their nested structures without individual commits."""
+    db_commands = []
+
+    for command_data, payloads_data in commands_data:
+        db_command = TxCommand(**command_data)
+
+        for p_data in payloads_data:
+            options_data = p_data.pop("options", [])
+            db_payload = TxPayload(**p_data)
+
+            for o_data in options_data:
+                db_option = TxPayloadOption(**o_data)
+                db_payload.options.append(db_option)
+
+            db_command.payloads.append(db_payload)
+
+        db_commands.append(db_command)
+
+    db.add_all(db_commands)
+    return db_commands
+
+
 def get_tx_commands_full(db: Session) -> List[TxCommand]:
     """Retrieve all commands with their full nested structure (Payloads and Options)."""
     statement = (
@@ -45,7 +76,7 @@ def create_tx_command_full(db: Session, command_data: dict, payloads_data: List[
     - payloads_data: List of payload data dictionaries (each can contain an 'options' key).
     """
     db_command = TxCommand(**command_data)
-    
+
     for p_data in payloads_data:
         # Extract options from payload data if present
         options_data = p_data.pop("options", [])
@@ -55,9 +86,9 @@ def create_tx_command_full(db: Session, command_data: dict, payloads_data: List[
         for o_data in options_data:
             db_option = TxPayloadOption(**o_data)
             db_payload.options.append(db_option)
-            
+
         db_command.payloads.append(db_payload)
-        
+
     db.add(db_command)
     db.commit()
     db.refresh(db_command)
@@ -67,7 +98,7 @@ def create_tx_command_full(db: Session, command_data: dict, payloads_data: List[
 def update_tx_command_full(db: Session, id: UUID, command_data: dict, payloads_data: List[dict]) -> Optional[TxCommand]:
     """
     Sync a TxCommand and its nested Payloads & Options to preserve IDs.
-    Strategy: 
+    Strategy:
     - Update existing items if ID matches.
     - Create new items if no ID is provided.
     - Delete items that are missing from the input data.
@@ -110,15 +141,15 @@ def update_tx_command_full(db: Session, id: UUID, command_data: dict, payloads_d
             p_data["tx_command_id"] = db_command.id
             db_payload = TxPayload(**p_data)
             db_command.payloads.append(db_payload)
-            
+
         # 4. Upsert Options inside the current Payload
         incoming_option_ids = [o.get("id") for o in options_data if o.get("id") is not None]
-        
+
         for existing_option in list(db_payload.options):
             if str(existing_option.id) not in [str(i) for i in incoming_option_ids]:
                 db_payload.options.remove(existing_option)
                 db.delete(existing_option)
-                
+
         for o_data in options_data:
             option_id = o_data.get("id")
             if option_id:
@@ -135,7 +166,7 @@ def update_tx_command_full(db: Session, id: UUID, command_data: dict, payloads_d
                 o_data.pop("id", None)
                 db_option = TxPayloadOption(**o_data)
                 db_payload.options.append(db_option)
-                
+
     db.add(db_command)
     db.commit()
     db.refresh(db_command)

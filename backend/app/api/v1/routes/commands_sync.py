@@ -27,8 +27,7 @@ def import_commands(file: UploadFile = File(...), db: Session = Depends(get_sess
     """Import TX and RX commands from a ZIP package."""
     if not file.filename.endswith(".zip"):
         raise HTTPException(status_code=400, detail="Only .zip files are allowed.")
-    
-    content = file.file.read()
-    SyncService.process_import_zip(db, content)
+
+    SyncService.process_import_zip(db, file.file)
 
     return {"success": True, "message": "Import successful."}
