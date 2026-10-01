@@ -10,6 +10,7 @@ from app.main import app
 from app.db.session import get_session
 from app.ecu.protocol.rx_registry import rx_registry
 import app.api.v1.routes.commands_sync as sync_route
+import app.services.sync_service as sync_service
 
 
 @pytest.fixture
@@ -83,3 +84,17 @@ def test_import_route_guards_pass_through_to_service(client_with_db):
     )
     assert res.status_code == 200
     assert res.json() == {"success": True, "message": "Import successful."}
+
+
+def test_import_rejects_zip_bomb(client_with_db, monkeypatch):
+    """Service must refuse ZIPs whose declared uncompressed total exceeds the cap."""
+    monkeypatch.setattr(sync_service, "MAX_UNCOMPRESSED_BYTES", 128)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("metadata.json", "x" * 512)
+    res = client_with_db.post(
+        "/api/v1/sync/import",
+        files={"file": ("payload.zip", buf.getvalue(), "application/zip")},
+    )
+    assert res.status_code == 400
+    assert "uncompressed" in res.json()["detail"].lower()

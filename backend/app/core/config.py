@@ -34,7 +34,6 @@ class Settings(BaseSettings):
     # --- Upload / sync limits ---
     max_upload_bytes: int = 5 * 1024 * 1024
     max_uncompressed_bytes: int = 50 * 1024 * 1024
-    max_zip_entries: int = 500
 
     # --- ECU transport / streaming ---
     rx_queue_maxsize: int = 1000

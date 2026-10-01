@@ -7,12 +7,16 @@ from uuid import UUID
 from sqlmodel import Session
 from fastapi import HTTPException, status
 
+from app.core.config import get_settings
 from app.services.tx_command_service import TxCommandService
 from app.services.rx_command_service import RxCommandService
 from app.repositories import tx_command_repo, rx_command_repo
 from app.schemas.tx_command import TxCommandCreateWithPayloads, TxCommandReadWithPayloads
 from app.schemas.rx_command import RxCommandCreate, RxCommandRead
 from app.ecu.protocol.rx_registry import rx_registry
+
+# Module-level so tests can monkey-patch without clearing the Settings cache.
+MAX_UNCOMPRESSED_BYTES = get_settings().max_uncompressed_bytes
 
 
 class SyncService:
@@ -78,6 +82,18 @@ class SyncService:
     def process_import_zip(db: Session, zip_file_obj):
         try:
             with zipfile.ZipFile(zip_file_obj, "r") as zip_file:
+                # Zip-bomb guard: cap total uncompressed size before any read()
+                # fully decompresses an entry into RAM.
+                total_uncompressed = sum(info.file_size for info in zip_file.infolist())
+                if total_uncompressed > MAX_UNCOMPRESSED_BYTES:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=(
+                            f"Uncompressed size {total_uncompressed} bytes exceeds "
+                            f"limit of {MAX_UNCOMPRESSED_BYTES} bytes."
+                        ),
+                    )
+
                 if "metadata.json" not in zip_file.namelist():
                     raise HTTPException(status_code=400, detail="Invalid package: metadata.json missing.")
 
