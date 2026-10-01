@@ -58,6 +58,12 @@ DATABASE_URL="postgresql://postgres:postgres_password@localhost:5432/ecu_config"
 
 # Tuỳ chọn: Mức độ log (DEBUG, INFO, WARNING, ERROR)
 LOG_LEVEL="INFO"
+
+# Tuỳ chọn: Danh sách origin FE được phép gọi API qua browser (JSON array).
+# Mặc định chỉ cho phép http://localhost:5173. Thêm origin của máy khác trong LAN
+# khi FE chạy ở host khác, nếu không browser sẽ chặn preflight. Non-browser client
+# (curl, Postman, mobile) không bị CORS ảnh hưởng.
+CORS_ORIGINS='["http://localhost:5173","http://192.168.1.10:5173"]'
 ```
 
 ---

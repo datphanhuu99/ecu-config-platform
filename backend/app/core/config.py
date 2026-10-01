@@ -28,8 +28,8 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     # --- CORS ---
-    # Wildcard preserved for backwards compatibility; tightened in a later commit.
-    cors_origins: list[str] = Field(default_factory=lambda: ["*"])
+    # Only browser clients are affected; non-browser callers (curl, Postman) bypass CORS.
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
 
     # --- Upload / sync limits ---
     max_upload_bytes: int = 5 * 1024 * 1024
