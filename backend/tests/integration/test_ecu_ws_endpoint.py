@@ -2,6 +2,7 @@ import json
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from app.ecu.streaming.log_buffer import log_buffer
 from app.ecu.streaming.ws_broadcaster import ws_broadcaster
@@ -137,3 +138,24 @@ def test_ws_endpoint_streams_dict_parsed_data():
     assert isinstance(msg["entry"]["parsed_data"], dict)
     assert msg["entry"]["parsed_data"]["command"] == "MotorTelemetry (0x1A)"
     assert msg["entry"]["parsed_data"]["data"]["Speed"] == 1000
+
+
+def test_ws_rejects_disallowed_origin():
+    with TestClient(app) as client:
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            with client.websocket_connect(
+                "/api/v1/ecu/ws/logs",
+                headers={"origin": "http://evil.example"},
+            ) as ws:
+                ws.receive_text()
+    assert exc_info.value.code == 4403
+
+
+def test_ws_accepts_whitelisted_origin():
+    with TestClient(app) as client:
+        with client.websocket_connect(
+            "/api/v1/ecu/ws/logs",
+            headers={"origin": "http://localhost:5173"},
+        ) as ws:
+            msg = json.loads(ws.receive_text())
+    assert msg["type"] == "snapshot"
