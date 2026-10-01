@@ -31,6 +31,22 @@ def client_with_db():
     rx_registry.clear()
 
 
+def test_list_pagination_bounds(client_with_db):
+    """Validate limit/offset bounds before touching the service layer."""
+    res = client_with_db.get("/api/v1/rx-commands/")
+    assert res.status_code == 200
+    assert res.json() == []
+
+    res = client_with_db.get("/api/v1/rx-commands/?limit=10000")
+    assert res.status_code == 422
+
+    res = client_with_db.get("/api/v1/rx-commands/?limit=0")
+    assert res.status_code == 422
+
+    res = client_with_db.get("/api/v1/rx-commands/?offset=-1")
+    assert res.status_code == 422
+
+
 def test_rx_command_crud_api_lifecycle(client_with_db):
     # 1. Create a command with 4 levels
     payload = {

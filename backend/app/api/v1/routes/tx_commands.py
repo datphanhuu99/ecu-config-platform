@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlmodel import Session
 from typing import List
 from uuid import UUID
@@ -13,7 +13,11 @@ router = APIRouter()
 
 
 @router.get("/", response_model=List[TxCommandRead])
-def get_commands(offset: int = 0, limit: int = 100, db: Session = Depends(get_session)):
+def get_commands(
+    offset: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
+    db: Session = Depends(get_session),
+):
     """Retrieve a list of commands."""
     return TxCommandService.get_all(db, offset=offset, limit=limit)
 
