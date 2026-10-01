@@ -5,12 +5,14 @@ from typing import Optional
 
 import serial
 
+from app.core.config import get_settings
+
 logger = logging.getLogger(__name__)
 
 # Small reads keep the loop responsive to _stop_event without blocking on the
 # port. 100 ms is short enough for a snappy disconnect and long enough that we
 # are not busy-waiting when the ECU is quiet.
-READ_TIMEOUT_S = 0.1
+READ_TIMEOUT_S = get_settings().rx_read_timeout_s
 
 FRAME_DELIMITER = 0x00
 

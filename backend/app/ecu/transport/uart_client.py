@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import serial
 import serial.tools.list_ports
 
+from app.core.config import get_settings
 from app.ecu.streaming.log_buffer import log_buffer
 from app.ecu.transport.rx_dispatcher import RxDispatcher
 from app.ecu.transport.rx_reader import RxReader
@@ -13,7 +14,7 @@ from app.ecu.transport.rx_reader import RxReader
 logger = logging.getLogger(__name__)
 
 # Bounded so a chatty ECU cannot balloon memory; drops are surfaced by RxReader.
-RX_QUEUE_MAXSIZE = 1000
+RX_QUEUE_MAXSIZE = get_settings().rx_queue_maxsize
 
 
 class UartClient:
