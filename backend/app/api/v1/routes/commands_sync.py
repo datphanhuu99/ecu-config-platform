@@ -16,7 +16,6 @@ MAX_UPLOAD_BYTES = get_settings().max_upload_bytes
 ALLOWED_UPLOAD_CONTENT_TYPES = {
     "application/zip",
     "application/x-zip-compressed",
-    "application/octet-stream",
 }
 _UPLOAD_CHUNK = 64 * 1024
 

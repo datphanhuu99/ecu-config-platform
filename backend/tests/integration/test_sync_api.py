@@ -2,9 +2,11 @@ import io
 import zipfile
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlmodel import SQLModel, Session, create_engine
 from sqlalchemy.pool import StaticPool
+from starlette.datastructures import UploadFile
 
 from app.main import app
 from app.db.session import get_session
@@ -54,6 +56,21 @@ def test_import_rejects_non_zip_extension(client_with_db):
     )
     assert res.status_code == 400
     assert "zip" in res.json()["detail"].lower()
+
+
+def test_import_rejects_missing_filename(client_with_db):
+    upload = UploadFile(file=io.BytesIO(_make_valid_zip_bytes()), filename=None)
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as db:
+        with pytest.raises(HTTPException) as exc:
+            sync_route.import_commands(file=upload, db=db)
+    assert exc.value.status_code == 400
+    assert "zip" in exc.value.detail.lower()
 
 
 def test_import_rejects_wrong_content_type(client_with_db):
