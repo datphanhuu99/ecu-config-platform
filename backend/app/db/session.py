@@ -1,19 +1,21 @@
 import logging
-import os
 
 from sqlmodel import Session, SQLModel, create_engine
 
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://postgres:postgres_password@localhost:5432/ecu_config")
-engine = create_engine(DATABASE_URL, echo=True)
+from app.core.config import get_settings
+
+settings = get_settings()
+engine = create_engine(settings.database_url, echo=settings.sql_echo)
 
 def init_db():
     logger = logging.getLogger(__name__)
+    logger.info("Initializing database schema...")
     try:
-        logger.info("Initializing database schema...")
         SQLModel.metadata.create_all(engine)
-        logger.info("Database schema initialized successfully.")
-    except Exception as e:
-        logger.warning("Database initialization failed: %s", e)
+    except Exception:
+        logger.exception("Database initialization failed")
+        raise
+    logger.info("Database schema initialized successfully.")
 
 def get_session():
     with Session(engine) as session:

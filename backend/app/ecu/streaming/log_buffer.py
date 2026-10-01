@@ -5,9 +5,11 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Callable, List, Literal, Optional, Union, Dict, Any
 
+from app.core.config import get_settings
+
 logger = logging.getLogger(__name__)
 
-MAX_BUFFER_ENTRIES = 200
+MAX_BUFFER_ENTRIES = get_settings().log_buffer_max_entries
 
 Direction = Literal["TX", "RX"]
 

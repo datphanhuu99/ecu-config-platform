@@ -7,11 +7,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Optional, Protocol
 
+from app.core.config import get_settings
 from app.ecu.streaming.log_buffer import LogEntry
 
 logger = logging.getLogger(__name__)
 
-SEND_TIMEOUT_S = 1.0
+SEND_TIMEOUT_S = get_settings().ws_send_timeout_s
 
 
 class WsClientLike(Protocol):
