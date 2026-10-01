@@ -1,12 +1,24 @@
-from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
+import io
+
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from fastapi.responses import StreamingResponse
 from typing import Optional
 from sqlmodel import Session
 
+from app.core.config import get_settings
 from app.db.session import get_session
 from app.services.sync_service import SyncService
 
 router = APIRouter()
+
+# Module-level so tests can monkey-patch without clearing the Settings cache.
+MAX_UPLOAD_BYTES = get_settings().max_upload_bytes
+ALLOWED_UPLOAD_CONTENT_TYPES = {
+    "application/zip",
+    "application/x-zip-compressed",
+    "application/octet-stream",
+}
+_UPLOAD_CHUNK = 64 * 1024
 
 @router.get("/export")
 def export_commands(
@@ -25,9 +37,26 @@ def export_commands(
 @router.post("/import")
 def import_commands(file: UploadFile = File(...), db: Session = Depends(get_session)):
     """Import TX and RX commands from a ZIP package."""
-    if not file.filename.endswith(".zip"):
+    if not file.filename or not file.filename.lower().endswith(".zip"):
         raise HTTPException(status_code=400, detail="Only .zip files are allowed.")
+    if file.content_type and file.content_type not in ALLOWED_UPLOAD_CONTENT_TYPES:
+        raise HTTPException(status_code=400, detail="Invalid content type for ZIP upload.")
 
-    SyncService.process_import_zip(db, file.file)
+    buffer = io.BytesIO()
+    total = 0
+    while True:
+        chunk = file.file.read(_UPLOAD_CHUNK)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Upload exceeds maximum size of {MAX_UPLOAD_BYTES} bytes.",
+            )
+        buffer.write(chunk)
+    buffer.seek(0)
+
+    SyncService.process_import_zip(db, buffer)
 
     return {"success": True, "message": "Import successful."}
