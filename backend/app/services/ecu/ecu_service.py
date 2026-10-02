@@ -3,7 +3,14 @@ from typing import List
 from uuid import UUID
 
 from sqlmodel import Session
-from app.core.exceptions import EcuCommunicationError, EcuConnectionError
+from app.core.exceptions import (
+    EcuCommunicationError,
+    EcuConnectionError,
+    EcuNotConnectedError,
+    UartConnectError,
+    UartError,
+    UartNotConnectedError,
+)
 from app.schemas.ecu import EcuStatusResponse, EcuPortsResponse, EcuStatusData, EcuPayloadSendRequest, EcuLogEntry
 from app.ecu_communication.transport.uart_client import uart_manager
 from app.ecu_communication.streaming.log_buffer import log_buffer
@@ -20,7 +27,8 @@ class EcuService:
         try:
             ports = uart_manager.get_ports()
             return EcuPortsResponse(success=True, ports=ports)
-        except Exception as e:
+        except UartError as e:
+            logger.exception("Failed to list serial ports")
             raise EcuCommunicationError(str(e)) from e
 
     @staticmethod
@@ -34,15 +42,16 @@ class EcuService:
         try:
             uart_manager.connect(port, baudrate)
             return {"success": True, "message": "Connected successfully"}
-        except Exception as e:
-            raise EcuConnectionError(f"Connection failed: {str(e)}") from e
+        except UartConnectError as e:
+            raise EcuConnectionError(f"Connection failed: {e}") from e
 
     @staticmethod
     def disconnect() -> dict:
         try:
             uart_manager.disconnect()
             return {"success": True, "message": "Disconnected successfully"}
-        except Exception as e:
+        except UartError as e:
+            logger.exception("Failed to disconnect UART")
             raise EcuCommunicationError(str(e)) from e
 
     @staticmethod
@@ -67,7 +76,9 @@ class EcuService:
 
         try:
             uart_manager.send_frame(final_frame)
-        except Exception as e:
+        except UartNotConnectedError as e:
+            raise EcuNotConnectedError(str(e)) from e
+        except UartError as e:
             raise EcuCommunicationError(f"Failed to send via UART: {e}") from e
 
         raw_cmd_bytes = bytearray()

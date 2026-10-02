@@ -8,6 +8,12 @@ import serial.tools.list_ports
 
 from app.core.config import get_settings
 from app.ecu_communication.streaming.log_buffer import log_buffer
+from app.core.exceptions import (
+    UartConnectError,
+    UartError,
+    UartNotConnectedError,
+    UartWriteError,
+)
 from app.ecu_communication.transport.rx_dispatcher import RxDispatcher
 from app.ecu_communication.transport.rx_reader import RxReader
 
@@ -33,8 +39,10 @@ class UartClient:
 
     def get_ports(self):
         """Get list of available COM ports"""
-        ports = serial.tools.list_ports.comports()
-        return [port.device for port in ports]
+        try:
+            return [port.device for port in serial.tools.list_ports.comports()]
+        except (serial.SerialException, OSError) as e:
+            raise UartError(f"Failed to list serial ports: {e}") from e
 
     def connect(self, port: str, baudrate: int):
         with self._writer_lock:
@@ -51,11 +59,11 @@ class UartClient:
                 self.baudrate = baudrate
                 self.last_updated = datetime.now(timezone.utc)
                 logger.info("Connected to %s at %d baud.", port, baudrate)
-            except Exception as e:
+            except (serial.SerialException, OSError) as e:
                 self.error_count += 1
                 self.last_updated = datetime.now(timezone.utc)
-                logger.error("Failed to connect to %s: %s", port, e)
-                raise e
+                logger.exception("Failed to connect to %s", port)
+                raise UartConnectError(str(e)) from e
 
             self._start_rx_pipeline()
 
@@ -83,16 +91,16 @@ class UartClient:
     def send_frame(self, data: bytes):
         with self._writer_lock:
             if not self.serial_conn or not self.serial_conn.is_open:
-                raise Exception("UART port is not connected.")
+                raise UartNotConnectedError("UART port is not connected.")
             try:
                 self.serial_conn.write(data)
                 self.serial_conn.flush()
                 logger.debug("Sent %d bytes: %s", len(data), data.hex().upper())
-            except Exception as e:
+            except (serial.SerialException, OSError) as e:
                 self.error_count += 1
                 self.last_updated = datetime.now(timezone.utc)
-                logger.error("Error sending frame: %s", e)
-                raise e
+                logger.exception("Error sending frame")
+                raise UartWriteError(str(e)) from e
 
     def _start_rx_pipeline(self) -> None:
         self._rx_dispatcher.start()
