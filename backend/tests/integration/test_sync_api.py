@@ -1,4 +1,5 @@
 import io
+import json
 import zipfile
 
 import pytest
@@ -46,6 +47,33 @@ def _make_valid_zip_bytes() -> bytes:
             "metadata.json",
             '{"version":"1.0","package_type":"ecu_commands_sync","manifest":{"tx_commands":[],"rx_commands":[]}}',
         )
+    return buf.getvalue()
+
+
+def _make_import_zip_bytes(*, tx_commands=None, rx_commands=None) -> bytes:
+    tx_commands = tx_commands or []
+    rx_commands = rx_commands or []
+
+    metadata = {
+        "version": "1.0",
+        "package_type": "ecu_commands_sync",
+        "manifest": {"tx_commands": [], "rx_commands": []},
+    }
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for idx, command in enumerate(tx_commands, start=1):
+            path = f"tx-command-data/{idx}.json"
+            zf.writestr(path, json.dumps(command))
+            metadata["manifest"]["tx_commands"].append(path)
+
+        for idx, command in enumerate(rx_commands, start=1):
+            path = f"rx-command-data/{idx}.json"
+            zf.writestr(path, json.dumps(command))
+            metadata["manifest"]["rx_commands"].append(path)
+
+        zf.writestr("metadata.json", json.dumps(metadata))
+
     return buf.getvalue()
 
 
@@ -115,3 +143,68 @@ def test_import_rejects_zip_bomb(client_with_db, monkeypatch):
     )
     assert res.status_code == 400
     assert "uncompressed" in res.json()["detail"].lower()
+
+
+def test_import_rejects_missing_tx_command_id(client_with_db):
+    payload = {
+        "opcode": 1,
+        "name": "NoIdTx",
+        "description": "missing id",
+        "payloads": [],
+    }
+
+    res = client_with_db.post(
+        "/api/v1/sync/import",
+        files={"file": ("payload.zip", _make_import_zip_bytes(tx_commands=[payload]), "application/zip")},
+    )
+
+    assert res.status_code == 400
+    assert "missing required field 'id'" in res.json()["detail"].lower()
+
+
+def test_import_rejects_invalid_rx_command_id_uuid(client_with_db):
+    payload = {
+        "id": "not-a-uuid",
+        "opcode": 0x1A,
+        "name": "BadIdRx",
+        "description": "invalid uuid",
+        "payloads": [],
+    }
+
+    res = client_with_db.post(
+        "/api/v1/sync/import",
+        files={"file": ("payload.zip", _make_import_zip_bytes(rx_commands=[payload]), "application/zip")},
+    )
+
+    assert res.status_code == 400
+    assert "invalid uuid" in res.json()["detail"].lower()
+
+
+def test_import_rejects_tx_conflict_id(client_with_db):
+    existing = client_with_db.post(
+        "/api/v1/tx-commands/",
+        json={
+            "opcode": 0x10,
+            "name": "ExistingTx",
+            "description": "already in db",
+            "payloads": [],
+        },
+    )
+    assert existing.status_code == 201
+    existing_id = existing.json()["id"]
+
+    import_payload = {
+        "id": existing_id,
+        "opcode": 0x11,
+        "name": "IncomingTx",
+        "description": "should conflict",
+        "payloads": [],
+    }
+
+    res = client_with_db.post(
+        "/api/v1/sync/import",
+        files={"file": ("payload.zip", _make_import_zip_bytes(tx_commands=[import_payload]), "application/zip")},
+    )
+
+    assert res.status_code == 409
+    assert str(existing_id) in res.json()["detail"]

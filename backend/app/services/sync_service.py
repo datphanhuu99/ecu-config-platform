@@ -4,6 +4,7 @@ import json
 from datetime import datetime, timezone
 from typing import Optional, List
 from uuid import UUID
+from pydantic import ValidationError
 from sqlmodel import Session
 from fastapi import HTTPException, status
 
@@ -13,6 +14,8 @@ from app.services.rx_command_service import RxCommandService
 from app.repositories import tx_command_repo, rx_command_repo
 from app.schemas.tx_command import TxCommandCreateWithPayloads, TxCommandReadWithPayloads
 from app.schemas.rx_command import RxCommandCreate, RxCommandRead
+from app.validators.tx_command_validator import TxCommandValidator
+from app.validators.rx_command_validator import RxCommandValidator
 from app.ecu.protocol.rx_registry import rx_registry
 
 # Module-level so tests can monkey-patch without clearing the Settings cache.
@@ -79,6 +82,22 @@ class SyncService:
         return zip_buffer
 
     @staticmethod
+    def _extract_required_id(data: dict, path: str, kind: str) -> UUID:
+        raw_id = data.get("id")
+        if raw_id is None:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Missing required field 'id' in {kind} entry: {path}",
+            )
+        try:
+            return UUID(str(raw_id))
+        except (ValueError, TypeError):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid UUID in {kind} entry {path}: {raw_id}",
+            )
+
+    @staticmethod
     def process_import_zip(db: Session, zip_file_obj):
         try:
             with zipfile.ZipFile(zip_file_obj, "r") as zip_file:
@@ -115,8 +134,10 @@ class SyncService:
                         raise HTTPException(status_code=400, detail=f"Missing file declared in manifest: {path}")
                     file_bytes = zip_file.read(path)
                     data = json.loads(file_bytes.decode("utf-8"))
-                    incoming_tx_ids.append(UUID(data["id"]))
-                    parsed_tx_commands.append(data)
+                    command_id = SyncService._extract_required_id(data, path, "TX")
+                    parsed_tx = TxCommandCreateWithPayloads.model_validate(data)
+                    incoming_tx_ids.append(command_id)
+                    parsed_tx_commands.append((command_id, parsed_tx))
 
                 if incoming_tx_ids:
                     existing_tx = tx_command_repo.get_existing_tx_ids(db, incoming_tx_ids)
@@ -130,32 +151,32 @@ class SyncService:
                         raise HTTPException(status_code=400, detail=f"Missing file declared in manifest: {path}")
                     file_bytes = zip_file.read(path)
                     data = json.loads(file_bytes.decode("utf-8"))
-                    incoming_rx_ids.append(UUID(data["id"]))
-                    parsed_rx_commands.append(data)
+                    command_id = SyncService._extract_required_id(data, path, "RX")
+                    parsed_rx = RxCommandCreate.model_validate(data)
+                    incoming_rx_ids.append(command_id)
+                    parsed_rx_commands.append((command_id, parsed_rx))
 
                 if incoming_rx_ids:
                     existing_rx = rx_command_repo.get_existing_rx_ids(db, incoming_rx_ids)
                     if existing_rx:
                         raise HTTPException(status_code=409, detail=f"RX Command conflict: {existing_rx[0]} already exists.")
 
-                # Validate schema and business rules
-                from app.validators.tx_command_validator import TxCommandValidator
-                from app.validators.rx_command_validator import RxCommandValidator
-
                 tx_bulk_data = []
-                for data in parsed_tx_commands:
-                    parsed_tx = TxCommandCreateWithPayloads(**data)
+                for command_id, parsed_tx in parsed_tx_commands:
                     TxCommandValidator.validate_unique_payload_names(parsed_tx.payloads)
                     TxCommandValidator.validate_payload_options(parsed_tx.payloads)
-                    payloads_data = data.pop("payloads", [])
-                    tx_bulk_data.append((data, payloads_data))
+                    command_data = parsed_tx.model_dump(exclude={"payloads"}, mode="python")
+                    command_data["id"] = command_id
+                    payloads_data = parsed_tx.model_dump(mode="python").get("payloads", [])
+                    tx_bulk_data.append((command_data, payloads_data))
 
                 rx_bulk_data = []
-                for data in parsed_rx_commands:
-                    parsed_rx = RxCommandCreate(**data)
+                for command_id, parsed_rx in parsed_rx_commands:
                     RxCommandValidator.validate_command(parsed_rx)
-                    payloads_data = data.pop("payloads", [])
-                    rx_bulk_data.append((data, payloads_data))
+                    command_data = parsed_rx.model_dump(exclude={"payloads"}, mode="python")
+                    command_data["id"] = command_id
+                    payloads_data = parsed_rx.model_dump(mode="python").get("payloads", [])
+                    rx_bulk_data.append((command_data, payloads_data))
 
                 # If no conflicts, proceed to bulk insert
                 if tx_bulk_data:
@@ -181,3 +202,5 @@ class SyncService:
             raise HTTPException(status_code=400, detail="Invalid zip file.")
         except json.JSONDecodeError:
             raise HTTPException(status_code=400, detail="Invalid JSON in zip package.")
+        except ValidationError as e:
+            raise HTTPException(status_code=400, detail=f"Invalid command schema: {e.errors()}")
