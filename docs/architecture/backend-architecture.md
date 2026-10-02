@@ -23,10 +23,10 @@ flowchart TD
     UI -- "WebSocket" --> API
 
     subgraph BE["Backend process (Uvicorn workers=1)"]
-        API["API layer<br/>REST: /tx-commands, /rx-commands, /ecu/*<br/>WS: /ecu/ws/logs"]
-        SVC["Service layer<br/>TxCommandService, RxCommandService, EcuService"]
+        API["API layer<br/>REST: /tx-commands, /rx-commands, /ecu/*, /sync/*<br/>WS: /ecu/ws/logs"]
+        SVC["Service layer<br/>services/commands (Tx/Rx), services/ecu (EcuService), services/sync (SyncService)"]
         REPO["Repository layer<br/>tx_command_repo, rx_command_repo"]
-        subgraph ECU_DOM["ECU domain (infra)"]
+        subgraph ECU_DOM["ecu_communication (infra)"]
             TR["transport/<br/>UartClient + RxReader + RxDispatcher"]
             ST["streaming/<br/>log_buffer (ring 200) + ws_broadcaster"]
             PR["protocol/<br/>COBS + CRC16 + frame builder/parser<br/>+ rx_registry + rx_payload_parser"]
@@ -69,10 +69,10 @@ sequenceDiagram
     R->>S: create(payload)
     S->>V: validate_unique_payload_names + validate_payload_options
     V-->>S: OK
-    S->>Repo: create_tx_command_full(command, payloads)
+    S->>Repo: save_tx_command(build_tx_command(command, payloads))
     Repo->>DB: INSERT tx_command + tx_payload + tx_payload_option
     DB-->>Repo: rows
-    Repo-->>S: TxCommand (with nested rows)
+    Repo-->>S: get_tx_command_by_id (nested rows eager-loaded)
     S-->>R: 201 Created
     R-->>FE: JSON
 ```
@@ -95,10 +95,10 @@ sequenceDiagram
     R->>S: create(payload)
     S->>V: validate_command(payload)
     V-->>S: OK
-    S->>Repo: create_rx_command_full(...)
+    S->>Repo: save_rx_command(build_rx_command(command, payloads))
     Repo->>DB: INSERT rx_command + payloads + options + bits
     DB-->>Repo: rows
-    Repo-->>S: RxCommand (4 levels loaded)
+    Repo-->>S: get_rx_command_by_id (4 levels loaded)
     S->>Reg: sync_command(RxCommand)  (updates RAM map)
     S-->>R: 201 Created
     R-->>FE: JSON
@@ -226,6 +226,17 @@ sequenceDiagram
 ```
 
 ## 4. Error Handling & Retry Rules
+- **Lỗi nghiệp vụ tập trung:** validator và service raise exception trong `app/core/exceptions.py`, không import FastAPI. Handler duy nhất `domain_error_handler` trong `app/main.py` đổi sang HTTP với body `{"detail": ...}`:
+
+  | Exception | HTTP |
+  |---|---|
+  | `NotFoundError` | 404 |
+  | `ConflictError` (gồm `EcuNotConnectedError`) | 409 |
+  | `DomainValidationError`, `EcuConnectionError` | 400 |
+  | `InvalidConfigurationError`, `EcuCommunicationError` | 500 |
+
+  Route vẫn có thể raise `HTTPException` cho lỗi thuần HTTP (định dạng/kích thước file upload). Input sai schema Pydantic trả `422` theo mặc định của FastAPI.
+- **Lỗi UART:** `UartClient` raise `UartConnectError`, `UartNotConnectedError`, `UartWriteError` (cùng gốc `UartError`, định nghĩa trong `core/exceptions.py`, không kế thừa `DomainError`) kèm stack trace trong log. `EcuService` dịch sang lỗi nghiệp vụ; exception không lường trước không bị nuốt.
 - **Queue Overflow:** Queue có `maxsize=1000`. Nếu ECU bắn dữ liệu quá nhanh, RXDispatcher xử lý không kịp, RxReader sẽ drop frame (lỗi không chặn thread đọc).
 - **Client treo WebSocket:** Nếu UI ngắt kết nối không sạch, WebSocket broadcaster áp dụng timeout `asyncio.wait_for`. Nếu không gửi được trong vòng 1s, socket đó bị drop silently để không nghẽn các clients khác.
 - **N+1 Prevention:** Các thao tác truy vấn CSDL 4 cấp độ đều dùng `selectinload` để xử lý eager load.

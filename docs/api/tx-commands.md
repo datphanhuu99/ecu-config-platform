@@ -13,5 +13,11 @@ Quản lý schema của các lệnh truyền.
 
 ### Điều khiển gửi (Triggers)
 - **POST /api/v1/ecu/{id}/send**: Kích hoạt gửi một bản tin theo cấu hình TX Command xuống ECU.
-  - **Payload**: Gồm các giá trị động cho từng trường tương ứng với cấu hình của lệnh TX đó.
-  - **Response 200**: Trả về raw frame byte (hex) đã đóng gói và gửi.
+  - **Payload**: Gồm các giá trị động cho từng trường tương ứng với cấu hình của lệnh TX đó. Giá trị là số nguyên thập phân không dấu (không chấp nhận `0x..`).
+  - **Response 200**: `{ "success": true, "message": "Command sent", "frame_hex": "..." }` với `frame_hex` là raw frame (hex) đã đóng gói và gửi.
+  - **400**: Thiếu giá trị, giá trị không hợp lệ hoặc vượt phạm vi của trường.
+  - **409**: Chưa kết nối UART. **500**: Ghi xuống cổng lỗi.
+
+### Quy tắc validate
+- Tên payload và tên option duy nhất trong phạm vi cha, không phân biệt hoa thường và bỏ khoảng trắng hai đầu.
+- Giá trị của option và giá trị mặc định (INPUT) là số nguyên thập phân không dấu, nằm trong `0 .. 2^(8*size) - 1`.

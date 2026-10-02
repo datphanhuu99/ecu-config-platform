@@ -159,7 +159,7 @@ Mọi FK đều `ON DELETE CASCADE` ở cả hai tầng:
 
 Xóa một `tx_command` kéo theo toàn bộ payload và option; xóa một `rx_command` kéo theo cả 3 tầng con.
 
-Luồng `PUT` không dựa vào cascade mà **diff tường minh theo `id`**: payload nào có `id` trong request thì update, không có `id` thì tạo mới, còn row đang tồn tại trong DB mà request không nhắc tới sẽ bị `db.delete()` (xem `update_rx_command_full` trong [rx_command_repo.py](../../backend/app/repositories/rx_command_repo.py)). Hệ quả với client: `PUT` là **replace, không phải merge** — gửi thiếu một payload đang có nghĩa là xóa nó, và gửi payload không kèm `id` sẽ tạo row mới với UUID khác thay vì sửa row cũ.
+Luồng `PUT` không dựa vào cascade mà **diff tường minh theo `id`**: payload nào có `id` trong request thì update, không có `id` thì tạo mới, còn row đang tồn tại trong DB mà request không nhắc tới sẽ bị gỡ khỏi collection và xóa nhờ cascade `delete-orphan` (xem `apply_rx_update` và `sync_children` trong [command_tree_builder.py](../../backend/app/services/commands/command_tree_builder.py) và [nested_sync.py](../../backend/app/utils/nested_sync.py)). Hệ quả với client: `PUT` là **replace, không phải merge** — gửi thiếu một payload đang có nghĩa là xóa nó, và gửi payload không kèm `id` sẽ tạo row mới với UUID khác thay vì sửa row cũ.
 
 ## 7. Tạo và thay đổi schema
 

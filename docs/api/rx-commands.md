@@ -10,3 +10,7 @@ Quản lý schema dùng để decode cho các telemetry frames từ ECU.
 - **POST /api/v1/rx-commands**: Tạo schema mới. Các thông tin cấu hình sẽ tự động được đồng bộ vào `RxRegistry` in-memory.
 - **PUT /api/v1/rx-commands/{id}**: Cập nhật schema đang có.
 - **DELETE /api/v1/rx-commands/{id}**: Xóa cấu hình lệnh nhận. Trả `204 No Content` (không có body).
+
+### Quy tắc dữ liệu
+- `payloads[].type` chỉ nhận `INPUT` hoặc `SELECT` (chữ hoa). Giá trị khác, kể cả `input`, bị từ chối với `422`.
+- Tên payload, option, bit duy nhất trong phạm vi cha, không phân biệt hoa thường.
