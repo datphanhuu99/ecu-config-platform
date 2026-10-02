@@ -11,6 +11,7 @@ from fastapi import HTTPException, status
 from app.core.config import get_settings
 from app.services.tx_command_service import TxCommandService
 from app.services.rx_command_service import RxCommandService
+from app.services._command_tree import build_rx_command, build_tx_command
 from app.repositories import tx_command_repo, rx_command_repo
 from app.schemas.tx_command import TxCommandCreateWithPayloads, TxCommandReadWithPayloads
 from app.schemas.rx_command import RxCommandCreate, RxCommandRead
@@ -180,11 +181,14 @@ class SyncService:
 
                 # If no conflicts, proceed to bulk insert
                 if tx_bulk_data:
-                    tx_command_repo.create_tx_commands_bulk(db, tx_bulk_data)
+                    tx_command_repo.add_tx_commands(
+                        db, [build_tx_command(cmd, payloads) for cmd, payloads in tx_bulk_data]
+                    )
 
                 created_rx = []
                 if rx_bulk_data:
-                    created_rx = rx_command_repo.create_rx_commands_bulk(db, rx_bulk_data)
+                    created_rx = [build_rx_command(cmd, payloads) for cmd, payloads in rx_bulk_data]
+                    rx_command_repo.add_rx_commands(db, created_rx)
 
                 # Capture IDs before commit to avoid detaching issues
                 created_rx_ids = [cmd.id for cmd in created_rx]

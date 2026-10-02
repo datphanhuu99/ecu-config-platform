@@ -5,6 +5,14 @@ from sqlmodel import SQLModel, Session, create_engine
 from sqlalchemy.pool import StaticPool
 
 from app.repositories import tx_command_repo
+from app.services._command_tree import apply_tx_update, build_tx_command
+
+
+def _update_tx(db, command_id, command_data, payloads_data):
+    command = tx_command_repo.get_tx_command_by_id(db, command_id)
+    apply_tx_update(command, command_data, payloads_data)
+    tx_command_repo.save_tx_command(db, command)
+    return tx_command_repo.get_tx_command_by_id(db, command_id)
 
 
 @pytest.fixture
@@ -20,8 +28,7 @@ def db_session():
 
 
 def _create(db):
-    return tx_command_repo.create_tx_command_full(
-        db,
+    command = build_tx_command(
         {"opcode": 1, "name": "Cmd", "description": "d"},
         [
             {
@@ -31,6 +38,8 @@ def _create(db):
             {"name": "Speed", "type": "INPUT", "size": 1, "sequence": 2, "options": []},
         ],
     )
+    tx_command_repo.save_tx_command(db, command)
+    return tx_command_repo.get_tx_command_by_id(db, command.id)
 
 
 def _payload_dict(payload, **overrides):
@@ -58,7 +67,7 @@ def test_update_keeps_ids_updates_deletes_and_creates(db_session):
     ]
     snapshot = copy.deepcopy(incoming)
 
-    updated = tx_command_repo.update_tx_command_full(
+    updated = _update_tx(
         db_session, created.id, {"name": "Cmd2"}, incoming
     )
 
@@ -77,7 +86,7 @@ def test_update_accepts_string_ids(db_session):
     created = _create(db_session)
     mode = next(p for p in created.payloads if p.name == "Mode")
 
-    updated = tx_command_repo.update_tx_command_full(
+    updated = _update_tx(
         db_session, created.id, {}, [_payload_dict(mode, id=str(mode.id), name="Renamed", options=[])]
     )
 
