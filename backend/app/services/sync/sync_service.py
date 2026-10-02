@@ -86,13 +86,11 @@ class SyncService:
     def _extract_required_id(data: dict, path: str, kind: str) -> UUID:
         raw_id = data.get("id")
         if raw_id is None:
-            raise DomainValidationError(f"Missing required field 'id' in {kind} entry: {path}",
-            )
+            raise DomainValidationError(f"Missing required field 'id' in {kind} entry: {path}")
         try:
             return UUID(str(raw_id))
         except (ValueError, TypeError):
-            raise DomainValidationError(f"Invalid UUID in {kind} entry {path}: {raw_id}",
-            )
+            raise DomainValidationError(f"Invalid UUID in {kind} entry {path}: {raw_id}")
 
     @staticmethod
     def process_import_zip(db: Session, zip_file_obj):
@@ -102,10 +100,9 @@ class SyncService:
                 # fully decompresses an entry into RAM.
                 total_uncompressed = sum(info.file_size for info in zip_file.infolist())
                 if total_uncompressed > MAX_UNCOMPRESSED_BYTES:
-                    raise DomainValidationError((
-                            f"Uncompressed size {total_uncompressed} bytes exceeds "
-                            f"limit of {MAX_UNCOMPRESSED_BYTES} bytes."
-                        ),
+                    raise DomainValidationError(
+                        f"Uncompressed size {total_uncompressed} bytes exceeds "
+                        f"limit of {MAX_UNCOMPRESSED_BYTES} bytes."
                     )
 
                 if "metadata.json" not in zip_file.namelist():
