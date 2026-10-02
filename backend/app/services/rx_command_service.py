@@ -5,7 +5,8 @@ from sqlmodel import Session
 
 from app.models.rx_command import RxCommand
 from app.repositories import rx_command_repo
-from app.services._command_tree import apply_rx_update, build_rx_command, split_command_payload
+from app.services._command_tree import apply_rx_update, build_rx_command
+from app.utils.orm_tree import split_command_payload
 from app.schemas.rx_command import RxCommandCreate
 from app.validators.rx_command_validator import RxCommandValidator
 from app.ecu.protocol.rx_registry import rx_registry
