@@ -1,5 +1,5 @@
 import pytest
-from fastapi import HTTPException
+from app.core.exceptions import DomainValidationError
 from app.models.tx_command import TxPayloadType
 from app.schemas.tx_command import TxPayloadCreate, TxPayloadOptionCreate
 from app.validators.tx_command_validator import TxCommandValidator
@@ -24,7 +24,7 @@ def test_validate_payload_options_allows_duplicate_values():
 
 
 def test_validate_payload_options_rejects_duplicate_names():
-    """Verify that options with duplicate names in the same payload raise HTTPException."""
+    """Verify that options with duplicate names in the same payload raise DomainValidationError."""
     payloads = [
         TxPayloadCreate(
             name="Mode",
@@ -36,14 +36,13 @@ def test_validate_payload_options_rejects_duplicate_names():
             ]
         )
     ]
-    with pytest.raises(HTTPException) as exc_info:
+    with pytest.raises(DomainValidationError) as exc_info:
         TxCommandValidator.validate_payload_options(payloads)
-    assert exc_info.value.status_code == 400
-    assert "Duplicate option name" in exc_info.value.detail
+    assert "Duplicate option name" in exc_info.value.message
 
 
 def test_validate_payload_options_rejects_empty_name():
-    """Verify that options with empty names raise HTTPException."""
+    """Verify that options with empty names raise DomainValidationError."""
     payloads = [
         TxPayloadCreate(
             name="Mode",
@@ -54,14 +53,13 @@ def test_validate_payload_options_rejects_empty_name():
             ]
         )
     ]
-    with pytest.raises(HTTPException) as exc_info:
+    with pytest.raises(DomainValidationError) as exc_info:
         TxCommandValidator.validate_payload_options(payloads)
-    assert exc_info.value.status_code == 400
-    assert "cannot be empty" in exc_info.value.detail
+    assert "cannot be empty" in exc_info.value.message
 
 
 def test_validate_payload_options_rejects_out_of_range_value():
-    """Verify that option values exceeding size limit raise HTTPException."""
+    """Verify that option values exceeding size limit raise DomainValidationError."""
     payloads = [
         TxPayloadCreate(
             name="ByteField",
@@ -73,7 +71,6 @@ def test_validate_payload_options_rejects_out_of_range_value():
             ]
         )
     ]
-    with pytest.raises(HTTPException) as exc_info:
+    with pytest.raises(DomainValidationError) as exc_info:
         TxCommandValidator.validate_payload_options(payloads)
-    assert exc_info.value.status_code == 400
-    assert "Must be an unsigned integer" in exc_info.value.detail
+    assert "Must be an unsigned integer" in exc_info.value.message

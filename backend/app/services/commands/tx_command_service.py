@@ -1,4 +1,4 @@
-from fastapi import HTTPException, status
+from app.core.exceptions import NotFoundError
 from sqlmodel import Session
 from typing import List
 from uuid import UUID
@@ -27,7 +27,7 @@ class TxCommandService:
         """Retrieve a specific command with its nested structure."""
         command = tx_command_repo.get_tx_command_by_id(db, id)
         if not command:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Command not found")
+            raise NotFoundError("Command not found")
         return command
 
     @staticmethod
@@ -45,7 +45,7 @@ class TxCommandService:
         """Update a command and sync its nested data."""
         command = tx_command_repo.get_tx_command_by_id(db, id)
         if not command:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Command not found")
+            raise NotFoundError("Command not found")
 
         TxCommandValidator.validate_unique_payload_names(payload.payloads)
         TxCommandValidator.validate_payload_options(payload.payloads)
@@ -59,4 +59,4 @@ class TxCommandService:
         """Delete a command from the system."""
         success = tx_command_repo.delete_tx_command(db, id)
         if not success:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Command not found")
+            raise NotFoundError("Command not found")

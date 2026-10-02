@@ -6,7 +6,7 @@ from typing import Optional
 from uuid import UUID
 from pydantic import ValidationError
 from sqlmodel import Session
-from fastapi import HTTPException
+from app.core.exceptions import ConflictError, DomainValidationError
 
 from app.core.config import get_settings
 from app.services.commands.tx_command_service import TxCommandService
@@ -86,16 +86,12 @@ class SyncService:
     def _extract_required_id(data: dict, path: str, kind: str) -> UUID:
         raw_id = data.get("id")
         if raw_id is None:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Missing required field 'id' in {kind} entry: {path}",
+            raise DomainValidationError(f"Missing required field 'id' in {kind} entry: {path}",
             )
         try:
             return UUID(str(raw_id))
         except (ValueError, TypeError):
-            raise HTTPException(
-                status_code=400,
-                detail=f"Invalid UUID in {kind} entry {path}: {raw_id}",
+            raise DomainValidationError(f"Invalid UUID in {kind} entry {path}: {raw_id}",
             )
 
     @staticmethod
@@ -106,22 +102,20 @@ class SyncService:
                 # fully decompresses an entry into RAM.
                 total_uncompressed = sum(info.file_size for info in zip_file.infolist())
                 if total_uncompressed > MAX_UNCOMPRESSED_BYTES:
-                    raise HTTPException(
-                        status_code=400,
-                        detail=(
+                    raise DomainValidationError((
                             f"Uncompressed size {total_uncompressed} bytes exceeds "
                             f"limit of {MAX_UNCOMPRESSED_BYTES} bytes."
                         ),
                     )
 
                 if "metadata.json" not in zip_file.namelist():
-                    raise HTTPException(status_code=400, detail="Invalid package: metadata.json missing.")
+                    raise DomainValidationError("Invalid package: metadata.json missing.")
 
                 metadata_bytes = zip_file.read("metadata.json")
                 metadata = json.loads(metadata_bytes.decode("utf-8"))
 
                 if metadata.get("package_type") != "ecu_commands_sync":
-                    raise HTTPException(status_code=400, detail="Invalid package type.")
+                    raise DomainValidationError("Invalid package type.")
 
                 manifest = metadata.get("manifest", {})
                 tx_paths = manifest.get("tx_commands", [])
@@ -132,7 +126,7 @@ class SyncService:
                 incoming_tx_ids = []
                 for path in tx_paths:
                     if path not in zip_file.namelist():
-                        raise HTTPException(status_code=400, detail=f"Missing file declared in manifest: {path}")
+                        raise DomainValidationError(f"Missing file declared in manifest: {path}")
                     file_bytes = zip_file.read(path)
                     data = json.loads(file_bytes.decode("utf-8"))
                     command_id = SyncService._extract_required_id(data, path, "TX")
@@ -143,13 +137,13 @@ class SyncService:
                 if incoming_tx_ids:
                     existing_tx = tx_command_repo.get_existing_tx_ids(db, incoming_tx_ids)
                     if existing_tx:
-                        raise HTTPException(status_code=409, detail=f"TX Command conflict: {existing_tx[0]} already exists.")
+                        raise ConflictError(f"TX Command conflict: {existing_tx[0]} already exists.")
 
                 parsed_rx_commands = []
                 incoming_rx_ids = []
                 for path in rx_paths:
                     if path not in zip_file.namelist():
-                        raise HTTPException(status_code=400, detail=f"Missing file declared in manifest: {path}")
+                        raise DomainValidationError(f"Missing file declared in manifest: {path}")
                     file_bytes = zip_file.read(path)
                     data = json.loads(file_bytes.decode("utf-8"))
                     command_id = SyncService._extract_required_id(data, path, "RX")
@@ -160,7 +154,7 @@ class SyncService:
                 if incoming_rx_ids:
                     existing_rx = rx_command_repo.get_existing_rx_ids(db, incoming_rx_ids)
                     if existing_rx:
-                        raise HTTPException(status_code=409, detail=f"RX Command conflict: {existing_rx[0]} already exists.")
+                        raise ConflictError(f"RX Command conflict: {existing_rx[0]} already exists.")
 
                 tx_bulk_data = []
                 for command_id, parsed_tx in parsed_tx_commands:
@@ -203,8 +197,8 @@ class SyncService:
                         rx_registry.sync_command(rx_cmd)
 
         except zipfile.BadZipFile:
-            raise HTTPException(status_code=400, detail="Invalid zip file.")
+            raise DomainValidationError("Invalid zip file.")
         except json.JSONDecodeError:
-            raise HTTPException(status_code=400, detail="Invalid JSON in zip package.")
+            raise DomainValidationError("Invalid JSON in zip package.")
         except ValidationError as e:
-            raise HTTPException(status_code=400, detail=f"Invalid command schema: {e.errors()}")
+            raise DomainValidationError(f"Invalid command schema: {e.errors()}")

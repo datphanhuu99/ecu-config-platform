@@ -1,6 +1,6 @@
 from typing import List
 from uuid import UUID
-from fastapi import HTTPException, status
+from app.core.exceptions import NotFoundError
 from sqlmodel import Session
 
 from app.models.rx_command import RxCommand
@@ -28,7 +28,7 @@ class RxCommandService:
         """Retrieve a specific RX command with its full 4-level nested structure."""
         command = rx_command_repo.get_rx_command_by_id(db, id)
         if not command:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="RX Command not found")
+            raise NotFoundError("RX Command not found")
         return command
 
     @staticmethod
@@ -47,7 +47,7 @@ class RxCommandService:
         """Update an RX command and sync its 4-level nested data."""
         command = rx_command_repo.get_rx_command_by_id(db, id)
         if not command:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="RX Command not found")
+            raise NotFoundError("RX Command not found")
 
         RxCommandValidator.validate_command(payload)
 
@@ -63,5 +63,5 @@ class RxCommandService:
         """Delete an RX command and remove it from in-memory cache."""
         success = rx_command_repo.delete_rx_command(db, id)
         if not success:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="RX Command not found")
+            raise NotFoundError("RX Command not found")
         rx_registry.remove_command(id)

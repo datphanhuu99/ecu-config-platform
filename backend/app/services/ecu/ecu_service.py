@@ -2,8 +2,8 @@ import logging
 from typing import List
 from uuid import UUID
 
-from fastapi import HTTPException, status
 from sqlmodel import Session
+from app.core.exceptions import EcuCommunicationError, EcuConnectionError
 from app.schemas.ecu import EcuStatusResponse, EcuPortsResponse, EcuStatusData, EcuPayloadSendRequest, EcuLogEntry
 from app.ecu_communication.transport.uart_client import uart_manager
 from app.ecu_communication.streaming.log_buffer import log_buffer
@@ -21,7 +21,7 @@ class EcuService:
             ports = uart_manager.get_ports()
             return EcuPortsResponse(success=True, ports=ports)
         except Exception as e:
-            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+            raise EcuCommunicationError(str(e)) from e
 
     @staticmethod
     def get_status() -> EcuStatusResponse:
@@ -35,7 +35,7 @@ class EcuService:
             uart_manager.connect(port, baudrate)
             return {"success": True, "message": "Connected successfully"}
         except Exception as e:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Connection failed: {str(e)}")
+            raise EcuConnectionError(f"Connection failed: {str(e)}") from e
 
     @staticmethod
     def disconnect() -> dict:
@@ -43,7 +43,7 @@ class EcuService:
             uart_manager.disconnect()
             return {"success": True, "message": "Disconnected successfully"}
         except Exception as e:
-            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+            raise EcuCommunicationError(str(e)) from e
 
     @staticmethod
     def send_command_to_ecu(db: Session, id: UUID, request: EcuPayloadSendRequest) -> dict:
@@ -68,7 +68,7 @@ class EcuService:
         try:
             uart_manager.send_frame(final_frame)
         except Exception as e:
-            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Failed to send via UART: {e}")
+            raise EcuCommunicationError(f"Failed to send via UART: {e}") from e
 
         raw_cmd_bytes = bytearray()
         raw_cmd_bytes.extend(opcode.to_bytes(1, byteorder='big'))
