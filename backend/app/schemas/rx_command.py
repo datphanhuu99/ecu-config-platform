@@ -2,6 +2,8 @@ from typing import List, Optional
 from pydantic import BaseModel, Field
 from uuid import UUID
 
+from app.models.rx_command import RxPayloadType
+
 
 # ==========================================
 # RxPayloadOptionBit schemas
@@ -44,7 +46,7 @@ class RxPayloadCreate(BaseModel):
     id: Optional[UUID] = Field(default=None, description="Optional ID for updating existing payload")
     name: str
     sequence: Optional[int] = None
-    type: str = Field(..., description="Payload type: 'INPUT' or 'SELECT'")
+    type: RxPayloadType
     size: Optional[int] = Field(default=None, gt=0, description="Size in bytes (required for INPUT)")
     description: Optional[str] = None
     options: List[RxPayloadOptionCreate] = Field(default=[], description="Options (required for SELECT)")
@@ -54,7 +56,7 @@ class RxPayloadRead(BaseModel):
     id: UUID
     name: str
     sequence: int
-    type: str
+    type: RxPayloadType
     size: Optional[int] = None
     description: Optional[str] = None
     rx_command_id: UUID

@@ -1,4 +1,5 @@
 from fastapi import HTTPException, status
+from app.models.rx_command import RxPayloadType
 from app.schemas.rx_command import RxCommandCreate
 
 
@@ -41,14 +42,7 @@ class RxCommandValidator:
                 )
             seen_payload_names.add(name_key)
 
-            p_type = payload.type.upper() if payload.type else ""
-            if p_type not in ("INPUT", "SELECT"):
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Payload '{payload.name}' has invalid type '{payload.type}'. Must be 'INPUT' or 'SELECT'."
-                )
-
-            if p_type == "INPUT":
+            if payload.type == RxPayloadType.INPUT:
                 if payload.size is None or payload.size < 1:
                     raise HTTPException(
                         status_code=status.HTTP_400_BAD_REQUEST,
@@ -60,7 +54,7 @@ class RxCommandValidator:
                         detail=f"Payload '{payload.name}' of type INPUT cannot contain options."
                     )
 
-            elif p_type == "SELECT":
+            elif payload.type == RxPayloadType.SELECT:
                 if not payload.options or len(payload.options) == 0:
                     raise HTTPException(
                         status_code=status.HTTP_400_BAD_REQUEST,

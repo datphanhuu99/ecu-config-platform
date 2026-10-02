@@ -1,5 +1,6 @@
 import pytest
 from fastapi import HTTPException
+from pydantic import ValidationError
 from app.schemas.rx_command import (
     RxCommandCreate,
     RxPayloadCreate,
@@ -66,18 +67,14 @@ def test_duplicate_payload_name_raises():
     assert "Duplicate payload name found" in exc.value.detail
 
 
-def test_invalid_payload_type_raises():
-    cmd = RxCommandCreate(
-        opcode=10,
-        name="Test",
-        payloads=[
-            RxPayloadCreate(name="Field1", type="UNKNOWN", size=1),
-        ],
-    )
-    with pytest.raises(HTTPException) as exc:
-        RxCommandValidator.validate_command(cmd)
-    assert exc.value.status_code == 400
-    assert "invalid type" in exc.value.detail
+def test_invalid_payload_type_rejected_by_schema():
+    with pytest.raises(ValidationError):
+        RxPayloadCreate(name="Field1", type="UNKNOWN", size=1)
+
+
+def test_lowercase_payload_type_rejected_by_schema():
+    with pytest.raises(ValidationError):
+        RxPayloadCreate(name="Field1", type="input", size=1)
 
 
 def test_input_payload_missing_size_raises():

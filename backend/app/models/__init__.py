@@ -9,4 +9,5 @@ from .rx_command import (
     RxPayload,
     RxPayloadOption,
     RxPayloadOptionBit,
+    RxPayloadType,
 )

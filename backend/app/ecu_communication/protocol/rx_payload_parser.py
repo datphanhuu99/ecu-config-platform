@@ -1,6 +1,6 @@
 import logging
 from typing import Any, Dict
-from app.models.rx_command import RxCommand
+from app.models.rx_command import RxCommand, RxPayloadType
 
 logger = logging.getLogger(__name__)
 
@@ -14,9 +14,7 @@ def parse_rx_payload(data: bytes, schema: RxCommand) -> Dict[str, Any]:
     sorted_payloads = sorted(schema.payloads, key=lambda p: p.sequence)
 
     for payload in sorted_payloads:
-        p_type = payload.type.upper() if payload.type else "INPUT"
-
-        if p_type == "INPUT":
+        if payload.type == RxPayloadType.INPUT:
             field_size = payload.size if payload.size is not None else 1
             if offset + field_size > len(data):
                 result[payload.name] = None
@@ -28,7 +26,7 @@ def parse_rx_payload(data: bytes, schema: RxCommand) -> Dict[str, Any]:
             result[payload.name] = val
             offset += field_size
 
-        elif p_type == "SELECT":
+        elif payload.type == RxPayloadType.SELECT:
             sel_dict: Dict[str, Any] = {}
             for opt in payload.options:
                 opt_size = opt.size if opt.size is not None else 1
