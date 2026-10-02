@@ -59,7 +59,7 @@ class UartClient:
                 self.baudrate = baudrate
                 self.last_updated = datetime.now(timezone.utc)
                 logger.info("Connected to %s at %d baud.", port, baudrate)
-            except (serial.SerialException, OSError) as e:
+            except (serial.SerialException, OSError, ValueError) as e:
                 self.error_count += 1
                 self.last_updated = datetime.now(timezone.utc)
                 logger.exception("Failed to connect to %s", port)

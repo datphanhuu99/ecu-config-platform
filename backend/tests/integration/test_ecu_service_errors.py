@@ -65,6 +65,15 @@ def _create_tx_command(client):
     return res.json()["id"]
 
 
+def test_uart_client_connect_with_invalid_baudrate_raises_connect_error():
+    client = UartClient()
+
+    with pytest.raises(UartConnectError):
+        client.connect("COM_DOES_NOT_EXIST", -1)
+
+    assert client.error_count == 1
+
+
 def test_uart_client_send_frame_when_disconnected_raises_not_connected():
     with pytest.raises(UartNotConnectedError):
         UartClient().send_frame(b"\x00")
