@@ -2,6 +2,12 @@ from pydantic import BaseModel, Field
 from typing import Literal, Optional, List, Dict, Union, Any
 from datetime import datetime
 
+from app.schemas.common import ActionResponse
+
+
+class EcuSendResponse(ActionResponse):
+    frame_hex: str
+
 
 class EcuConnectRequest(BaseModel):
     port: str

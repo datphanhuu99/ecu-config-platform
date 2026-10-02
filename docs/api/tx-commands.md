@@ -9,7 +9,7 @@ Quản lý schema của các lệnh truyền.
 - **GET /api/v1/tx-commands**: Lấy danh sách cấu hình lệnh TX.
 - **POST /api/v1/tx-commands**: Tạo cấu hình lệnh TX mới.
 - **PUT /api/v1/tx-commands/{id}**: Cập nhật cấu hình lệnh TX (Deep upsert, cập nhật đệ quy các payload con).
-- **DELETE /api/v1/tx-commands/{id}**: Xóa cấu hình lệnh.
+- **DELETE /api/v1/tx-commands/{id}**: Xóa cấu hình lệnh. Trả `204 No Content` (không có body).
 
 ### Điều khiển gửi (Triggers)
 - **POST /api/v1/ecu/{id}/send**: Kích hoạt gửi một bản tin theo cấu hình TX Command xuống ECU.

@@ -9,4 +9,4 @@ Quản lý schema dùng để decode cho các telemetry frames từ ECU.
 - **GET /api/v1/rx-commands**: Lấy cấu trúc 4 tầng (Command -> Payload -> Option -> Bit).
 - **POST /api/v1/rx-commands**: Tạo schema mới. Các thông tin cấu hình sẽ tự động được đồng bộ vào `RxRegistry` in-memory.
 - **PUT /api/v1/rx-commands/{id}**: Cập nhật schema đang có.
-- **DELETE /api/v1/rx-commands/{id}**: Xóa cấu hình lệnh nhận.
+- **DELETE /api/v1/rx-commands/{id}**: Xóa cấu hình lệnh nhận. Trả `204 No Content` (không có body).

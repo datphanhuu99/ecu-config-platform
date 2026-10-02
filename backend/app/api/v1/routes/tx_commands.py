@@ -40,8 +40,7 @@ def update_command(id: UUID, payload: TxCommandCreateWithPayloads, db: Session =
     return TxCommandService.update(db, id, payload)
 
 
-@router.delete("/{id}")
-def delete_command(id: UUID, db: Session = Depends(get_session)):
+@router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_command(id: UUID, db: Session = Depends(get_session)) -> None:
     """Delete a command."""
     TxCommandService.delete(db, id)
-    return {"success": True, "message": "Command deleted successfully"}

@@ -45,3 +45,29 @@ def test_list_pagination_bounds(client_with_db):
 
     res = client_with_db.get("/api/v1/tx-commands/?offset=-1")
     assert res.status_code == 422
+
+
+def test_delete_returns_204_then_404(client_with_db):
+    created = client_with_db.post(
+        "/api/v1/tx-commands/",
+        json={"opcode": 1, "name": "Ping", "payloads": []},
+    )
+    id = created.json()["id"]
+
+    res = client_with_db.delete(f"/api/v1/tx-commands/{id}")
+    assert res.status_code == 204
+    assert res.content == b""
+
+    assert client_with_db.delete(f"/api/v1/tx-commands/{id}").status_code == 404
+
+
+def test_openapi_declares_response_models(client_with_db):
+    spec = client_with_db.get("/openapi.json").json()
+
+    def response_schema(path, method):
+        content = spec["paths"][path][method]["responses"]["200"]["content"]["application/json"]
+        return content["schema"]
+
+    for path in ("/api/v1/ecu/connect", "/api/v1/ecu/disconnect", "/api/v1/sync/import"):
+        assert "$ref" in response_schema(path, "post")
+    assert "$ref" in response_schema("/api/v1/ecu/{id}/send", "post")

@@ -150,7 +150,8 @@ def test_rx_command_crud_api_lifecycle(client_with_db):
 
     # 5. Delete command
     res_delete = client_with_db.delete(f"/api/v1/rx-commands/{cmd_id}")
-    assert res_delete.status_code == 200
+    assert res_delete.status_code == 204
+    assert res_delete.content == b""
 
     # Confirm 404 on get
     res_get_deleted = client_with_db.get(f"/api/v1/rx-commands/{cmd_id}")

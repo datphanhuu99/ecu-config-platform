@@ -7,6 +7,7 @@ from sqlmodel import Session
 
 from app.core.config import get_settings
 from app.db.session import get_session
+from app.schemas.common import ActionResponse
 from app.services.sync.sync_service import SyncService
 
 router = APIRouter()
@@ -33,7 +34,7 @@ def export_commands(
         headers={"Content-Disposition": "attachment; filename=commands_export.zip"}
     )
 
-@router.post("/import")
+@router.post("/import", response_model=ActionResponse)
 def import_commands(file: UploadFile = File(...), db: Session = Depends(get_session)):
     """Import TX and RX commands from a ZIP package."""
     if not file.filename or not file.filename.lower().endswith(".zip"):
