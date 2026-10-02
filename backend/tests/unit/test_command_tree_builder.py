@@ -1,7 +1,7 @@
 import copy
 
 from app.utils.command_tree_builder import build_rx_command, build_tx_command
-from app.utils.orm_tree import split_command_payload
+from app.utils.nested_sync import split_command_payload
 from app.schemas.tx_command import TxCommandCreateWithPayloads
 
 

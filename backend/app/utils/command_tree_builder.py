@@ -1,6 +1,6 @@
 from app.models.rx_command import RxCommand, RxPayload, RxPayloadOption, RxPayloadOptionBit
 from app.models.tx_command import TxCommand, TxPayload, TxPayloadOption
-from app.utils.orm_tree import build_children, set_fields, sync_children
+from app.utils.nested_sync import build_children, set_fields, sync_children
 
 
 def _build_tx_options(payload: TxPayload, options: list[dict]) -> None:
