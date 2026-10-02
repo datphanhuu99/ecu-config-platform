@@ -2,22 +2,22 @@ import zipfile
 import io
 import json
 from datetime import datetime, timezone
-from typing import Optional, List
+from typing import Optional
 from uuid import UUID
 from pydantic import ValidationError
 from sqlmodel import Session
-from fastapi import HTTPException, status
+from fastapi import HTTPException
 
 from app.core.config import get_settings
-from app.services.tx_command_service import TxCommandService
-from app.services.rx_command_service import RxCommandService
-from app.utils.command_tree_builder import build_rx_command, build_tx_command
+from app.services.commands.tx_command_service import TxCommandService
+from app.services.commands.rx_command_service import RxCommandService
+from app.services.commands.command_tree_builder import build_rx_command, build_tx_command
 from app.repositories import tx_command_repo, rx_command_repo
 from app.schemas.tx_command import TxCommandCreateWithPayloads, TxCommandReadWithPayloads
 from app.schemas.rx_command import RxCommandCreate, RxCommandRead
 from app.validators.tx_command_validator import TxCommandValidator
 from app.validators.rx_command_validator import RxCommandValidator
-from app.ecu.protocol.rx_registry import rx_registry
+from app.ecu_communication.protocol.rx_registry import rx_registry
 
 # Module-level so tests can monkey-patch without clearing the Settings cache.
 MAX_UNCOMPRESSED_BYTES = get_settings().max_uncompressed_bytes

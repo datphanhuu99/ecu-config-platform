@@ -1,8 +1,8 @@
 import pytest
 
-from app.ecu.protocol.cobs import decode as cobs_decode, encode as cobs_encode
-from app.ecu.protocol.frame_builder import build_frame
-from app.ecu.protocol.frame_parser import parse_frame
+from app.ecu_communication.protocol.cobs import decode as cobs_decode, encode as cobs_encode
+from app.ecu_communication.protocol.frame_builder import build_frame
+from app.ecu_communication.protocol.frame_parser import parse_frame
 
 
 @pytest.mark.parametrize(

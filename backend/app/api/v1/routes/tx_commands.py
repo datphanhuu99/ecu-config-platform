@@ -4,7 +4,7 @@ from typing import List
 from uuid import UUID
 
 from app.db.session import get_session
-from app.services.tx_command_service import TxCommandService
+from app.services.commands.tx_command_service import TxCommandService
 from app.schemas.tx_command import (
     TxCommandRead, TxCommandReadWithPayloads, TxCommandCreateWithPayloads
 )

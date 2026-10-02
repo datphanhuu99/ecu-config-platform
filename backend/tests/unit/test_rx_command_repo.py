@@ -9,7 +9,7 @@ from app.models.rx_command import (
     RxPayloadOptionBit,
 )
 from app.repositories import rx_command_repo
-from app.utils.command_tree_builder import apply_rx_update, build_rx_command
+from app.services.commands.command_tree_builder import apply_rx_update, build_rx_command
 
 
 def _create_rx(db, command_data, payloads_data):

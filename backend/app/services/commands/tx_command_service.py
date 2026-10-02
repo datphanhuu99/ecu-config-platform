@@ -4,7 +4,7 @@ from typing import List
 from uuid import UUID
 
 from app.repositories import tx_command_repo
-from app.utils.command_tree_builder import apply_tx_update, build_tx_command
+from app.services.commands.command_tree_builder import apply_tx_update, build_tx_command
 from app.utils.nested_sync import split_command_payload
 from app.schemas.tx_command import TxCommandCreateWithPayloads
 from app.models.tx_command import TxCommand

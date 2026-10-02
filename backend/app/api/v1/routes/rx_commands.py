@@ -4,7 +4,7 @@ from sqlmodel import Session
 from uuid import UUID
 
 from app.db.session import get_session
-from app.services.rx_command_service import RxCommandService
+from app.services.commands.rx_command_service import RxCommandService
 from app.schemas.rx_command import (
     RxCommandListItem,
     RxCommandRead,

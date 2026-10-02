@@ -10,9 +10,9 @@ from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.db.session import init_db, engine
 from sqlmodel import Session
-from app.ecu.protocol.rx_registry import rx_registry
-from app.ecu.streaming.log_buffer import log_buffer
-from app.ecu.streaming.ws_broadcaster import ws_broadcaster
+from app.ecu_communication.protocol.rx_registry import rx_registry
+from app.ecu_communication.streaming.log_buffer import log_buffer
+from app.ecu_communication.streaming.ws_broadcaster import ws_broadcaster
 
 setup_logging()
 settings = get_settings()

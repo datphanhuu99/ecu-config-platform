@@ -7,7 +7,7 @@ from sqlmodel import Session
 
 from app.core.config import get_settings
 from app.db.session import get_session
-from app.services.sync_service import SyncService
+from app.services.sync.sync_service import SyncService
 
 router = APIRouter()
 

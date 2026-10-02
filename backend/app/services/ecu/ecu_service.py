@@ -5,10 +5,10 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlmodel import Session
 from app.schemas.ecu import EcuStatusResponse, EcuPortsResponse, EcuStatusData, EcuPayloadSendRequest, EcuLogEntry
-from app.ecu.transport.uart_client import uart_manager
-from app.ecu.streaming.log_buffer import log_buffer
-from app.services.tx_command_service import TxCommandService
-from app.ecu.protocol.frame_builder import build_frame
+from app.ecu_communication.transport.uart_client import uart_manager
+from app.ecu_communication.streaming.log_buffer import log_buffer
+from app.services.commands.tx_command_service import TxCommandService
+from app.ecu_communication.protocol.frame_builder import build_frame
 from app.validators.tx_command_validator import TxCommandValidator
 
 logger = logging.getLogger(__name__)

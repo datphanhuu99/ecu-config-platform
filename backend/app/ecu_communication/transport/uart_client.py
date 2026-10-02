@@ -7,9 +7,9 @@ import serial
 import serial.tools.list_ports
 
 from app.core.config import get_settings
-from app.ecu.streaming.log_buffer import log_buffer
-from app.ecu.transport.rx_dispatcher import RxDispatcher
-from app.ecu.transport.rx_reader import RxReader
+from app.ecu_communication.streaming.log_buffer import log_buffer
+from app.ecu_communication.transport.rx_dispatcher import RxDispatcher
+from app.ecu_communication.transport.rx_reader import RxReader
 
 logger = logging.getLogger(__name__)
 

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends
 from sqlmodel import Session
 from app.db.session import get_session
 from app.schemas.ecu import EcuConnectRequest, EcuStatusResponse, EcuPortsResponse, EcuPayloadSendRequest, EcuLogEntry
-from app.services.ecu_service import EcuService
+from app.services.ecu.ecu_service import EcuService
 
 router = APIRouter()
 

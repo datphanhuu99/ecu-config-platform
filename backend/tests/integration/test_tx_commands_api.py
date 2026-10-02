@@ -4,7 +4,7 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import SQLModel, Session, create_engine
 
 from app.db.session import get_session
-from app.ecu.protocol.rx_registry import rx_registry
+from app.ecu_communication.protocol.rx_registry import rx_registry
 from app.main import app
 
 

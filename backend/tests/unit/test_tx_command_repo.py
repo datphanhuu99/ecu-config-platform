@@ -5,7 +5,7 @@ from sqlmodel import SQLModel, Session, create_engine
 from sqlalchemy.pool import StaticPool
 
 from app.repositories import tx_command_repo
-from app.utils.command_tree_builder import apply_tx_update, build_tx_command
+from app.services.commands.command_tree_builder import apply_tx_update, build_tx_command
 
 
 def _update_tx(db, command_id, command_data, payloads_data):
