@@ -4,6 +4,7 @@ from sqlmodel import Session, select
 from sqlalchemy.orm import selectinload
 
 from app.models.tx_command import TxCommand, TxPayload, TxPayloadOption
+from app.repositories._tree_sync import sync_children
 
 
 def get_tx_commands(db: Session, offset: int = 0, limit: int = 100) -> List[TxCommand]:
@@ -112,60 +113,13 @@ def update_tx_command_full(db: Session, id: UUID, command_data: dict, payloads_d
         if key not in ["id", "payloads"] and hasattr(db_command, key):
             setattr(db_command, key, value)
 
-    incoming_payload_ids = [p.get("id") for p in payloads_data if p.get("id") is not None]
+    def sync_options(session: Session, payload: TxPayload, options: List[dict]) -> None:
+        sync_children(session, payload.options, options, TxPayloadOption)
 
-    # 2. Delete payloads that are no longer in the incoming data
-    for existing_payload in list(db_command.payloads):
-        if str(existing_payload.id) not in [str(i) for i in incoming_payload_ids]:
-            db_command.payloads.remove(existing_payload)
-            db.delete(existing_payload)
-
-    # 3. Upsert Payloads
-    for p_data in payloads_data:
-        options_data = p_data.pop("options", [])
-        p_id = p_data.get("id")
-
-        if p_id:
-            db_payload = next((p for p in db_command.payloads if str(p.id) == str(p_id)), None)
-            if db_payload:
-                for k, v in p_data.items():
-                    if hasattr(db_payload, k) and k != "id":
-                        setattr(db_payload, k, v)
-            else:
-                p_data.pop("id", None)
-                p_data["tx_command_id"] = db_command.id
-                db_payload = TxPayload(**p_data)
-                db_command.payloads.append(db_payload)
-        else:
-            p_data.pop("id", None)
-            p_data["tx_command_id"] = db_command.id
-            db_payload = TxPayload(**p_data)
-            db_command.payloads.append(db_payload)
-
-        # 4. Upsert Options inside the current Payload
-        incoming_option_ids = [o.get("id") for o in options_data if o.get("id") is not None]
-
-        for existing_option in list(db_payload.options):
-            if str(existing_option.id) not in [str(i) for i in incoming_option_ids]:
-                db_payload.options.remove(existing_option)
-                db.delete(existing_option)
-
-        for o_data in options_data:
-            option_id = o_data.get("id")
-            if option_id:
-                db_option = next((option for option in db_payload.options if str(option.id) == str(option_id)), None)
-                if db_option:
-                    for k, v in o_data.items():
-                        if hasattr(db_option, k) and k != "id":
-                            setattr(db_option, k, v)
-                else:
-                    o_data.pop("id", None)
-                    db_option = TxPayloadOption(**o_data)
-                    db_payload.options.append(db_option)
-            else:
-                o_data.pop("id", None)
-                db_option = TxPayloadOption(**o_data)
-                db_payload.options.append(db_option)
+    sync_children(
+        db, db_command.payloads, payloads_data, TxPayload,
+        nested_key="options", nested_sync=sync_options,
+    )
 
     db.add(db_command)
     db.commit()

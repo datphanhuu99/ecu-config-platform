@@ -4,6 +4,7 @@ from sqlmodel import Session, select
 from sqlalchemy.orm import selectinload
 
 from app.models.rx_command import RxCommand, RxPayload, RxPayloadOption, RxPayloadOptionBit
+from app.repositories._tree_sync import sync_children
 
 
 def get_rx_commands(db: Session, offset: int = 0, limit: int = 100) -> List[RxCommand]:
@@ -137,87 +138,19 @@ def update_rx_command_full(
         if key not in ["id", "payloads"] and hasattr(db_command, key):
             setattr(db_command, key, value)
 
-    incoming_payload_ids = [p.get("id") for p in payloads_data if p.get("id") is not None]
+    def sync_bits(session: Session, option: RxPayloadOption, bits: List[dict]) -> None:
+        sync_children(session, option.bits, bits, RxPayloadOptionBit)
 
-    # 2. Delete payloads no longer in the incoming data
-    for existing_payload in list(db_command.payloads):
-        if str(existing_payload.id) not in [str(i) for i in incoming_payload_ids]:
-            db_command.payloads.remove(existing_payload)
-            db.delete(existing_payload)
+    def sync_options(session: Session, payload: RxPayload, options: List[dict]) -> None:
+        sync_children(
+            session, payload.options, options, RxPayloadOption,
+            nested_key="bits", nested_sync=sync_bits,
+        )
 
-    # 3. Upsert Payloads
-    for p_data in payloads_data:
-        options_data = p_data.pop("options", [])
-        p_id = p_data.get("id")
-
-        if p_id:
-            db_payload = next((p for p in db_command.payloads if str(p.id) == str(p_id)), None)
-            if db_payload:
-                for k, v in p_data.items():
-                    if hasattr(db_payload, k) and k != "id":
-                        setattr(db_payload, k, v)
-            else:
-                p_data.pop("id", None)
-                p_data["rx_command_id"] = db_command.id
-                db_payload = RxPayload(**p_data)
-                db_command.payloads.append(db_payload)
-        else:
-            p_data.pop("id", None)
-            p_data["rx_command_id"] = db_command.id
-            db_payload = RxPayload(**p_data)
-            db_command.payloads.append(db_payload)
-
-        # 4. Upsert Options inside the current Payload
-        incoming_option_ids = [o.get("id") for o in options_data if o.get("id") is not None]
-
-        for existing_option in list(db_payload.options):
-            if str(existing_option.id) not in [str(i) for i in incoming_option_ids]:
-                db_payload.options.remove(existing_option)
-                db.delete(existing_option)
-
-        for o_data in options_data:
-            bits_data = o_data.pop("bits", [])
-            o_id = o_data.get("id")
-
-            if o_id:
-                db_option = next((opt for opt in db_payload.options if str(opt.id) == str(o_id)), None)
-                if db_option:
-                    for k, v in o_data.items():
-                        if hasattr(db_option, k) and k != "id":
-                            setattr(db_option, k, v)
-                else:
-                    o_data.pop("id", None)
-                    db_option = RxPayloadOption(**o_data)
-                    db_payload.options.append(db_option)
-            else:
-                o_data.pop("id", None)
-                db_option = RxPayloadOption(**o_data)
-                db_payload.options.append(db_option)
-
-            # 5. Upsert Bits inside the current Option
-            incoming_bit_ids = [b.get("id") for b in bits_data if b.get("id") is not None]
-
-            for existing_bit in list(db_option.bits):
-                if str(existing_bit.id) not in [str(i) for i in incoming_bit_ids]:
-                    db_option.bits.remove(existing_bit)
-                    db.delete(existing_bit)
-
-            for b_data in bits_data:
-                b_id = b_data.get("id")
-                if b_id:
-                    db_bit = next((bit for bit in db_option.bits if str(bit.id) == str(b_id)), None)
-                    if db_bit:
-                        for k, v in b_data.items():
-                            if hasattr(db_bit, k) and k != "id":
-                                setattr(db_bit, k, v)
-                    else:
-                        b_data.pop("id", None)
-                        db_bit = RxPayloadOptionBit(**b_data)
-                        db_option.bits.append(db_bit)
-                else:
-                    b_data.pop("id", None)
-                    db_bit = RxPayloadOptionBit(**b_data)
-                    db_option.bits.append(db_bit)
+    sync_children(
+        db, db_command.payloads, payloads_data, RxPayload,
+        nested_key="options", nested_sync=sync_options,
+    )
 
     db.add(db_command)
     db.commit()
