@@ -2,7 +2,6 @@ import zipfile
 import io
 import json
 from datetime import datetime, timezone
-from typing import Optional
 from uuid import UUID
 from pydantic import ValidationError
 from sqlmodel import Session
@@ -25,30 +24,14 @@ MAX_UNCOMPRESSED_BYTES = get_settings().max_uncompressed_bytes
 
 class SyncService:
     @staticmethod
-    def _parse_uuid_list(id_string: str) -> set[UUID]:
-        """Safely parse a comma-separated string of UUIDs."""
-        target_ids = set()
-        for i in id_string.split(","):
-            i = i.strip()
-            if not i:
-                continue
-            try:
-                target_ids.add(UUID(i))
-            except ValueError:
-                pass
-        return target_ids
-
-    @staticmethod
-    def create_export_zip(db: Session, tx_ids: Optional[str] = None, rx_ids: Optional[str] = None) -> io.BytesIO:
+    def create_export_zip(db: Session, tx_ids: list[UUID], rx_ids: list[UUID]) -> io.BytesIO:
         tx_commands = TxCommandService.get_all_full(db)
         if tx_ids:
-            target_tx = SyncService._parse_uuid_list(tx_ids)
-            tx_commands = [c for c in tx_commands if c.id in target_tx]
+            tx_commands = [c for c in tx_commands if c.id in set(tx_ids)]
 
         rx_commands = RxCommandService.get_all_full(db)
         if rx_ids:
-            target_rx = SyncService._parse_uuid_list(rx_ids)
-            rx_commands = [c for c in rx_commands if c.id in target_rx]
+            rx_commands = [c for c in rx_commands if c.id in set(rx_ids)]
 
         metadata = {
             "version": "1.0",

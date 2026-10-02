@@ -208,3 +208,31 @@ def test_import_rejects_tx_conflict_id(client_with_db):
 
     assert res.status_code == 409
     assert str(existing_id) in res.json()["detail"]
+
+
+def _export_manifest(client, query=""):
+    res = client.get(f"/api/v1/sync/export{query}")
+    assert res.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(res.content)) as zf:
+        return json.loads(zf.read("metadata.json"))["manifest"]
+
+
+def test_export_filters_by_repeated_uuid_params(client_with_db):
+    ids = []
+    for opcode in (1, 2):
+        created = client_with_db.post(
+            "/api/v1/tx-commands/",
+            json={"opcode": opcode, "name": f"Tx{opcode}", "payloads": []},
+        )
+        ids.append(created.json()["id"])
+
+    assert len(_export_manifest(client_with_db)["tx_commands"]) == 2
+
+    manifest = _export_manifest(client_with_db, f"?tx_ids={ids[0]}")
+    assert manifest["tx_commands"] == [f"tx-command-data/{ids[0]}.json"]
+
+
+def test_export_rejects_invalid_uuid(client_with_db):
+    res = client_with_db.get("/api/v1/sync/export?tx_ids=not-a-uuid")
+
+    assert res.status_code == 422

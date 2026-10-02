@@ -17,8 +17,8 @@ Xuất cấu hình thành một file nén `.zip`.
 - **URL:** `/api/v1/sync/export`
 - **Method:** `GET`
 - **Query Parameters:**
-  - `tx_ids` (optional): Chuỗi chứa các UUID của `TxCommand` cách nhau bởi dấu phẩy. Nếu cung cấp, hệ thống chỉ export các command này. Nếu bỏ trống, export toàn bộ.
-  - `rx_ids` (optional): Chuỗi chứa các UUID của `RxCommand` cách nhau bởi dấu phẩy. Nếu cung cấp, hệ thống chỉ export các command này. Nếu bỏ trống, export toàn bộ.
+  - `tx_ids` (optional, lặp lại được): UUID của `TxCommand`, ví dụ `?tx_ids=<uuid1>&tx_ids=<uuid2>`. Nếu cung cấp, hệ thống chỉ export các command này. Nếu bỏ trống, export toàn bộ. UUID sai định dạng trả `422`.
+  - `rx_ids` (optional, lặp lại được): UUID của `RxCommand`, cùng cách dùng như `tx_ids`.
 - **Response:** 
   - `200 OK`: Trả về một file `.zip` (Content-Type: `application/zip`) chứa cấu trúc dữ liệu xuất.
   - `500 Internal Server Error`: Nếu có lỗi trong quá trình tạo file zip.
