@@ -1,4 +1,5 @@
-from fastapi import HTTPException, status
+from app.core.exceptions import DomainValidationError
+from app.models.rx_command import RxPayloadType
 from app.schemas.rx_command import RxCommandCreate
 
 
@@ -7,16 +8,10 @@ class RxCommandValidator:
     def validate_command(command: RxCommandCreate) -> None:
         """Validate an RxCommandCreate payload and all its nested structures."""
         if not (0 <= command.opcode <= 255):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Opcode must be an integer between 0 and 255 (got {command.opcode})."
-            )
+            raise DomainValidationError(f"Opcode must be an integer between 0 and 255 (got {command.opcode}).")
 
         if not command.name or not command.name.strip():
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Command name cannot be empty."
-            )
+            raise DomainValidationError("Command name cannot be empty.")
 
         RxCommandValidator.validate_payloads(command.payloads)
 
@@ -28,44 +23,22 @@ class RxCommandValidator:
         for idx, payload in enumerate(payloads):
             name = payload.name.strip() if payload.name else ""
             if not name:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Payload at index {idx} has an empty name."
-                )
+                raise DomainValidationError(f"Payload at index {idx} has an empty name.")
 
             name_key = name.lower()
             if name_key in seen_payload_names:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Duplicate payload name found: '{payload.name}'. Payload names must be unique within a command."
-                )
+                raise DomainValidationError(f"Duplicate payload name found: '{payload.name}'. Payload names must be unique within a command.")
             seen_payload_names.add(name_key)
 
-            p_type = payload.type.upper() if payload.type else ""
-            if p_type not in ("INPUT", "SELECT"):
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Payload '{payload.name}' has invalid type '{payload.type}'. Must be 'INPUT' or 'SELECT'."
-                )
-
-            if p_type == "INPUT":
+            if payload.type == RxPayloadType.INPUT:
                 if payload.size is None or payload.size < 1:
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail=f"Payload '{payload.name}' of type INPUT must specify a size >= 1 byte."
-                    )
+                    raise DomainValidationError(f"Payload '{payload.name}' of type INPUT must specify a size >= 1 byte.")
                 if payload.options and len(payload.options) > 0:
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail=f"Payload '{payload.name}' of type INPUT cannot contain options."
-                    )
+                    raise DomainValidationError(f"Payload '{payload.name}' of type INPUT cannot contain options.")
 
-            elif p_type == "SELECT":
+            elif payload.type == RxPayloadType.SELECT:
                 if not payload.options or len(payload.options) == 0:
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail=f"Payload '{payload.name}' of type SELECT must contain at least one option."
-                    )
+                    raise DomainValidationError(f"Payload '{payload.name}' of type SELECT must contain at least one option.")
                 RxCommandValidator.validate_options(payload.name, payload.options)
 
     @staticmethod
@@ -76,24 +49,15 @@ class RxCommandValidator:
         for idx, opt in enumerate(options):
             name = opt.name.strip() if opt.name else ""
             if not name:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Option at index {idx} in payload '{payload_name}' has an empty name."
-                )
+                raise DomainValidationError(f"Option at index {idx} in payload '{payload_name}' has an empty name.")
 
             name_key = name.lower()
             if name_key in seen_option_names:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Duplicate option name '{opt.name}' found in payload '{payload_name}'. Option names must be unique."
-                )
+                raise DomainValidationError(f"Duplicate option name '{opt.name}' found in payload '{payload_name}'. Option names must be unique.")
             seen_option_names.add(name_key)
 
             if opt.size is None or opt.size < 1:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Option '{opt.name}' in payload '{payload_name}' must specify a size >= 1 byte."
-                )
+                raise DomainValidationError(f"Option '{opt.name}' in payload '{payload_name}' must specify a size >= 1 byte.")
 
             if opt.bits and len(opt.bits) > 0:
                 RxCommandValidator.validate_bits(payload_name, opt.name, opt.size, opt.bits)
@@ -108,34 +72,19 @@ class RxCommandValidator:
         for idx, bit in enumerate(bits):
             name = bit.name.strip() if bit.name else ""
             if not name:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Bit field at index {idx} in option '{option_name}' of payload '{payload_name}' has an empty name."
-                )
+                raise DomainValidationError(f"Bit field at index {idx} in option '{option_name}' of payload '{payload_name}' has an empty name.")
 
             name_key = name.lower()
             if name_key in seen_bit_names:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Duplicate bit name '{bit.name}' in option '{option_name}' of payload '{payload_name}'."
-                )
+                raise DomainValidationError(f"Duplicate bit name '{bit.name}' in option '{option_name}' of payload '{payload_name}'.")
             seen_bit_names.add(name_key)
 
             if bit.start_bit < 0:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Bit '{bit.name}' has invalid start_bit {bit.start_bit}. Must be >= 0."
-                )
+                raise DomainValidationError(f"Bit '{bit.name}' has invalid start_bit {bit.start_bit}. Must be >= 0.")
 
             if bit.start_bit >= capacity:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Bit '{bit.name}' in option '{option_name}' exceeds capacity ({capacity} bits for {option_size} bytes)."
-                )
+                raise DomainValidationError(f"Bit '{bit.name}' in option '{option_name}' exceeds capacity ({capacity} bits for {option_size} bytes).")
 
             if bit.start_bit in occupied_bit_indices:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Bit '{bit.name}' overlaps with an existing bit field at position {bit.start_bit}."
-                )
+                raise DomainValidationError(f"Bit '{bit.name}' overlaps with an existing bit field at position {bit.start_bit}.")
             occupied_bit_indices.add(bit.start_bit)

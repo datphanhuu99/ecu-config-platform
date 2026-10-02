@@ -4,7 +4,7 @@ from typing import List
 from uuid import UUID
 
 from app.db.session import get_session
-from app.services.tx_command_service import TxCommandService
+from app.services.commands.tx_command_service import TxCommandService
 from app.schemas.tx_command import (
     TxCommandRead, TxCommandReadWithPayloads, TxCommandCreateWithPayloads
 )
@@ -40,8 +40,7 @@ def update_command(id: UUID, payload: TxCommandCreateWithPayloads, db: Session =
     return TxCommandService.update(db, id, payload)
 
 
-@router.delete("/{id}")
-def delete_command(id: UUID, db: Session = Depends(get_session)):
+@router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_command(id: UUID, db: Session = Depends(get_session)) -> None:
     """Delete a command."""
     TxCommandService.delete(db, id)
-    return {"success": True, "message": "Command deleted successfully"}

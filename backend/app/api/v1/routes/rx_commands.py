@@ -4,7 +4,7 @@ from sqlmodel import Session
 from uuid import UUID
 
 from app.db.session import get_session
-from app.services.rx_command_service import RxCommandService
+from app.services.commands.rx_command_service import RxCommandService
 from app.schemas.rx_command import (
     RxCommandListItem,
     RxCommandRead,
@@ -42,8 +42,7 @@ def update_command(id: UUID, payload: RxCommandCreate, db: Session = Depends(get
     return RxCommandService.update(db, id, payload)
 
 
-@router.delete("/{id}")
-def delete_command(id: UUID, db: Session = Depends(get_session)):
+@router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_command(id: UUID, db: Session = Depends(get_session)) -> None:
     """Delete an RX command."""
     RxCommandService.delete(db, id)
-    return {"success": True, "message": "RX command deleted successfully"}

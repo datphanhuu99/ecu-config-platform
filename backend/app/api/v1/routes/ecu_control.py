@@ -4,8 +4,16 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 from sqlmodel import Session
 from app.db.session import get_session
-from app.schemas.ecu import EcuConnectRequest, EcuStatusResponse, EcuPortsResponse, EcuPayloadSendRequest, EcuLogEntry
-from app.services.ecu_service import EcuService
+from app.schemas.common import ActionResponse
+from app.schemas.ecu import (
+    EcuConnectRequest,
+    EcuStatusResponse,
+    EcuPortsResponse,
+    EcuPayloadSendRequest,
+    EcuLogEntry,
+    EcuSendResponse,
+)
+from app.services.ecu.ecu_service import EcuService
 
 router = APIRouter()
 
@@ -21,15 +29,15 @@ def get_logs():
 def get_status():
     return EcuService.get_status()
 
-@router.post("/connect")
+@router.post("/connect", response_model=ActionResponse)
 def connect(req: EcuConnectRequest):
     return EcuService.connect(req.port, req.baudrate)
 
-@router.post("/disconnect")
+@router.post("/disconnect", response_model=ActionResponse)
 def disconnect():
     return EcuService.disconnect()
 
-@router.post("/{id}/send")
+@router.post("/{id}/send", response_model=EcuSendResponse)
 def send_command(id: UUID, request: EcuPayloadSendRequest, db: Session = Depends(get_session)):
     """Assemble payload, build frame and send via UART."""
     return EcuService.send_command_to_ecu(db, id, request)

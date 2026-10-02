@@ -4,7 +4,7 @@ from typing import Dict, List, Optional, Tuple
 from uuid import UUID
 from sqlmodel import Session
 
-from app.models.rx_command import RxCommand
+from app.models.rx_command import RxCommand, RxPayloadType
 from app.repositories import rx_command_repo
 
 logger = logging.getLogger(__name__)
@@ -14,10 +14,9 @@ def calculate_expected_length(command: RxCommand) -> int:
     """Calculate the total expected byte length of an RX command's payload."""
     total = 0
     for payload in command.payloads:
-        p_type = payload.type.upper() if payload.type else "INPUT"
-        if p_type == "INPUT":
+        if payload.type == RxPayloadType.INPUT:
             total += payload.size if payload.size is not None else 0
-        elif p_type == "SELECT":
+        elif payload.type == RxPayloadType.SELECT:
             for opt in payload.options:
                 total += opt.size if opt.size is not None else 0
     return total

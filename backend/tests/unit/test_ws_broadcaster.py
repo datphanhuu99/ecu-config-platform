@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app.ecu.streaming.log_buffer import LogEntry
-from app.ecu.streaming.ws_broadcaster import WsBroadcaster, entry_to_dict
+from app.ecu_communication.streaming.log_buffer import LogEntry
+from app.ecu_communication.streaming.ws_broadcaster import WsBroadcaster, entry_to_dict
 
 
 def _make_entry(entry_id: int = 1) -> LogEntry:
@@ -136,7 +136,7 @@ async def test_slow_client_times_out_and_is_dropped():
     broadcaster.subscribe(slow)
 
     # Patch the module-level timeout so the test does not have to wait a real second.
-    import app.ecu.streaming.ws_broadcaster as ws_mod
+    import app.ecu_communication.streaming.ws_broadcaster as ws_mod
     original_timeout = ws_mod.SEND_TIMEOUT_S
     ws_mod.SEND_TIMEOUT_S = 0.05
     try:

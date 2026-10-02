@@ -1,9 +1,11 @@
-from fastapi import HTTPException, status
+from app.core.exceptions import NotFoundError
 from sqlmodel import Session
 from typing import List
 from uuid import UUID
 
 from app.repositories import tx_command_repo
+from app.services.commands.command_tree_builder import apply_tx_update, build_tx_command
+from app.utils.nested_sync import split_command_payload
 from app.schemas.tx_command import TxCommandCreateWithPayloads
 from app.models.tx_command import TxCommand
 from app.validators.tx_command_validator import TxCommandValidator
@@ -25,7 +27,7 @@ class TxCommandService:
         """Retrieve a specific command with its nested structure."""
         command = tx_command_repo.get_tx_command_by_id(db, id)
         if not command:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Command not found")
+            raise NotFoundError("Command not found")
         return command
 
     @staticmethod
@@ -33,40 +35,28 @@ class TxCommandService:
         """Create a new command with its nested structure."""
         TxCommandValidator.validate_unique_payload_names(payload.payloads)
         TxCommandValidator.validate_payload_options(payload.payloads)
-            
-        # Prepare data for the Repository layer
-        command_data = payload.model_dump(exclude={"payloads"})
-        payloads_data = payload.model_dump().get("payloads", [])
-        
-        for idx, p_data in enumerate(payloads_data):
-            p_data["sequence"] = idx + 1
 
-        return tx_command_repo.create_tx_command_full(db, command_data, payloads_data)
+        command = build_tx_command(*split_command_payload(payload))
+        tx_command_repo.save_tx_command(db, command)
+        return tx_command_repo.get_tx_command_by_id(db, command.id)
 
     @staticmethod
     def update(db: Session, id: UUID, payload: TxCommandCreateWithPayloads) -> TxCommand:
         """Update a command and sync its nested data."""
-        existing = tx_command_repo.get_tx_command_by_id(db, id)
-        if not existing:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Command not found")
-            
+        command = tx_command_repo.get_tx_command_by_id(db, id)
+        if not command:
+            raise NotFoundError("Command not found")
+
         TxCommandValidator.validate_unique_payload_names(payload.payloads)
         TxCommandValidator.validate_payload_options(payload.payloads)
-            
-        command_data = payload.model_dump(exclude={"payloads"})
-        payloads_data = payload.model_dump().get("payloads", [])
 
-        for idx, p_data in enumerate(payloads_data):
-            p_data["sequence"] = idx + 1
-
-        updated = tx_command_repo.update_tx_command_full(db, id, command_data, payloads_data)
-        if not updated:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Command not found")
-        return updated
+        apply_tx_update(command, *split_command_payload(payload))
+        tx_command_repo.save_tx_command(db, command)
+        return tx_command_repo.get_tx_command_by_id(db, id)
 
     @staticmethod
     def delete(db: Session, id: UUID):
         """Delete a command from the system."""
         success = tx_command_repo.delete_tx_command(db, id)
         if not success:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Command not found")
+            raise NotFoundError("Command not found")

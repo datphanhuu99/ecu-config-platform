@@ -1,5 +1,6 @@
 import pytest
-from fastapi import HTTPException
+from app.core.exceptions import DomainValidationError
+from pydantic import ValidationError
 from app.schemas.rx_command import (
     RxCommandCreate,
     RxPayloadCreate,
@@ -45,10 +46,9 @@ def test_invalid_opcode_raises():
 
 def test_empty_command_name_raises():
     cmd = RxCommandCreate(opcode=10, name="   ", payloads=[])
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(DomainValidationError) as exc:
         RxCommandValidator.validate_command(cmd)
-    assert exc.value.status_code == 400
-    assert "Command name cannot be empty" in exc.value.detail
+    assert "Command name cannot be empty" in exc.value.message
 
 
 def test_duplicate_payload_name_raises():
@@ -60,24 +60,19 @@ def test_duplicate_payload_name_raises():
             RxPayloadCreate(name="speed", type="INPUT", size=2),
         ],
     )
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(DomainValidationError) as exc:
         RxCommandValidator.validate_command(cmd)
-    assert exc.value.status_code == 400
-    assert "Duplicate payload name found" in exc.value.detail
+    assert "Duplicate payload name found" in exc.value.message
 
 
-def test_invalid_payload_type_raises():
-    cmd = RxCommandCreate(
-        opcode=10,
-        name="Test",
-        payloads=[
-            RxPayloadCreate(name="Field1", type="UNKNOWN", size=1),
-        ],
-    )
-    with pytest.raises(HTTPException) as exc:
-        RxCommandValidator.validate_command(cmd)
-    assert exc.value.status_code == 400
-    assert "invalid type" in exc.value.detail
+def test_invalid_payload_type_rejected_by_schema():
+    with pytest.raises(ValidationError):
+        RxPayloadCreate(name="Field1", type="UNKNOWN", size=1)
+
+
+def test_lowercase_payload_type_rejected_by_schema():
+    with pytest.raises(ValidationError):
+        RxPayloadCreate(name="Field1", type="input", size=1)
 
 
 def test_input_payload_missing_size_raises():
@@ -88,10 +83,9 @@ def test_input_payload_missing_size_raises():
             RxPayloadCreate(name="Field1", type="INPUT", size=None),
         ],
     )
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(DomainValidationError) as exc:
         RxCommandValidator.validate_command(cmd)
-    assert exc.value.status_code == 400
-    assert "must specify a size >= 1 byte" in exc.value.detail
+    assert "must specify a size >= 1 byte" in exc.value.message
 
 
 def test_input_payload_with_options_raises():
@@ -107,10 +101,9 @@ def test_input_payload_with_options_raises():
             ),
         ],
     )
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(DomainValidationError) as exc:
         RxCommandValidator.validate_command(cmd)
-    assert exc.value.status_code == 400
-    assert "cannot contain options" in exc.value.detail
+    assert "cannot contain options" in exc.value.message
 
 
 def test_select_payload_empty_options_raises():
@@ -121,10 +114,9 @@ def test_select_payload_empty_options_raises():
             RxPayloadCreate(name="State", type="SELECT", options=[]),
         ],
     )
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(DomainValidationError) as exc:
         RxCommandValidator.validate_command(cmd)
-    assert exc.value.status_code == 400
-    assert "must contain at least one option" in exc.value.detail
+    assert "must contain at least one option" in exc.value.message
 
 
 def test_select_duplicate_option_names_raises():
@@ -142,10 +134,9 @@ def test_select_duplicate_option_names_raises():
             ),
         ],
     )
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(DomainValidationError) as exc:
         RxCommandValidator.validate_command(cmd)
-    assert exc.value.status_code == 400
-    assert "Duplicate option name" in exc.value.detail
+    assert "Duplicate option name" in exc.value.message
 
 
 def test_bits_capacity_exceeded_raises():
@@ -169,10 +160,9 @@ def test_bits_capacity_exceeded_raises():
             ),
         ],
     )
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(DomainValidationError) as exc:
         RxCommandValidator.validate_command(cmd)
-    assert exc.value.status_code == 400
-    assert "exceeds capacity" in exc.value.detail
+    assert "exceeds capacity" in exc.value.message
 
 
 def test_overlapping_bits_raises():
@@ -196,7 +186,6 @@ def test_overlapping_bits_raises():
             ),
         ],
     )
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(DomainValidationError) as exc:
         RxCommandValidator.validate_command(cmd)
-    assert exc.value.status_code == 400
-    assert "overlaps with an existing bit field" in exc.value.detail
+    assert "overlaps with an existing bit field" in exc.value.message

@@ -1,13 +1,14 @@
 import io
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from fastapi.responses import StreamingResponse
-from typing import Optional
+from uuid import UUID
 from sqlmodel import Session
 
 from app.core.config import get_settings
 from app.db.session import get_session
-from app.services.sync_service import SyncService
+from app.schemas.common import ActionResponse
+from app.services.sync.sync_service import SyncService
 
 router = APIRouter()
 
@@ -21,11 +22,11 @@ _UPLOAD_CHUNK = 64 * 1024
 
 @router.get("/export")
 def export_commands(
-    tx_ids: Optional[str] = None,
-    rx_ids: Optional[str] = None,
+    tx_ids: list[UUID] = Query(default_factory=list),
+    rx_ids: list[UUID] = Query(default_factory=list),
     db: Session = Depends(get_session)
 ):
-    """Export TX and RX commands as a ZIP package."""
+    """Export TX and RX commands as a ZIP package; an empty id list exports all."""
     zip_buffer = SyncService.create_export_zip(db, tx_ids, rx_ids)
     return StreamingResponse(
         zip_buffer,
@@ -33,7 +34,7 @@ def export_commands(
         headers={"Content-Disposition": "attachment; filename=commands_export.zip"}
     )
 
-@router.post("/import")
+@router.post("/import", response_model=ActionResponse)
 def import_commands(file: UploadFile = File(...), db: Session = Depends(get_session)):
     """Import TX and RX commands from a ZIP package."""
     if not file.filename or not file.filename.lower().endswith(".zip"):

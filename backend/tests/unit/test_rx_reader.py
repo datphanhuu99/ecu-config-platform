@@ -1,7 +1,7 @@
 import queue
 import time
 
-from app.ecu.transport.rx_reader import RxReader
+from app.ecu_communication.transport.rx_reader import RxReader
 
 
 class FakeSerial:

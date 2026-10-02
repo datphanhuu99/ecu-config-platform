@@ -9,8 +9,10 @@ Quản lý vòng đời kết nối tới cổng Serial (UART):
 - **GET /api/v1/ecu/status**: Xem trạng thái kết nối UART hiện tại.
 - **POST /api/v1/ecu/connect**: 
   - **Payload**: `{ "port": "COM3", "baudrate": 115200 }`
-  - **Response 200**: `{ "success": true }`
-- **POST /api/v1/ecu/disconnect**: Ngắt kết nối UART.
+  - **Response 200**: `{ "success": true, "message": "Connected successfully" }`
+  - **400**: Không mở được cổng (cổng không tồn tại, baudrate không hợp lệ, bị chiếm).
+- **POST /api/v1/ecu/disconnect**: Ngắt kết nối UART. **Response 200**: `{ "success": true, "message": "Disconnected successfully" }`.
+- **POST /api/v1/ecu/{id}/send**: Gửi lệnh TX (xem [tx-commands.md](tx-commands.md)). **409** nếu chưa kết nối UART, **500** nếu ghi xuống cổng lỗi.
 
 - **GET /api/v1/ecu/logs**: Lấy trực tiếp (one-shot fallback) 200 bản ghi log gần nhất (gồm cả chiều TX và RX).
 

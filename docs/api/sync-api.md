@@ -17,8 +17,8 @@ Xuất cấu hình thành một file nén `.zip`.
 - **URL:** `/api/v1/sync/export`
 - **Method:** `GET`
 - **Query Parameters:**
-  - `tx_ids` (optional): Chuỗi chứa các UUID của `TxCommand` cách nhau bởi dấu phẩy. Nếu cung cấp, hệ thống chỉ export các command này. Nếu bỏ trống, export toàn bộ.
-  - `rx_ids` (optional): Chuỗi chứa các UUID của `RxCommand` cách nhau bởi dấu phẩy. Nếu cung cấp, hệ thống chỉ export các command này. Nếu bỏ trống, export toàn bộ.
+  - `tx_ids` (optional, lặp lại được): UUID của `TxCommand`, ví dụ `?tx_ids=<uuid1>&tx_ids=<uuid2>`. Nếu cung cấp, hệ thống chỉ export các command này. Nếu bỏ trống, export toàn bộ. UUID sai định dạng trả `422`.
+  - `rx_ids` (optional, lặp lại được): UUID của `RxCommand`, cùng cách dùng như `tx_ids`.
 - **Response:** 
   - `200 OK`: Trả về một file `.zip` (Content-Type: `application/zip`) chứa cấu trúc dữ liệu xuất.
   - `500 Internal Server Error`: Nếu có lỗi trong quá trình tạo file zip.
@@ -49,8 +49,9 @@ Nhập cấu hình từ một file `.zip` (được tạo ra bởi API export).
 - **Form Data Parameters:**
   - `file`: File `.zip` chứa dữ liệu cấu hình.
 - **Response:**
-  - `200 OK`: Nếu import thành công. Response sẽ trả về chi tiết kết quả số lượng record được import.
-  - `400 Bad Request`: Định dạng file không hợp lệ, thiếu `metadata.json`, hoặc gói không đúng loại (`package_type`).
+  - `200 OK`: Import thành công, body `{ "success": true, "message": "Import successful." }`.
+  - `400 Bad Request`: Không phải file `.zip` hoặc sai content-type, ZIP hỏng, thiếu `metadata.json`, sai `package_type`, thiếu hoặc sai UUID `id` của command, schema command không hợp lệ, hoặc dung lượng giải nén vượt giới hạn (chống zip bomb).
+  - `413 Payload Too Large`: File tải lên vượt `MAX_UPLOAD_BYTES`.
   - `409 Conflict`: Khi UUID của command trong file zip đã tồn tại sẵn trong database.
 
 #### Quy trình xử lý Import:

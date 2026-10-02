@@ -11,18 +11,27 @@ Dịch vụ Backend (FastAPI) cho nền tảng ECU Config Platform. Quản lý c
 ```text
 backend/
 ├── app/
-│   ├── api/routes/    # Các định tuyến HTTP (REST & WebSocket)
-│   ├── core/          # Cấu hình biến môi trường, vòng đời ứng dụng
-│   ├── db/            # Khởi tạo PostgreSQL session và repository
-│   ├── domain/        # Logic nghiệp vụ, định nghĩa schema (SQLModel)
-│   └── hardware/      # Module giao tiếp UART, thư viện parse COBS/CRC16
+│   ├── api/v1/routes/      # Route HTTP (REST) và WebSocket, chỉ nhận/trả request
+│   ├── core/               # Settings (config.py), logging, exception nghiệp vụ (exceptions.py)
+│   ├── db/                 # Engine và session PostgreSQL
+│   ├── models/             # SQLModel (bảng DB) và enum
+│   ├── schemas/            # DTO Pydantic cho request/response
+│   ├── validators/         # Rule validate nghiệp vụ, raise exception từ core/exceptions.py
+│   ├── repositories/       # Truy vấn DB (get/save/delete), không chứa nghiệp vụ
+│   ├── services/
+│   │   ├── commands/       # TX/RX command service, rx_registry cache, command_tree_builder
+│   │   ├── ecu/            # EcuService (gửi lệnh, kết nối UART)
+│   │   └── sync/           # Export/Import ZIP
+│   ├── ecu_communication/  # Hạ tầng giao tiếp ECU: transport (UART), protocol (COBS/CRC16), streaming (log, WebSocket)
+│   ├── utils/              # Helper dùng chung không phụ thuộc domain (nested_sync.py)
+│   └── main.py             # Entry point FastAPI, handler lỗi, lifespan
 ├── tests/
-│   ├── unit/          # Unit test không cần DB hay phần cứng
-│   └── integration/   # Test tích hợp API và WebSocket
-├── requirements.txt   # Các dependency
-└── main.py            # Entry point của ứng dụng
+│   ├── unit/               # Unit test không cần DB hay phần cứng
+│   └── integration/        # Test tích hợp API và WebSocket (SQLite in-memory)
+└── requirements.txt        # Các dependency
 ```
-*(Cấu trúc mang tính minh hoạ, phụ thuộc vào source code thực tế).*
+
+Luồng phụ thuộc: `api → services → repositories → models`; `services` dùng `ecu_communication` cho phần giao tiếp ECU.
 
 ## 3. Setup & Installation
 Chạy các lệnh sau tại thư mục `backend/`:
@@ -50,7 +59,15 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 --workers 1
 > [!WARNING]
 > Bắt buộc phải để `--workers 1`. Hai worker không thể cùng lúc giành quyền điều khiển một cổng Serial vật lý.
 
-## 5. Configuration
+## 5. Testing
+Chạy tại thư mục `backend/` (đã kích hoạt môi trường ảo):
+
+```bash
+python -m pytest -q
+```
+Test dùng SQLite in-memory và không cần PostgreSQL hay phần cứng.
+
+## 6. Configuration
 Các biến môi trường cần thiết (có thể tạo file `.env` theo `cp .env.example .env`):
 ```bash
 # Bắt buộc: Connection string để kết nối tới Database
@@ -67,4 +84,4 @@ CORS_ORIGINS='["http://localhost:5173","http://192.168.1.10:5173"]'
 ```
 
 ---
-**Ghi chú**: Các tài liệu thiết kế sâu hơn về kiến trúc, sequence diagram, API contract đã được dời sang thư mục `docs/`. Xem tại `docs/architecture/backend-architecture.md` và `docs/api/contract.md`.
+**Ghi chú**: Các tài liệu thiết kế sâu hơn về kiến trúc, sequence diagram, API contract đã được dời sang thư mục `docs/`. Xem tại `docs/architecture/backend-architecture.md` và các API contract trong `docs/api/` (`tx-commands.md`, `rx-commands.md`, `ecu-lifecycle.md`, `sync-api.md`).

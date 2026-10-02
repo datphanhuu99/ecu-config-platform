@@ -3,10 +3,10 @@ import queue
 import threading
 from typing import Optional
 
-from app.ecu.streaming.log_buffer import LogBuffer
-from app.ecu.protocol.frame_parser import parse_frame
-from app.ecu.protocol.rx_registry import rx_registry
-from app.ecu.protocol.rx_payload_parser import parse_rx_payload
+from app.ecu_communication.streaming.log_buffer import LogBuffer
+from app.ecu_communication.protocol.frame_parser import parse_frame
+from app.ecu_communication.protocol.rx_registry import rx_registry
+from app.ecu_communication.protocol.rx_payload_parser import parse_rx_payload
 
 logger = logging.getLogger(__name__)
 

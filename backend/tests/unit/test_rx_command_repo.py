@@ -9,6 +9,20 @@ from app.models.rx_command import (
     RxPayloadOptionBit,
 )
 from app.repositories import rx_command_repo
+from app.services.commands.command_tree_builder import apply_rx_update, build_rx_command
+
+
+def _create_rx(db, command_data, payloads_data):
+    command = build_rx_command(command_data, payloads_data)
+    rx_command_repo.save_rx_command(db, command)
+    return rx_command_repo.get_rx_command_by_id(db, command.id)
+
+
+def _update_rx(db, command_id, command_data, payloads_data):
+    command = rx_command_repo.get_rx_command_by_id(db, command_id)
+    apply_rx_update(command, command_data, payloads_data)
+    rx_command_repo.save_rx_command(db, command)
+    return rx_command_repo.get_rx_command_by_id(db, command_id)
 
 
 @pytest.fixture
@@ -50,7 +64,7 @@ def test_create_and_get_rx_command_4_levels(db_session):
         },
     ]
 
-    created = rx_command_repo.create_rx_command_full(db_session, cmd_data, payloads_data)
+    created = _create_rx(db_session, cmd_data, payloads_data)
     assert created.id is not None
     assert created.opcode == 0x1A
     assert len(created.payloads) == 2
@@ -89,7 +103,7 @@ def test_update_deletes_omitted_option_and_bits(db_session):
         }
     ]
 
-    created = rx_command_repo.create_rx_command_full(db_session, cmd_data, payloads_data)
+    created = _create_rx(db_session, cmd_data, payloads_data)
     opt1_id = created.payloads[0].options[0].id
     opt2_id = created.payloads[0].options[1].id
     opt3_id = created.payloads[0].options[2].id
@@ -112,7 +126,7 @@ def test_update_deletes_omitted_option_and_bits(db_session):
         }
     ]
 
-    updated = rx_command_repo.update_rx_command_full(
+    updated = _update_rx(
         db_session, created.id, {"name": "UpdatedMultiOptionCmd"}, updated_payloads_data
     )
 
@@ -139,7 +153,7 @@ def test_delete_command_cascades_all(db_session):
         }
     ]
 
-    created = rx_command_repo.create_rx_command_full(db_session, cmd_data, payloads_data)
+    created = _create_rx(db_session, cmd_data, payloads_data)
     cmd_id = created.id
     p_id = created.payloads[0].id
     o_id = created.payloads[0].options[0].id

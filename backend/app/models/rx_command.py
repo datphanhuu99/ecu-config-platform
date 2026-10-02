@@ -1,6 +1,12 @@
 import uuid
+from enum import Enum
 from typing import List, Optional
 from sqlmodel import SQLModel, Field, Relationship
+
+
+class RxPayloadType(str, Enum):
+    SELECT = "SELECT"
+    INPUT = "INPUT"
 
 
 class RxCommand(SQLModel, table=True):
@@ -29,7 +35,7 @@ class RxPayload(SQLModel, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     name: str
     sequence: int = Field(description="Order position in the byte frame (1, 2, 3...)")
-    type: str = Field(description="Payload field type: 'INPUT' or 'SELECT'")
+    type: RxPayloadType = Field(description="Payload field type")
     size: Optional[int] = Field(default=None, description="Size in bytes when type is INPUT")
     description: Optional[str] = None
     rx_command_id: Optional[uuid.UUID] = Field(default=None, foreign_key="rx_command.id", ondelete="CASCADE")

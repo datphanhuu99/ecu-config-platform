@@ -11,7 +11,7 @@ Database chịu trách nhiệm:
 - Là nguồn dữ liệu để backend nạp `rx_registry` vào RAM lúc startup.
 
 Database KHÔNG chịu trách nhiệm:
-- Lưu **giá trị** đã gửi/đã nhận. Console log là ring buffer 200 entry trong RAM ([log_buffer.py](../../backend/app/ecu/streaming/log_buffer.py)), mất khi restart process. Lý do: tần suất RX telemetry cao, ghi DB mỗi frame sẽ nghẽn I/O và không có consumer nào cần lịch sử dài hạn.
+- Lưu **giá trị** đã gửi/đã nhận. Console log là ring buffer 200 entry trong RAM ([log_buffer.py](../../backend/app/ecu_communication/streaming/log_buffer.py)), mất khi restart process. Lý do: tần suất RX telemetry cao, ghi DB mỗi frame sẽ nghẽn I/O và không có consumer nào cần lịch sử dài hạn.
 - Lưu user, session hoặc quyền truy cập. Hệ thống hiện chưa có Authentication.
 - Lưu trạng thái kết nối UART. Đây là state của process, không phải dữ liệu bền vững.
 - Enforce phần lớn business rule. Xem [mục 5](#5-invariant-nằm-ở-đâu).
@@ -108,7 +108,7 @@ Tổng số byte của một TX frame payload bằng `SUM(tx_payload.size)`, gh�
 
 ### Vì sao `opcode` không unique
 
-`rx_registry.find_command(opcode, data_len)` cho phép **nhiều RX command cùng opcode**, phân biệt nhau bằng tổng độ dài payload ([rx_registry.py](../../backend/app/ecu/protocol/rx_registry.py)). Đây là yêu cầu của protocol: một số ECU dùng chung opcode cho nhiều biến thể response và chỉ khác nhau ở độ dài. Nếu đặt UNIQUE trên `opcode`, khả năng này biến mất.
+`rx_registry.find_command(opcode, data_len)` cho phép **nhiều RX command cùng opcode**, phân biệt nhau bằng tổng độ dài payload ([rx_registry.py](../../backend/app/ecu_communication/protocol/rx_registry.py)). Đây là yêu cầu của protocol: một số ECU dùng chung opcode cho nhiều biến thể response và chỉ khác nhau ở độ dài. Nếu đặt UNIQUE trên `opcode`, khả năng này biến mất.
 
 Hệ quả cần biết: không có cơ chế nào ngăn tạo hai RX command **cùng opcode và cùng độ dài**. Khi đó registry lấy candidate đầu tiên tìm thấy, thứ tự không xác định.
 
@@ -125,7 +125,7 @@ expected_length = SUM(rx_payload.size WHERE type = 'INPUT')
 
 ### Thứ tự đọc bit
 
-Mỗi row `rx_payload_option_bit` mô tả **đúng một bit**, decode bằng `(byte_value >> start_bit) & 1` trong [rx_payload_parser.py](../../backend/app/ecu/protocol/rx_payload_parser.py) nên giá trị đọc ra luôn là 0 hoặc 1. `start_bit` đếm từ LSB; một option có `size = 1` chứa tối đa 8 bit, `start_bit >= size * 8` bị validator từ chối.
+Mỗi row `rx_payload_option_bit` mô tả **đúng một bit**, decode bằng `(byte_value >> start_bit) & 1` trong [rx_payload_parser.py](../../backend/app/ecu_communication/protocol/rx_payload_parser.py) nên giá trị đọc ra luôn là 0 hoặc 1. `start_bit` đếm từ LSB; một option có `size = 1` chứa tối đa 8 bit, `start_bit >= size * 8` bị validator từ chối.
 
 Không có khái niệm bitfield nhiều bit liền kề. Một trường rộng hơn 1 bit (ví dụ mode 2 bit) phải mô hình hoá thành các bit riêng lẻ, hoặc tách thành `rx_payload_option` riêng nếu nó chiếm trọn byte. Đây là trade-off có ý thức: mất khả năng biểu diễn trường multi-bit, đổi lại bỏ được toàn bộ logic tính capacity/overlap theo khoảng và mọi bit hiển thị trên console đều là cờ 0/1 đồng nhất.
 
@@ -144,7 +144,7 @@ DB gần như không có ràng buộc ngoài PK, FK và NOT NULL: **không có U
 | Hai bit trong cùng option không được trùng `start_bit` | `validate_bits()` | Không có unique index trên `(option_id, start_bit)` |
 | `sequence` liên tục từ 1 theo thứ tự client gửi | Service layer, **ghi đè** giá trị client gửi bằng `idx + 1` | Không có unique/check |
 
-Về `sequence`: `RxPayloadCreate` có field `sequence` trong DTO nhưng service luôn ghi đè bằng vị trí trong array ([rx_command_service.py](../../backend/app/services/rx_command_service.py), [tx_command_service.py](../../backend/app/services/tx_command_service.py)). Thứ tự byte trong frame do **thứ tự phần tử trong JSON array** quyết định, không phải giá trị `sequence` client gửi lên.
+Về `sequence`: `RxPayloadCreate` có field `sequence` trong DTO nhưng service luôn ghi đè bằng vị trí trong array ([rx_command_service.py](../../backend/app/services/commands/rx_command_service.py), [tx_command_service.py](../../backend/app/services/commands/tx_command_service.py)). Thứ tự byte trong frame do **thứ tự phần tử trong JSON array** quyết định, không phải giá trị `sequence` client gửi lên.
 
 Bất đối xứng `tx_payload.type` là PostgreSQL enum `txpayloadtype` còn `rx_payload.type` là `varchar`: TX dùng `TxPayloadType(str, Enum)` nên SQLModel sinh enum type, RX khai báo `type: str` nên thành varchar. Cùng một khái niệm, hai cách lưu. Hệ quả thực tế: thêm một payload type mới cho TX cần `ALTER TYPE` trong PostgreSQL, còn RX thì không — và RX chấp nhận ghi bất kỳ string vào cột, chỉ validator chặn.
 
@@ -159,7 +159,7 @@ Mọi FK đều `ON DELETE CASCADE` ở cả hai tầng:
 
 Xóa một `tx_command` kéo theo toàn bộ payload và option; xóa một `rx_command` kéo theo cả 3 tầng con.
 
-Luồng `PUT` không dựa vào cascade mà **diff tường minh theo `id`**: payload nào có `id` trong request thì update, không có `id` thì tạo mới, còn row đang tồn tại trong DB mà request không nhắc tới sẽ bị `db.delete()` (xem `update_rx_command_full` trong [rx_command_repo.py](../../backend/app/repositories/rx_command_repo.py)). Hệ quả với client: `PUT` là **replace, không phải merge** — gửi thiếu một payload đang có nghĩa là xóa nó, và gửi payload không kèm `id` sẽ tạo row mới với UUID khác thay vì sửa row cũ.
+Luồng `PUT` không dựa vào cascade mà **diff tường minh theo `id`**: payload nào có `id` trong request thì update, không có `id` thì tạo mới, còn row đang tồn tại trong DB mà request không nhắc tới sẽ bị gỡ khỏi collection và xóa nhờ cascade `delete-orphan` (xem `apply_rx_update` và `sync_children` trong [command_tree_builder.py](../../backend/app/services/commands/command_tree_builder.py) và [nested_sync.py](../../backend/app/utils/nested_sync.py)). Hệ quả với client: `PUT` là **replace, không phải merge** — gửi thiếu một payload đang có nghĩa là xóa nó, và gửi payload không kèm `id` sẽ tạo row mới với UUID khác thay vì sửa row cũ.
 
 ## 7. Tạo và thay đổi schema
 
