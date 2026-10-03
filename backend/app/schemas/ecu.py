@@ -51,3 +51,4 @@ class EcuLogEntry(BaseModel):
     raw_frame_hex: str
     parsed_data: Optional[Union[ParsedDataEnvelope, Dict[str, Any], str]] = None
     timestamp: datetime
+
