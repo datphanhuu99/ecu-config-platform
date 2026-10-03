@@ -40,7 +40,7 @@ def test_parse_frame_reverses_build_frame():
     assert parsed.cmd == 0x2A
     assert parsed.data == b"\x01\x02\x03"
     assert parsed.crc_ok is True
-    assert parsed.raw_cmd == b"\x2A\x00\x03\x01\x02\x03"
+    assert parsed.raw_cmd == b"\x2A\x01\x02\x03"
 
 
 def test_parse_frame_handles_empty_data():
@@ -62,11 +62,6 @@ def test_parse_frame_flags_bad_crc():
     assert parsed.crc_ok is False
 
 
-def test_parse_frame_returns_none_when_length_field_lies():
-    raw = bytearray(cobs_decode(build_frame(0x2A, b"\x01\x02\x03")))
-    raw[2] = 0x09  # declared length no longer matches the data carried
-
-    assert parse_frame(cobs_encode(bytes(raw))) is None
 
 
 def test_parse_frame_returns_none_for_truncated_frame():

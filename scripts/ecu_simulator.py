@@ -109,27 +109,22 @@ def calc_crc16_ccitt_false(data: bytes) -> int:
 def build_frame(cmd: int, data: bytes = b"") -> bytes:
     """
     Đóng gói frame theo chuẩn:
-    [CMD (1B)] + [Length (2B Big-Endian)] + [Data (nB)] + [CRC16 (2B Big-Endian)]
+    [CMD (1B)] + [Data (nB)] + [CRC16 (2B Big-Endian)]
     sau đó mã hóa COBS (kết thúc bằng byte 0x00).
     """
     if not (0 <= cmd <= 0xFF):
         raise ValueError(f"CMD phải nằm trong khoảng 0-255 (1 byte), nhận được: {cmd}")
-    length = len(data)
-    if length > 0xFFFF:
-        raise ValueError(f"Data vượt quá chiều dài tối đa 65535 bytes, nhận được: {length}")
 
     frame = bytearray()
     # 1. CMD (1 byte)
     frame.extend(cmd.to_bytes(1, byteorder='big'))
-    # 2. Length (2 bytes Big-Endian)
-    frame.extend(length.to_bytes(2, byteorder='big'))
-    # 3. Data
+    # 2. Data
     frame.extend(data)
-    # 4. CRC16/CCITT-FALSE (2 bytes Big-Endian)
+    # 3. CRC16/CCITT-FALSE (2 bytes Big-Endian)
     crc = calc_crc16_ccitt_false(frame)
     frame.extend(crc.to_bytes(2, byteorder='big'))
 
-    # 5. Mã hóa COBS
+    # 4. Mã hóa COBS
     return cobs_encode(bytes(frame))
 
 
@@ -195,7 +190,7 @@ def send_frame(
     """
     frame = build_frame(cmd, data)
     crc = calc_crc16_ccitt_false(
-        cmd.to_bytes(1, 'big') + len(data).to_bytes(2, 'big') + data
+        cmd.to_bytes(1, 'big') + data
     )
 
     if lock:
@@ -345,13 +340,13 @@ class EcuSimulator:
                 decoded = cobs_decode(raw_frame)
                 print(f"🔓 COBS Decoded ({len(decoded)} bytes): {decoded.hex().upper()}")
 
-                if len(decoded) < 5:
-                    print(f"[ERROR] Kích thước gói tin quá ngắn ({len(decoded)} bytes, tối thiểu 5 bytes).")
+                if len(decoded) < 3:
+                    print(f"[ERROR] Kích thước gói tin quá ngắn ({len(decoded)} bytes, tối thiểu 3 bytes).")
                     continue
 
                 cmd_id = decoded[0]
-                payload_len = int.from_bytes(decoded[1:3], byteorder='big')
-                payload = decoded[3:-2]
+                payload = decoded[1:-2]
+                payload_len = len(payload)
                 received_crc = int.from_bytes(decoded[-2:], byteorder='big')
 
                 # 2. Kiểm tra CRC16

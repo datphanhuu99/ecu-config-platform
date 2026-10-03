@@ -83,7 +83,6 @@ class EcuService:
 
         raw_cmd_bytes = bytearray()
         raw_cmd_bytes.extend(opcode.to_bytes(1, byteorder='big'))
-        raw_cmd_bytes.extend(len(data_bytes).to_bytes(2, byteorder='big'))
         raw_cmd_bytes.extend(data_bytes)
 
         log_buffer.append(

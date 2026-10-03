@@ -11,7 +11,7 @@ export interface ParsedFrameData {
   /** Decoded payload keyed by field name; SELECT fields nest one level per bit group. */
   data?: Record<string, unknown> | null;
   message?: string | null;
-  /** Opcode + length + payload, before COBS encoding. */
+  /** Opcode + payload, before COBS encoding. */
   raw_cmd_hex?: string | null;
 }
 
