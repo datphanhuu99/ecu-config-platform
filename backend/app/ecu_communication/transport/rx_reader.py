@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 READ_TIMEOUT_S = get_settings().rx_read_timeout_s
 
 FRAME_DELIMITER = 0x00
+MAX_FRAME_LEN = 1024
 
 
 class RxReader:
@@ -59,7 +60,10 @@ class RxReader:
         buffer = bytearray()
         while not self._stop_event.is_set():
             try:
-                chunk = self._serial.read(1) if self._serial else b""
+                if not self._serial:
+                    break
+                to_read = max(1, min(self._serial.in_waiting, 1024))
+                chunk = self._serial.read(to_read)
             except serial.SerialException as e:
                 logger.error("RxReader serial error: %s", e)
                 return
@@ -70,11 +74,20 @@ class RxReader:
             if not chunk:
                 continue
 
-            buffer.append(chunk[0])
-            if chunk[0] == FRAME_DELIMITER:
-                frame = bytes(buffer)
-                buffer.clear()
-                self._push(frame)
+            for b in chunk:
+                buffer.append(b)
+                if b == FRAME_DELIMITER:
+                    frame = bytes(buffer)
+                    buffer.clear()
+                    self._push(frame)
+                elif len(buffer) > MAX_FRAME_LEN:
+                    self._dropped_count += 1
+                    logger.warning(
+                        "RxReader buffer exceeded MAX_FRAME_LEN (%d bytes). Resetting buffer (total dropped=%d).",
+                        MAX_FRAME_LEN,
+                        self._dropped_count,
+                    )
+                    buffer.clear()
 
     def _push(self, frame: bytes) -> None:
         try:
