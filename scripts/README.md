@@ -293,7 +293,7 @@ Ngay khi ECU gửi gói tin lên Backend:
              "engine_flags": { "FLAGS": { "RUNNING": 1, "WARMED_UP": 1 } }
            },
            "message": null,
-           "raw_cmd_hex": "A100040C805603"
+           "raw_cmd_hex": "A10C805603"
          },
          "timestamp": "2026-09-16T15:35:10.123456+00:00"
        }
@@ -333,7 +333,7 @@ Ngay khi ECU gửi gói tin lên Backend:
            "command": "Unknown (0x01)",
            "data": null,
            "message": "Command opcode 0x01 (1) is not defined.",
-           "raw_cmd_hex": "01000100"
+           "raw_cmd_hex": "0100"
          },
          "timestamp": "2026-09-16T14:00:12.120611+00:00"
        }
@@ -361,7 +361,7 @@ Mọi entry log — cả TX lẫn RX, qua REST lẫn WebSocket — đều mang c
 | `command` | Tên lệnh kèm opcode, ví dụ `RX_ENGINE_STATE (0xA1)`. Khi opcode chưa cấu hình sẽ là `Unknown (0xA1)` |
 | `data` | Giá trị đã decode theo schema RX (chiều TX là payload vừa gửi). **Luôn `null` khi `success = false`** |
 | `message` | Lý do thất bại. `null` với frame RX decode thành công; riêng entry TX thành công mang chuỗi `"Command sent successfully"` |
-| `raw_cmd_hex` | Opcode + length + payload, trước khi mã hoá COBS |
+| `raw_cmd_hex` | Opcode + payload, trước khi mã hoá COBS |
 
 **Quy tắc hiển thị của Console log** ([`LogTerminal.tsx`](../frontend/src/components/common/LogTerminal.tsx)): `success = true` thì hiện `command`, `success = false` thì hiện `message` ở đúng vị trí đó và tô màu lỗi. Hai trường này loại trừ nhau nên không bao giờ có chuyện hiện cả hai. Dòng hex `raw_frame_hex` luôn hiện ở cả hai trường hợp; riêng các cặp `key=value` decode từ `data` chỉ xuất hiện khi thành công.
 

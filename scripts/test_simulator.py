@@ -76,15 +76,13 @@ class TestEcuSimulatorCodec(unittest.TestCase):
 
         # Decode COBS để kiểm tra nội dung
         raw = cobs_decode(frame)
-        self.assertGreaterEqual(len(raw), 5)
+        self.assertGreaterEqual(len(raw), 3)
 
         decoded_cmd = raw[0]
-        decoded_len = int.from_bytes(raw[1:3], byteorder="big")
-        decoded_data = raw[3:-2]
+        decoded_data = raw[1:-2]
         decoded_crc = int.from_bytes(raw[-2:], byteorder="big")
 
         self.assertEqual(decoded_cmd, cmd)
-        self.assertEqual(decoded_len, len(data))
         self.assertEqual(decoded_data, data)
 
         # Kiểm tra CRC

@@ -52,7 +52,7 @@ Mỗi khi có một frame tới hoặc gửi đi, backend gửi một object ri�
         "Temperature": 85
       },
       "message": null,
-      "raw_cmd_hex": "1000040BB85505"
+      "raw_cmd_hex": "100BB85505"
     },
     "timestamp": "2026-09-18T08:43:14.675659+00:00"
   }
@@ -64,4 +64,4 @@ Mỗi khi có một frame tới hoặc gửi đi, backend gửi một object ri�
 - `command`: Tên lệnh kèm opcode (VD: `Engine Telemetry (0x10)`), nếu không decode được trả về `Unknown (0xXX)`.
 - `data`: Payload dictionary của dữ liệu thực tế (chỉ có khi `success=true`).
 - `message`: Chứa mã lỗi hoặc string giải thích nếu `success=false`.
-- `raw_cmd_hex`: Dữ liệu hex trước khi un-COBS nhưng đã loại bỏ kí tự delim (`0x00`).
+- `raw_cmd_hex`: Dữ liệu hex sau khi giải mã COBS và loại bỏ CRC16 (chỉ chứa CMD và Payload).

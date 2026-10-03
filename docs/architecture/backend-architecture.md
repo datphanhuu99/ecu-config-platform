@@ -151,7 +151,7 @@ sequenceDiagram
     ES->>TS: get_by_id(id)
     TS-->>ES: TxCommand + payloads
     ES->>FB: build_frame(opcode, data)
-    FB-->>ES: bytes (CMD+Len+Data+CRC16 → COBS)
+    FB-->>ES: bytes (CMD+Data+CRC16 → COBS)
     ES->>UC: send_frame(bytes)
     UC->>SR: write + flush
     UC-->>ES: OK
