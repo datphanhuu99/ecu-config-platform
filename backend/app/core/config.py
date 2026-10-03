@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     # --- ECU transport / streaming ---
     rx_queue_maxsize: int = 1000
     rx_read_timeout_s: float = 0.1
+    rx_max_frame_bytes: int = 8192
     log_buffer_max_entries: int = 200
     ws_send_timeout_s: float = 1.0
 

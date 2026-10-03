@@ -15,7 +15,7 @@ interface Props {
   className?: string;
 }
 
-const newestIdOf = (logs: EcuLogEntry[]): number => logs[logs.length - 1]?.id ?? 0;
+const newestIdOf = (logs: EcuLogEntry[]): string => logs[logs.length - 1]?.id ?? '';
 
 /** Legacy entries may carry a bare string instead of the envelope; those decode to nothing. */
 const envelopeOf = (log: EcuLogEntry): ParsedFrameData | null =>
@@ -52,7 +52,7 @@ const headlineOf = (parsed: ParsedFrameData | null): string => {
  */
 export const LogTerminal: React.FC<Props> = ({ logs, className }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const seenIdRef = useRef(0);
+  const seenIdRef = useRef<string>('');
   const [isFollowing, setIsFollowing] = useState(true);
   const [unread, setUnread] = useState(0);
 
@@ -86,17 +86,20 @@ export const LogTerminal: React.FC<Props> = ({ logs, className }) => {
   useEffect(() => {
     const newestId = newestIdOf(logs);
 
-    // Ids restart at 1 when the backend restarts; without this the counter
-    // would read every entry as already seen and never show again.
-    if (newestId < seenIdRef.current) seenIdRef.current = 0;
-
     if (isFollowing) {
       seenIdRef.current = newestId;
       scrollToBottom();
       return;
     }
 
-    setUnread(logs.reduce((count, log) => (log.id > seenIdRef.current ? count + 1 : count), 0));
+    // Since IDs are UUIDs, we count backward to find the last seen ID.
+    // If not found, it means the buffer rolled over or the backend restarted.
+    let unreadCount = 0;
+    for (let i = logs.length - 1; i >= 0; i--) {
+      if (logs[i].id === seenIdRef.current) break;
+      unreadCount++;
+    }
+    setUnread(unreadCount);
   }, [logs, isFollowing, scrollToBottom]);
 
   return (

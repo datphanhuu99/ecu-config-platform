@@ -13,9 +13,9 @@ logger = logging.getLogger(__name__)
 # port. 100 ms is short enough for a snappy disconnect and long enough that we
 # are not busy-waiting when the ECU is quiet.
 READ_TIMEOUT_S = get_settings().rx_read_timeout_s
+MAX_FRAME_LEN = get_settings().rx_max_frame_bytes
 
 FRAME_DELIMITER = 0x00
-MAX_FRAME_LEN = 1024
 
 
 class RxReader:
@@ -62,7 +62,7 @@ class RxReader:
             try:
                 if not self._serial:
                     break
-                to_read = max(1, min(self._serial.in_waiting, 1024))
+                to_read = max(1, min(self._serial.in_waiting, MAX_FRAME_LEN))
                 chunk = self._serial.read(to_read)
             except serial.SerialException as e:
                 logger.error("RxReader serial error: %s", e)
