@@ -45,6 +45,11 @@ class UartClient:
             raise UartError(f"Failed to list serial ports: {e}") from e
 
     def connect(self, port: str, baudrate: int):
+        # LOCKING INVARIANT: We hold _writer_lock while stopping the RX pipeline.
+        # This is currently safe because neither the RxReader nor RxDispatcher thread
+        # attempts to acquire _writer_lock. If future logic requires the background
+        # threads to write to the port (and thus acquire the lock), this MUST be
+        # refactored to stop the pipeline outside the lock to avoid deadlocks.
         with self._writer_lock:
             if self.serial_conn and self.serial_conn.is_open:
                 if self.port == port and self.baudrate == baudrate:
@@ -68,6 +73,8 @@ class UartClient:
             self._start_rx_pipeline()
 
     def disconnect(self):
+        # LOCKING INVARIANT: We hold _writer_lock while stopping the RX pipeline.
+        # See comment in connect() regarding thread safety and deadlock avoidance.
         with self._writer_lock:
             self._stop_rx_pipeline()
             if self.serial_conn and self.serial_conn.is_open:

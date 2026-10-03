@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field
 from typing import Literal, Optional, List, Dict, Union, Any
 from datetime import datetime
+from uuid import UUID
 
 from app.schemas.common import ActionResponse
 
@@ -45,8 +46,9 @@ class ParsedDataEnvelope(BaseModel):
 
 
 class EcuLogEntry(BaseModel):
-    id: int
+    id: UUID
     direction: Literal["TX", "RX"]
     raw_frame_hex: str
     parsed_data: Optional[Union[ParsedDataEnvelope, Dict[str, Any], str]] = None
     timestamp: datetime
+

@@ -1,7 +1,7 @@
 import queue
 import time
 
-from app.ecu_communication.transport.rx_reader import RxReader
+from app.ecu_communication.transport.rx_reader import RxReader, MAX_FRAME_LEN
 
 
 class FakeSerial:
@@ -11,8 +11,11 @@ class FakeSerial:
         self._chunks = list(chunks)
         self.timeout = None
 
+    @property
+    def in_waiting(self):
+        return sum(len(c) for c in self._chunks)
+
     def read(self, size):
-        assert size == 1
         if not self._chunks:
             return b""
         return self._chunks.pop(0)
@@ -71,3 +74,16 @@ def test_reader_start_is_idempotent():
     reader.start(FakeSerial([b""]))
     reader.start(FakeSerial([b""]))
     reader.stop()
+
+
+def test_reader_buffer_exceeds_max_len_resets():
+    q: "queue.Queue[bytes]" = queue.Queue(maxsize=10)
+    # We feed MAX_FRAME_LEN + 50 bytes without delimiter.
+    # Buffer should reset, increasing dropped_count, and no frame is yielded.
+    chunks = [b"\x01" * (MAX_FRAME_LEN + 50), b"\x00"]
+    reader = RxReader(q)
+    reader.start(FakeSerial(chunks))
+    time.sleep(0.2)
+    reader.stop()
+
+    assert reader.dropped_count >= 1

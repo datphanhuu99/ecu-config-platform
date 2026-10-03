@@ -29,7 +29,7 @@ class Settings(BaseSettings):
 
     # --- CORS ---
     # Only browser clients are affected; non-browser callers (curl, Postman) bypass CORS.
-    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+    cors_origins: list[str] = Field(default_factory=lambda: ["*"])
 
     # --- Upload / sync limits ---
     max_upload_bytes: int = 5 * 1024 * 1024
@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     # --- ECU transport / streaming ---
     rx_queue_maxsize: int = 1000
     rx_read_timeout_s: float = 0.1
+    rx_max_frame_bytes: int = 8192
     log_buffer_max_entries: int = 200
     ws_send_timeout_s: float = 1.0
 

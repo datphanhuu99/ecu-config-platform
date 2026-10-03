@@ -42,7 +42,9 @@ const logIncoming = (message: StreamMessage): void => {
 const mergeEntries = (current: EcuLogEntry[], incoming: EcuLogEntry[]): EcuLogEntry[] => {
   const byId = new Map(current.map(log => [log.id, log]));
   incoming.forEach(log => byId.set(log.id, log));
-  return [...byId.values()].sort((a, b) => a.id - b.id).slice(-MAX_CONSOLE_ENTRIES);
+  return [...byId.values()]
+    .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
+    .slice(-MAX_CONSOLE_ENTRIES);
 };
 
 /**
@@ -60,21 +62,14 @@ export const useLogStream = (): EcuLogEntry[] => {
     let reconnectDelayMs = RECONNECT_MIN_MS;
 
     const applySnapshot = (entries: EcuLogEntry[]) => {
-      setLogs(previous => {
-        const newestOnScreen = previous[previous.length - 1]?.id ?? 0;
-        const newestInSnapshot = entries[entries.length - 1]?.id ?? 0;
-        // Ids restart at 1 when the backend restarts, so an older-looking
-        // snapshot means a fresh buffer rather than entries we already hold.
-        return newestInSnapshot < newestOnScreen ? entries : mergeEntries(previous, entries);
-      });
+      setLogs(previous => mergeEntries(previous, entries));
     };
 
     const applyEntry = (entry: EcuLogEntry) => {
       setLogs(previous => {
-        const newest = previous[previous.length - 1];
         // The server subscribes us before sending the snapshot, so the same
-        // entry can arrive twice; ids only ever grow within one backend run.
-        if (newest && newest.id >= entry.id) return previous;
+        // entry can arrive twice; UUID deduplication handles it perfectly.
+        if (previous.some(p => p.id === entry.id)) return previous;
         return [...previous, entry].slice(-MAX_CONSOLE_ENTRIES);
       });
     };

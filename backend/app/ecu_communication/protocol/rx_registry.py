@@ -1,5 +1,6 @@
 import logging
 import threading
+from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 from uuid import UUID
 from sqlmodel import Session
@@ -8,6 +9,33 @@ from app.models.rx_command import RxCommand, RxPayloadType
 from app.repositories import rx_command_repo
 
 logger = logging.getLogger(__name__)
+
+@dataclass(frozen=True)
+class RxPayloadOptionBitSnapshot:
+    name: str
+    start_bit: int
+
+@dataclass(frozen=True)
+class RxPayloadOptionSnapshot:
+    name: str
+    size: Optional[int]
+    bits: List[RxPayloadOptionBitSnapshot]
+
+@dataclass(frozen=True)
+class RxPayloadSnapshot:
+    sequence: int
+    name: str
+    type: RxPayloadType
+    size: Optional[int]
+    options: List[RxPayloadOptionSnapshot]
+
+@dataclass(frozen=True)
+class RxCommandSnapshot:
+    id: UUID
+    opcode: int
+    name: str
+    expected_length: int
+    payloads: List[RxPayloadSnapshot]
 
 
 def calculate_expected_length(command: RxCommand) -> int:
@@ -22,6 +50,30 @@ def calculate_expected_length(command: RxCommand) -> int:
     return total
 
 
+def build_snapshot(cmd: RxCommand) -> RxCommandSnapshot:
+    payloads = []
+    for p in cmd.payloads:
+        options = []
+        for o in p.options:
+            bits = [RxPayloadOptionBitSnapshot(name=b.name, start_bit=b.start_bit) for b in o.bits]
+            options.append(RxPayloadOptionSnapshot(name=o.name, size=o.size, bits=bits))
+        payloads.append(
+            RxPayloadSnapshot(
+                sequence=p.sequence,
+                name=p.name,
+                type=p.type,
+                size=p.size,
+                options=options
+            )
+        )
+    return RxCommandSnapshot(
+        id=cmd.id,
+        opcode=cmd.opcode,
+        name=cmd.name,
+        expected_length=calculate_expected_length(cmd),
+        payloads=payloads
+    )
+
 class RxRegistry:
     """
     In-memory registry of configured RX commands.
@@ -30,15 +82,15 @@ class RxRegistry:
 
     def __init__(self):
         self._lock = threading.Lock()
-        self._commands_by_opcode: Dict[int, List[RxCommand]] = {}
+        self._commands_by_opcode: Dict[int, List[RxCommandSnapshot]] = {}
 
     def load_all(self, db: Session) -> None:
         """Load all commands from the database on startup."""
         commands = rx_command_repo.get_all_rx_commands_full(db)
-        new_map: Dict[int, List[RxCommand]] = {}
+        new_map: Dict[int, List[RxCommandSnapshot]] = {}
 
         for cmd in commands:
-            new_map.setdefault(cmd.opcode, []).append(cmd)
+            new_map.setdefault(cmd.opcode, []).append(build_snapshot(cmd))
 
         with self._lock:
             self._commands_by_opcode = new_map
@@ -47,16 +99,17 @@ class RxRegistry:
 
     def sync_command(self, command: RxCommand) -> None:
         """Add or update an RX command in cache."""
+        snapshot = build_snapshot(command)
         with self._lock:
             # Remove any existing instance with this ID (handles opcode change)
             for op, cmd_list in self._commands_by_opcode.items():
-                self._commands_by_opcode[op] = [c for c in cmd_list if c.id != command.id]
+                self._commands_by_opcode[op] = [c for c in cmd_list if c.id != snapshot.id]
 
-            self._commands_by_opcode.setdefault(command.opcode, []).append(command)
+            self._commands_by_opcode.setdefault(snapshot.opcode, []).append(snapshot)
             # Clean up empty opcode entries
             self._commands_by_opcode = {k: v for k, v in self._commands_by_opcode.items() if v}
 
-        logger.debug("RxRegistry synced command id=%s, opcode=0x%02X.", command.id, command.opcode)
+        logger.debug("RxRegistry synced command id=%s, opcode=0x%02X.", snapshot.id, snapshot.opcode)
 
     def remove_command(self, command_id: UUID) -> None:
         """Remove an RX command by ID from cache."""
@@ -68,9 +121,9 @@ class RxRegistry:
 
         logger.debug("RxRegistry removed command id=%s.", command_id)
 
-    def find_command(self, opcode: int, data_len: int) -> Tuple[Optional[RxCommand], Optional[str]]:
+    def find_command(self, opcode: int, data_len: int) -> Tuple[Optional[RxCommandSnapshot], Optional[str]]:
         """
-        Find a matching RxCommand by opcode and data length.
+        Find a matching RxCommandSnapshot by opcode and data length.
         Returns (command, warning_message):
         - If not registered: (None, None)
         - If matched with correct length: (command, None)
@@ -84,15 +137,14 @@ class RxRegistry:
 
         # 1. Try to find exact length match
         for cmd in candidates:
-            if calculate_expected_length(cmd) == data_len:
+            if cmd.expected_length == data_len:
                 return cmd, None
 
         # 2. Opcode found, but length mismatched -> return first candidate with warning
         primary_cmd = candidates[0]
-        expected_len = calculate_expected_length(primary_cmd)
         warning = (
             f"Command '{primary_cmd.name}' (opcode 0x{opcode:02X}) found, but received data length "
-            f"({data_len} bytes) does not match configured length ({expected_len} bytes)."
+            f"({data_len} bytes) does not match configured length ({primary_cmd.expected_length} bytes)."
         )
         return primary_cmd, warning
 

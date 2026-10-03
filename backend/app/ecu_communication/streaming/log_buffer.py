@@ -1,5 +1,6 @@
 import logging
 import threading
+import uuid
 from collections import deque
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -18,7 +19,7 @@ EntrySubscriber = Callable[["LogEntry"], None]
 
 @dataclass(frozen=True)
 class LogEntry:
-    id: int
+    id: uuid.UUID
     direction: Direction
     raw_frame_hex: str
     parsed_data: Optional[Union[Dict[str, Any], str]]
@@ -38,7 +39,6 @@ class LogBuffer:
     def __init__(self, max_entries: int = MAX_BUFFER_ENTRIES):
         self._entries: deque = deque(maxlen=max_entries)
         self._lock = threading.Lock()
-        self._next_id = 1
         self._subscribers: List[EntrySubscriber] = []
         self._subscribers_lock = threading.Lock()
 
@@ -50,13 +50,12 @@ class LogBuffer:
     ) -> LogEntry:
         with self._lock:
             entry = LogEntry(
-                id=self._next_id,
+                id=uuid.uuid4(),
                 direction=direction,
                 raw_frame_hex=raw_frame_hex,
                 parsed_data=parsed_data,
                 timestamp=datetime.now(timezone.utc),
             )
-            self._next_id += 1
             self._entries.append(entry)
         self._notify(entry)
         return entry

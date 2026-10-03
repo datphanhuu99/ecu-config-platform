@@ -16,8 +16,8 @@ export interface ParsedFrameData {
 }
 
 export interface EcuLogEntry {
-  /** Ring-buffer sequence number; restarts at 1 when the backend restarts. */
-  id: number;
+  /** Unique UUID to prevent cross-restart deduplication collisions on the client. */
+  id: string;
   direction: 'TX' | 'RX';
   /** The COBS-encoded frame as it went over the wire. */
   raw_frame_hex: string;
