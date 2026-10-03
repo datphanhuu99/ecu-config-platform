@@ -3,6 +3,7 @@ import dataclasses
 import json
 import logging
 import threading
+import uuid
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Optional, Protocol
@@ -106,6 +107,8 @@ def entry_to_dict(entry: LogEntry) -> dict[str, Any]:
     ts = data["timestamp"]
     if isinstance(ts, datetime):
         data["timestamp"] = ts.isoformat()
+    if isinstance(data.get("id"), uuid.UUID):
+        data["id"] = str(data["id"])
     return data
 
 
