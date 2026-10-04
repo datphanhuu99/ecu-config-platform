@@ -14,12 +14,12 @@ from app.core.exceptions import (
     UartNotConnectedError,
     UartWriteError,
 )
-from app.ecu_communication.transport.rx_dispatcher import RxDispatcher
-from app.ecu_communication.transport.rx_reader import RxReader
+from app.ecu_communication.dispatcher.rx_dispatcher import RxDispatcher
+from app.ecu_communication.transport.uart_receiver import UartReceiver
 
 logger = logging.getLogger(__name__)
 
-# Bounded so a chatty ECU cannot balloon memory; drops are surfaced by RxReader.
+# Bounded so a chatty ECU cannot balloon memory; drops are surfaced by UartReceiver.
 RX_QUEUE_MAXSIZE = get_settings().rx_queue_maxsize
 
 
@@ -30,11 +30,11 @@ class UartClient:
         self.baudrate = None
         self.error_count = 0
         self.last_updated = datetime.now(timezone.utc)
-        # Only guards writes and connect/disconnect; RxReader owns reads
+        # Only guards writes and connect/disconnect; UartReceiver owns reads
         # independently so TX is never blocked by a slow RX byte.
         self._writer_lock = threading.Lock()
         self._rx_queue: "queue.Queue[bytes]" = queue.Queue(maxsize=RX_QUEUE_MAXSIZE)
-        self._rx_reader = RxReader(self._rx_queue)
+        self._uart_receiver = UartReceiver(self._rx_queue)
         self._rx_dispatcher = RxDispatcher(self._rx_queue, log_buffer)
 
     def get_ports(self):
@@ -46,7 +46,7 @@ class UartClient:
 
     def connect(self, port: str, baudrate: int):
         # LOCKING INVARIANT: We hold _writer_lock while stopping the RX pipeline.
-        # This is currently safe because neither the RxReader nor RxDispatcher thread
+        # This is currently safe because neither the UartReceiver nor RxDispatcher thread
         # attempts to acquire _writer_lock. If future logic requires the background
         # threads to write to the port (and thus acquire the lock), this MUST be
         # refactored to stop the pipeline outside the lock to avoid deadlocks.
@@ -111,11 +111,11 @@ class UartClient:
 
     def _start_rx_pipeline(self) -> None:
         self._rx_dispatcher.start()
-        self._rx_reader.start(self.serial_conn)
+        self._uart_receiver.start(self.serial_conn)
 
     def _stop_rx_pipeline(self) -> None:
         # Reader first so no new frames land in the queue while dispatcher drains.
-        self._rx_reader.stop()
+        self._uart_receiver.stop()
         self._rx_dispatcher.stop()
         # Drop leftover frames so a reconnect starts on a clean queue.
         while True:

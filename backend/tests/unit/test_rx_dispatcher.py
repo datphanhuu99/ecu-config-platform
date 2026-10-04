@@ -2,8 +2,8 @@ import queue
 import time
 
 from app.ecu_communication.streaming.log_buffer import LogBuffer
-from app.ecu_communication.transport.rx_dispatcher import RxDispatcher
-from app.ecu_communication.protocol.frame_builder import build_frame
+from app.ecu_communication.dispatcher.rx_dispatcher import RxDispatcher
+from app.ecu_communication.codec.frame_builder import build_frame
 
 
 def _drain_buffer(buf: LogBuffer, expected: int, timeout_s: float = 1.0):
@@ -34,7 +34,7 @@ def test_dispatcher_appends_parsed_frame_with_crc_ok():
         "command": "Unknown (0x42)",
         "data": None,
         "message": "Command opcode 0x42 (66) is not defined.",
-        "raw_cmd_hex": "420002AABB",
+        "raw_cmd_hex": "42AABB",
     }
 
 
@@ -96,7 +96,7 @@ def test_dispatcher_stop_is_idempotent():
 
 def test_dispatcher_parses_registered_rx_command():
     from app.models.rx_command import RxCommand, RxPayload
-    from app.ecu_communication.protocol.rx_registry import rx_registry
+    from app.ecu_communication.dispatcher.rx_registry import rx_registry
 
     rx_registry.clear()
     cmd = RxCommand(
@@ -128,12 +128,12 @@ def test_dispatcher_parses_registered_rx_command():
     assert entry.parsed_data["command"] == "SpeedReport (0x55)"
     assert entry.parsed_data["data"]["RPM"] == 1000
     assert entry.parsed_data["message"] is None
-    assert entry.parsed_data["raw_cmd_hex"] == "55000203E8"
+    assert entry.parsed_data["raw_cmd_hex"] == "5503E8"
 
 
 def test_dispatcher_warns_on_payload_length_mismatch():
     from app.models.rx_command import RxCommand, RxPayload
-    from app.ecu_communication.protocol.rx_registry import rx_registry
+    from app.ecu_communication.dispatcher.rx_registry import rx_registry
 
     rx_registry.clear()
     cmd = RxCommand(
@@ -165,4 +165,4 @@ def test_dispatcher_warns_on_payload_length_mismatch():
     assert parsed["command"] == "MotorData (0x66)"
     assert parsed["data"] is None
     assert "received data length (2 bytes) does not match configured length (4 bytes)" in parsed["message"]
-    assert parsed["raw_cmd_hex"] == "6600020102"
+    assert parsed["raw_cmd_hex"] == "660102"

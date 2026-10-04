@@ -1,7 +1,7 @@
 import queue
 import time
 
-from app.ecu_communication.transport.rx_reader import RxReader, MAX_FRAME_LEN
+from app.ecu_communication.transport.uart_receiver import UartReceiver, MAX_FRAME_LEN
 
 
 class FakeSerial:
@@ -35,7 +35,7 @@ def _drain(q, expected, timeout_s=1.0):
 def test_reader_splits_stream_at_zero_delimiter():
     q: "queue.Queue[bytes]" = queue.Queue(maxsize=10)
     chunks = [b"\x01", b"\x02", b"\x00", b"\x03", b"\x00", b""]
-    reader = RxReader(q)
+    reader = UartReceiver(q)
     reader.start(FakeSerial(chunks))
     frames = _drain(q, expected=2)
     reader.stop()
@@ -47,7 +47,7 @@ def test_reader_drops_trailing_partial_frame_on_stop():
     q: "queue.Queue[bytes]" = queue.Queue(maxsize=10)
     # No terminator on the tail — must not surface as a frame.
     chunks = [b"\x01", b"\x02", b"\x03", b""]
-    reader = RxReader(q)
+    reader = UartReceiver(q)
     reader.start(FakeSerial(chunks))
     time.sleep(0.2)
     reader.stop()
@@ -58,7 +58,7 @@ def test_reader_drops_trailing_partial_frame_on_stop():
 def test_reader_counts_drops_when_queue_full():
     q: "queue.Queue[bytes]" = queue.Queue(maxsize=1)
     chunks = [b"\x01", b"\x00", b"\x02", b"\x00", b"\x03", b"\x00", b""]
-    reader = RxReader(q)
+    reader = UartReceiver(q)
     reader.start(FakeSerial(chunks))
     time.sleep(0.3)
     reader.stop()
@@ -70,7 +70,7 @@ def test_reader_counts_drops_when_queue_full():
 
 def test_reader_start_is_idempotent():
     q: "queue.Queue[bytes]" = queue.Queue(maxsize=10)
-    reader = RxReader(q)
+    reader = UartReceiver(q)
     reader.start(FakeSerial([b""]))
     reader.start(FakeSerial([b""]))
     reader.stop()
@@ -81,7 +81,7 @@ def test_reader_buffer_exceeds_max_len_resets():
     # We feed MAX_FRAME_LEN + 50 bytes without delimiter.
     # Buffer should reset, increasing dropped_count, and no frame is yielded.
     chunks = [b"\x01" * (MAX_FRAME_LEN + 50), b"\x00"]
-    reader = RxReader(q)
+    reader = UartReceiver(q)
     reader.start(FakeSerial(chunks))
     time.sleep(0.2)
     reader.stop()

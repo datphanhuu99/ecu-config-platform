@@ -6,7 +6,7 @@ from sqlmodel import SQLModel, Session, create_engine
 
 import app.services.ecu.ecu_service as ecu_service
 from app.db.session import get_session
-from app.ecu_communication.protocol.rx_registry import rx_registry
+from app.ecu_communication.dispatcher.rx_registry import rx_registry
 from app.core.exceptions import UartConnectError, UartError, UartNotConnectedError, UartWriteError
 from app.ecu_communication.transport.uart_client import UartClient
 from app.main import app

@@ -9,7 +9,7 @@ description: Phát triển, debug và test giao tiếp hai chiều giữa fronte
 
 ```text
 TX: Frontend → REST/API → UartClient → UART/PTY → ECU
-RX: ECU → UART/PTY → RxReader → Parser/Dispatcher → REST/WebSocket/UI
+RX: ECU → UART/PTY → UartReceiver → Parser/Dispatcher → REST/WebSocket/UI
 ```
 
 ## Discovery bắt buộc
