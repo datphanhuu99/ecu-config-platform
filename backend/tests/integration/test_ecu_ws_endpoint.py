@@ -87,18 +87,18 @@ def test_get_logs_rest_returns_dict_parsed_data():
             "command": "Engine Telemetry (0x10)",
             "data": {"RPM": 3000, "Temperature": 85},
             "message": None,
-            "raw_cmd_hex": "1000040BB85505",
+            "raw_cmd_hex": "100BB85505",
         },
     )
     log_buffer.append(
         direction="RX",
-        raw_frame_hex="029901AABBCC00",
+        raw_frame_hex="0299AABBCC00",
         parsed_data={
             "success": False,
             "command": "Unknown (0x99)",
             "data": None,
             "message": "Command opcode 0x99 is not defined.",
-            "raw_cmd_hex": "9901AABB",
+            "raw_cmd_hex": "99AABB",
         },
     )
 
@@ -111,7 +111,7 @@ def test_get_logs_rest_returns_dict_parsed_data():
         assert data[0]["parsed_data"]["success"] is True
         assert data[0]["parsed_data"]["command"] == "Engine Telemetry (0x10)"
         assert data[0]["parsed_data"]["data"]["RPM"] == 3000
-        assert data[1]["raw_frame_hex"] == "029901AABBCC00"
+        assert data[1]["raw_frame_hex"] == "0299AABBCC00"
         assert data[1]["parsed_data"]["success"] is False
         assert data[1]["parsed_data"]["command"] == "Unknown (0x99)"
 
@@ -128,7 +128,7 @@ def test_ws_endpoint_streams_dict_parsed_data():
                     "command": "MotorTelemetry (0x1A)",
                     "data": {"Speed": 1000, "Mode": 1},
                     "message": None,
-                    "raw_cmd_hex": "1A000303E801",
+                    "raw_cmd_hex": "1A03E801",
                 },
             )
             msg = json.loads(ws.receive_text())

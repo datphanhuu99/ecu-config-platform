@@ -27,7 +27,7 @@ flowchart TD
         SVC["Service layer<br/>services/commands (Tx/Rx), services/ecu (EcuService), services/sync (SyncService)"]
         REPO["Repository layer<br/>tx_command_repo, rx_command_repo"]
         subgraph ECU_DOM["ecu_communication (infra)"]
-            TR["transport/<br/>UartClient + RxReader + RxDispatcher"]
+            TR["transport/<br/>UartClient + UartReceiver + RxDispatcher"]
             ST["streaming/<br/>log_buffer (ring 200) + ws_broadcaster"]
             PR["protocol/<br/>COBS + CRC16 + frame builder/parser<br/>+ rx_registry + rx_payload_parser"]
         end
@@ -115,7 +115,7 @@ sequenceDiagram
     participant S as EcuService
     participant UC as UartClient
     participant SR as serial.Serial
-    participant RXR as RxReader (thread)
+    participant RXR as UartReceiver (thread)
     participant RXD as RxDispatcher (thread)
 
     FE->>R: POST /ecu/connect { port, baudrate }
@@ -170,7 +170,7 @@ sequenceDiagram
     autonumber
     participant ECU as ECU device
     participant SR as serial port
-    participant RXR as RxReader (thread)
+    participant RXR as UartReceiver (thread)
     participant Q as _rx_queue
     participant RXD as RxDispatcher (thread)
     participant FP as frame_parser
@@ -237,6 +237,6 @@ sequenceDiagram
 
   Route vẫn có thể raise `HTTPException` cho lỗi thuần HTTP (định dạng/kích thước file upload). Input sai schema Pydantic trả `422` theo mặc định của FastAPI.
 - **Lỗi UART:** `UartClient` raise `UartConnectError`, `UartNotConnectedError`, `UartWriteError` (cùng gốc `UartError`, định nghĩa trong `core/exceptions.py`, không kế thừa `DomainError`) kèm stack trace trong log. `EcuService` dịch sang lỗi nghiệp vụ; exception không lường trước không bị nuốt.
-- **Queue Overflow:** Queue có `maxsize=1000`. Nếu ECU bắn dữ liệu quá nhanh, RXDispatcher xử lý không kịp, RxReader sẽ drop frame (lỗi không chặn thread đọc).
+- **Queue Overflow:** Queue có `maxsize=1000`. Nếu ECU bắn dữ liệu quá nhanh, RXDispatcher xử lý không kịp, UartReceiver sẽ drop frame (lỗi không chặn thread đọc).
 - **Client treo WebSocket:** Nếu UI ngắt kết nối không sạch, WebSocket broadcaster áp dụng timeout `asyncio.wait_for`. Nếu không gửi được trong vòng 1s, socket đó bị drop silently để không nghẽn các clients khác.
 - **N+1 Prevention:** Các thao tác truy vấn CSDL 4 cấp độ đều dùng `selectinload` để xử lý eager load.

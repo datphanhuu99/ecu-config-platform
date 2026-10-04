@@ -340,7 +340,7 @@ Ngay khi ECU gửi gói tin lên Backend:
      }
      ```
 
-  💡 **Lưu ý quan trọng nếu không thấy tin nhắn nhảy trên Postman:** Mỗi khi khởi động lại Backend container, Backend sẽ ở trạng thái ngắt kết nối (`disconnected`). Bạn cần kích hoạt Backend kết nối vào cổng UART ảo `/tmp/ttyV0` thì tiến trình đọc `RxReader` mới bắt đầu chạy:
+  💡 **Lưu ý quan trọng nếu không thấy tin nhắn nhảy trên Postman:** Mỗi khi khởi động lại Backend container, Backend sẽ ở trạng thái ngắt kết nối (`disconnected`). Bạn cần kích hoạt Backend kết nối vào cổng UART ảo `/tmp/ttyV0` thì tiến trình đọc `UartReceiver` mới bắt đầu chạy:
   - **Cách 1 (Web UI)**: Vào trang **Parameters** ➔ Nhập `/tmp/ttyV0` @ `115200` ➔ Bấm **Connect**.
   - **Cách 2 (API/cURL)**:
   ```bash

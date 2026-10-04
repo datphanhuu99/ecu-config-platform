@@ -34,7 +34,7 @@ def test_dispatcher_appends_parsed_frame_with_crc_ok():
         "command": "Unknown (0x42)",
         "data": None,
         "message": "Command opcode 0x42 (66) is not defined.",
-        "raw_cmd_hex": "420002AABB",
+        "raw_cmd_hex": "42AABB",
     }
 
 
@@ -128,7 +128,7 @@ def test_dispatcher_parses_registered_rx_command():
     assert entry.parsed_data["command"] == "SpeedReport (0x55)"
     assert entry.parsed_data["data"]["RPM"] == 1000
     assert entry.parsed_data["message"] is None
-    assert entry.parsed_data["raw_cmd_hex"] == "55000203E8"
+    assert entry.parsed_data["raw_cmd_hex"] == "5503E8"
 
 
 def test_dispatcher_warns_on_payload_length_mismatch():
@@ -165,4 +165,4 @@ def test_dispatcher_warns_on_payload_length_mismatch():
     assert parsed["command"] == "MotorData (0x66)"
     assert parsed["data"] is None
     assert "received data length (2 bytes) does not match configured length (4 bytes)" in parsed["message"]
-    assert parsed["raw_cmd_hex"] == "6600020102"
+    assert parsed["raw_cmd_hex"] == "660102"

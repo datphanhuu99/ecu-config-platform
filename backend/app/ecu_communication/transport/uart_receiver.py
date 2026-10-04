@@ -18,7 +18,7 @@ MAX_FRAME_LEN = get_settings().rx_max_frame_bytes
 FRAME_DELIMITER = 0x00
 
 
-class RxReader:
+class UartReceiver:
     """
     Background reader that turns the incoming byte stream into whole COBS frames.
 
@@ -43,7 +43,7 @@ class RxReader:
         self._stop_event.clear()
         self._thread = threading.Thread(target=self._run, name="ecu-rx-reader", daemon=True)
         self._thread.start()
-        logger.info("RxReader started.")
+        logger.info("UartReceiver started.")
 
     def stop(self, join_timeout_s: float = 1.0) -> None:
         if self._thread is None:
@@ -51,10 +51,10 @@ class RxReader:
         self._stop_event.set()
         self._thread.join(timeout=join_timeout_s)
         if self._thread.is_alive():
-            logger.warning("RxReader thread did not stop within %.1fs.", join_timeout_s)
+            logger.warning("UartReceiver thread did not stop within %.1fs.", join_timeout_s)
         self._thread = None
         self._serial = None
-        logger.info("RxReader stopped.")
+        logger.info("UartReceiver stopped.")
 
     def _run(self) -> None:
         buffer = bytearray()
