@@ -9,7 +9,7 @@ from app.services.commands.command_tree_builder import apply_rx_update, build_rx
 from app.utils.nested_sync import split_command_payload
 from app.schemas.rx_command import RxCommandCreate
 from app.validators.rx_command_validator import RxCommandValidator
-from app.ecu_communication.protocol.rx_registry import rx_registry
+from app.ecu_communication.dispatcher.rx_registry import rx_registry
 
 
 class RxCommandService:

@@ -11,7 +11,7 @@ from starlette.datastructures import UploadFile
 
 from app.main import app
 from app.db.session import get_session
-from app.ecu_communication.protocol.rx_registry import rx_registry
+from app.ecu_communication.dispatcher.rx_registry import rx_registry
 import app.api.v1.routes.commands_sync as sync_route
 import app.services.sync.sync_service as sync_service
 

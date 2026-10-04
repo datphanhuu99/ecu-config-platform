@@ -20,7 +20,7 @@ from app.core.exceptions import (
 from app.core.logging import setup_logging
 from app.db.session import init_db, engine
 from sqlmodel import Session
-from app.ecu_communication.protocol.rx_registry import rx_registry
+from app.ecu_communication.dispatcher.rx_registry import rx_registry
 from app.ecu_communication.streaming.log_buffer import log_buffer
 from app.ecu_communication.streaming.ws_broadcaster import ws_broadcaster
 

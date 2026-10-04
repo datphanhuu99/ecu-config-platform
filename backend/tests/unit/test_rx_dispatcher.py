@@ -2,8 +2,8 @@ import queue
 import time
 
 from app.ecu_communication.streaming.log_buffer import LogBuffer
-from app.ecu_communication.transport.rx_dispatcher import RxDispatcher
-from app.ecu_communication.protocol.frame_builder import build_frame
+from app.ecu_communication.dispatcher.rx_dispatcher import RxDispatcher
+from app.ecu_communication.codec.frame_builder import build_frame
 
 
 def _drain_buffer(buf: LogBuffer, expected: int, timeout_s: float = 1.0):
@@ -96,7 +96,7 @@ def test_dispatcher_stop_is_idempotent():
 
 def test_dispatcher_parses_registered_rx_command():
     from app.models.rx_command import RxCommand, RxPayload
-    from app.ecu_communication.protocol.rx_registry import rx_registry
+    from app.ecu_communication.dispatcher.rx_registry import rx_registry
 
     rx_registry.clear()
     cmd = RxCommand(
@@ -133,7 +133,7 @@ def test_dispatcher_parses_registered_rx_command():
 
 def test_dispatcher_warns_on_payload_length_mismatch():
     from app.models.rx_command import RxCommand, RxPayload
-    from app.ecu_communication.protocol.rx_registry import rx_registry
+    from app.ecu_communication.dispatcher.rx_registry import rx_registry
 
     rx_registry.clear()
     cmd = RxCommand(

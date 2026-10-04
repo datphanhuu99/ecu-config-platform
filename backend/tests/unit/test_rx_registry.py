@@ -2,7 +2,7 @@ from app.models.rx_command import (
     RxCommand,
     RxPayload,
 )
-from app.ecu_communication.protocol.rx_registry import RxRegistry
+from app.ecu_communication.dispatcher.rx_registry import RxRegistry
 
 
 def test_registry_find_exact_match():

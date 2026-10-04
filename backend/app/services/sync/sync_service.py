@@ -16,7 +16,7 @@ from app.schemas.tx_command import TxCommandCreateWithPayloads, TxCommandReadWit
 from app.schemas.rx_command import RxCommandCreate, RxCommandRead
 from app.validators.tx_command_validator import TxCommandValidator
 from app.validators.rx_command_validator import RxCommandValidator
-from app.ecu_communication.protocol.rx_registry import rx_registry
+from app.ecu_communication.dispatcher.rx_registry import rx_registry
 
 # Module-level so tests can monkey-patch without clearing the Settings cache.
 MAX_UNCOMPRESSED_BYTES = get_settings().max_uncompressed_bytes

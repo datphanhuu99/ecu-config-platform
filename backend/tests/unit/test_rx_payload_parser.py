@@ -4,7 +4,7 @@ from app.models.rx_command import (
     RxPayloadOption,
     RxPayloadOptionBit,
 )
-from app.ecu_communication.protocol.rx_payload_parser import parse_rx_payload
+from app.ecu_communication.dispatcher.rx_payload_parser import parse_rx_payload
 
 
 def test_parse_input_fields_big_endian():

@@ -14,7 +14,7 @@ from app.core.exceptions import (
     UartNotConnectedError,
     UartWriteError,
 )
-from app.ecu_communication.transport.rx_dispatcher import RxDispatcher
+from app.ecu_communication.dispatcher.rx_dispatcher import RxDispatcher
 from app.ecu_communication.transport.rx_reader import RxReader
 
 logger = logging.getLogger(__name__)
