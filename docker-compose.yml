@@ -26,10 +26,10 @@ services:
     container_name: ecu_backend
     restart: always
     environment:
-      - PORT=8000
+      - PORT=${PORT:-8000}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - CORS_ORIGINS=${CORS_ORIGINS:-["*"]}
       - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres_password}@db:5432/${POSTGRES_DB:-ecu_config}
-      - MOCK_SERIAL=${MOCK_SERIAL:-true}
-      - SERIAL_PORT=${SERIAL_PORT:-/dev/ttyUSB0}
     privileged: true
     volumes:
       - /dev:/dev
@@ -49,8 +49,10 @@ services:
   #   restart: always
   #   ports:
   #     - "5173:5173"
-  #   environment:
-  #     - VITE_API_URL=http://localhost:8000
+  #   # Ghi chú: Docker Compose ở gốc không tự nội suy biến từ thư mục con
+  #   # Nên ta dùng env_file để nạp trực tiếp file của frontend
+  #   env_file:
+  #     - ./frontend/.env
   #   depends_on:
   #     - backend
 
