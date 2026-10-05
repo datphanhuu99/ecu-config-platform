@@ -79,7 +79,10 @@ class UartReceiver:
                 if b == FRAME_DELIMITER:
                     frame = bytes(buffer)
                     buffer.clear()
-                    self._push(frame)
+                    # Ignore empty frames (just the 0x00 delimiter) which are
+                    # often used for synchronization/padding in COBS.
+                    if len(frame) > 1:
+                        self._push(frame)
                 elif len(buffer) > MAX_FRAME_LEN:
                     self._dropped_count += 1
                     logger.warning(
