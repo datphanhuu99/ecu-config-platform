@@ -317,6 +317,19 @@ button, input, select, textarea {
   }
 }
 
+/* Trong lúc kéo dock console: giữ con trỏ row-resize trên toàn trang và
+   chặn bôi đen chữ, nếu không con trỏ sẽ nhấp nháy đổi hình mỗi khi đi qua
+   phần tử khác và thao tác kéo biến thành quét chọn văn bản. */
+body.resizing-dock {
+  cursor: row-resize;
+  user-select: none;
+}
+
+body.resizing-col {
+  cursor: col-resize;
+  user-select: none;
+}
+
 /* Khoá cuộn trang nền trong lúc drawer mở (class do App.tsx gắn).
    Chỉ dưới $lg — trên PC sidebar chỉ đẩy layout, không che gì để phải khoá. */
 @include bp.below(bp.$lg) {
