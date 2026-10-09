@@ -8,6 +8,7 @@ from sqlmodel import Session
 from app.core.exceptions import ConflictError, DomainValidationError
 
 from app.core.config import get_settings
+from app.utils.nested_sync import split_command_payload
 from app.services.commands.tx_command_service import TxCommandService
 from app.services.commands.rx_command_service import RxCommandService
 from app.services.commands.command_tree_builder import build_rx_command, build_tx_command
@@ -76,6 +77,15 @@ class SyncService:
             raise DomainValidationError(f"Invalid UUID in {kind} entry {path}: {raw_id}")
 
     @staticmethod
+    def _ensure_unique_ids(ids: list[UUID], kind: str) -> None:
+        """Reject a package that declares the same command id twice; the DB check cannot see these."""
+        seen: set[UUID] = set()
+        for command_id in ids:
+            if command_id in seen:
+                raise DomainValidationError(f"Duplicate {kind} Command id in package: {command_id}")
+            seen.add(command_id)
+
+    @staticmethod
     def process_import_zip(db: Session, zip_file_obj):
         try:
             with zipfile.ZipFile(zip_file_obj, "r") as zip_file:
@@ -114,6 +124,8 @@ class SyncService:
                     incoming_tx_ids.append(command_id)
                     parsed_tx_commands.append((command_id, parsed_tx))
 
+                SyncService._ensure_unique_ids(incoming_tx_ids, "TX")
+
                 if incoming_tx_ids:
                     existing_tx = tx_command_repo.get_existing_tx_ids(db, incoming_tx_ids)
                     if existing_tx:
@@ -131,6 +143,8 @@ class SyncService:
                     incoming_rx_ids.append(command_id)
                     parsed_rx_commands.append((command_id, parsed_rx))
 
+                SyncService._ensure_unique_ids(incoming_rx_ids, "RX")
+
                 if incoming_rx_ids:
                     existing_rx = rx_command_repo.get_existing_rx_ids(db, incoming_rx_ids)
                     if existing_rx:
@@ -140,17 +154,17 @@ class SyncService:
                 for command_id, parsed_tx in parsed_tx_commands:
                     TxCommandValidator.validate_unique_payload_names(parsed_tx.payloads)
                     TxCommandValidator.validate_payload_options(parsed_tx.payloads)
-                    command_data = parsed_tx.model_dump(exclude={"payloads"}, mode="python")
+                    # Same split as the create endpoint: assigns payload `sequence` from list order.
+                    command_data, payloads_data = split_command_payload(parsed_tx)
                     command_data["id"] = command_id
-                    payloads_data = parsed_tx.model_dump(mode="python").get("payloads", [])
                     tx_bulk_data.append((command_data, payloads_data))
 
                 rx_bulk_data = []
                 for command_id, parsed_rx in parsed_rx_commands:
                     RxCommandValidator.validate_command(parsed_rx)
-                    command_data = parsed_rx.model_dump(exclude={"payloads"}, mode="python")
+                    # Same split as the create endpoint: assigns payload `sequence` from list order.
+                    command_data, payloads_data = split_command_payload(parsed_rx)
                     command_data["id"] = command_id
-                    payloads_data = parsed_rx.model_dump(mode="python").get("payloads", [])
                     rx_bulk_data.append((command_data, payloads_data))
 
                 # If no conflicts, proceed to bulk insert

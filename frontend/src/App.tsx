@@ -4,15 +4,16 @@ import { TxCommandPage } from './pages/TxCommandPage';
 import { RxCommandPage } from './pages/RxCommandPage';
 import { SendingPage } from './pages/SendingPage';
 import { ParametersPage } from './pages/ParametersPage';
+import { ImportExportPage } from './pages/ImportExportPage';
 import { useTheme } from './hooks/useTheme';
 import { useEcuConnectionContext } from './contexts/EcuConnectionContext';
-import { Activity, Cpu, Send, Sun, Moon, ArrowUp, ArrowDown, SlidersHorizontal, Menu } from 'lucide-react';
+import { Activity, Cpu, Send, Sun, Moon, MonitorUp, MonitorDown, SlidersHorizontal, Menu, ArrowLeftRight } from 'lucide-react';
 import classNames from 'classnames/bind';
 import styles from './assets/styles/App.module.scss';
 
 const cx = classNames.bind(styles);
 
-type PageType = 'dashboard' | 'tx-command' | 'rx-command' | 'sending' | 'parameters';
+type PageType = 'dashboard' | 'tx-command' | 'rx-command' | 'sending' | 'import-export' | 'parameters';
 
 const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<PageType>('dashboard');
@@ -121,14 +122,14 @@ const App: React.FC = () => {
                 className={cx('sidebar-btn', { active: activeTab === 'tx-command' })}
                 onClick={() => goTo('tx-command')}
               >
-                <ArrowUp size={18} /> <span className={cx('sidebar-btn-label')}>TX Command</span>
+                <MonitorUp size={18} /> <span className={cx('sidebar-btn-label')}>TX Command</span>
               </button>
 
               <button
                 className={cx('sidebar-btn', { active: activeTab === 'rx-command' })}
                 onClick={() => goTo('rx-command')}
               >
-                <ArrowDown size={18} /> <span className={cx('sidebar-btn-label')}>RX Command</span>
+                <MonitorDown size={18} /> <span className={cx('sidebar-btn-label')}>RX Command</span>
               </button>
 
               <button
@@ -136,6 +137,13 @@ const App: React.FC = () => {
                 onClick={() => goTo('sending')}
               >
                 <Send size={18} /> <span className={cx('sidebar-btn-label')}>Sending</span>
+              </button>
+
+              <button
+                className={cx('sidebar-btn', { active: activeTab === 'import-export' })}
+                onClick={() => goTo('import-export')}
+              >
+                <ArrowLeftRight size={18} /> <span className={cx('sidebar-btn-label')}>Import / Export</span>
               </button>
 
               <button
@@ -154,6 +162,7 @@ const App: React.FC = () => {
           {activeTab === 'tx-command' && <TxCommandPage />}
           {activeTab === 'rx-command' && <RxCommandPage />}
           {activeTab === 'sending' && <SendingPage />}
+          {activeTab === 'import-export' && <ImportExportPage />}
           {activeTab === 'parameters' && <ParametersPage />}
         </main>
       </div>

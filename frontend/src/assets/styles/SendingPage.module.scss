@@ -2,13 +2,23 @@
 
 .sending-grid {
   display: grid;
-  /* Hàng trên: Console log trải hết bề ngang.
-     Hàng dưới: Select ~28% (1 / 3.6), Execute chiếm phần còn lại.
-     minmax(0, ...) chứ không phải 1fr/2fr trần — để hàng co được nhỏ hơn
-     nội dung, nhờ vậy danh sách bên trong cuộn thay vì làm tràn cả grid. */
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr);
-  grid-template-rows: minmax(0, 1fr) minmax(0, 2fr);
+  /* Cột trái: Select Command, cao trọn cả hai hàng.
+     Cột phải: dock Console log ở trên (cao theo mức người dùng kéo), Execute
+     ở dưới. minmax(0, ...) ở hàng dưới để nó co được nhỏ hơn nội dung — kéo
+     dock hết cỡ thì hàng này về 0 và Execute chỉ còn là một đường viền. */
+  /* Bề rộng cột Select do người dùng kéo; 28% là mặc định khi chưa kéo
+     (tương đương tỉ lệ 1 / 3.6 trước đây). */
+  grid-template-columns: var(--select-col-width, 28%) minmax(0, 1fr);
+  /* Hàng dock phải là chiều dài xác định, KHÔNG phải `auto`: .select-card
+     span qua cả hai hàng (grid-row: 1 / -1), nên với track `auto` thì nội
+     dung danh sách lệnh sẽ bơm phồng hàng 1 lên theo max-content, console
+     cao vượt giá trị dock và cả grid tràn khỏi .main-content. */
+  grid-template-rows: var(--console-dock-height, 260px) minmax(0, 1fr);
   height: 100%;
+  /* Chốt chặn cuối: dù track có tính sai vì lý do gì thì phần thừa cũng bị
+     cắt tại đây, không đẩy .main-content sinh thanh cuộn. Ở document flow
+     (dưới $lg) phải trả lại visible vì lúc đó trang cuộn là đúng. */
+  overflow: hidden;
   gap: 2rem;
 
   @include bp.below(bp.$xl) {
@@ -19,6 +29,7 @@
      khoá 100% chiều cao — hàng cao theo nội dung. */
   @include bp.unlocked {
     height: auto;
+    overflow: visible;
     grid-template-rows: auto auto;
   }
 
@@ -27,22 +38,102 @@
   }
 }
 
-/* Đặt vị trí tường minh: thứ tự trong DOM là select → execute → log, khác
-   thứ tự hiển thị nên không thể để grid tự xếp. */
-.log-card {
-  grid-column: 1 / -1;
-  grid-row: 1;
+/* Select trải trọn chiều cao của .main-content: nó chiếm cả hai hàng của
+   cột trái, còn cột phải chia cho dock console (trên) và Execute (dưới). */
+.select-card {
+  position: relative;
+  grid-column: 1;
+  grid-row: 1 / -1;
 }
 
-.select-card {
-  grid-column: 1;
-  grid-row: 2;
+/* Thanh kéo ngang nằm ở mép phải cột Select. Đặt bên trong thẻ chứ không
+   nhô ra khe gap, vì .select-card có overflow: hidden (lưới an toàn chống
+   tràn) sẽ cắt mất phần nhô ra. */
+.col-resizer {
+  display: none;
+
+  @include bp.from(bp.$md) {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 12px;
+    z-index: 2;
+    cursor: col-resize;
+    touch-action: none;
+  }
+}
+
+.col-resizer::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 56px;
+  border-radius: var(--rounded-full);
+  background: var(--hairline-strong);
+  transition: background-color 0.15s ease, height 0.15s ease;
+}
+
+.col-resizer:hover::after {
+  height: 72px;
+  background: var(--accent);
 }
 
 .execute-card {
   grid-column: 2;
   grid-row: 2;
 }
+
+/* Chiều cao do hàng grid quyết định (xem --console-dock-height ở trên), thẻ
+   chỉ việc lấp đầy hàng bằng `height: 100%` sẵn có của .card. */
+.log-card {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  min-height: 0;
+}
+
+/* Tay kéo nằm ở mép dưới của dock — dock neo trên cùng nên cạnh dưới là
+   cạnh co giãn. Vùng bắt chuột cao 12px cho dễ trúng, vạch nhìn thấy 4px. */
+.dock-resizer {
+  display: none;
+
+  @include bp.from(bp.$lg) {
+    display: block;
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 12px;
+    z-index: 2;
+    cursor: row-resize;
+    /* Chặn trình duyệt cuộn trang khi kéo bằng cảm ứng/bút. */
+    touch-action: none;
+  }
+}
+
+.dock-resizer::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 56px;
+  height: 4px;
+  border-radius: var(--rounded-full);
+  background: var(--hairline-strong);
+  transition: background-color 0.15s ease, width 0.15s ease;
+}
+
+.dock-resizer:hover::after {
+  width: 72px;
+  background: var(--accent);
+}
+
 
 /* Một cột: trả lại cho grid tự xếp theo thứ tự DOM — select → execute →
    log. Trên điện thoại thao tác đi đúng trình tự đó, mà console cao 60vh
@@ -63,6 +154,10 @@
 .log-card {
   display: flex;
   flex-direction: column;
+  /* Lưới an toàn: nếu hàng grid có bị bóp nhỏ hơn nội dung vì lý do nào đó
+     thì phần thừa bị cắt trong thẻ, chứ không tràn ra ngoài khung như nút
+     Send đã từng. Trần chiều cao dock mới là thứ chính ngăn việc đó. */
+  overflow: hidden;
 }
 
 .execute-body {
@@ -123,13 +218,30 @@
 }
 
 .cmd-name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  min-width: 0;
   font-size: 0.85rem;
   font-weight: 500;
   color: var(--ink);
-  /* Tên lệnh dài không được xuống dòng — mỗi thẻ phải cao bằng nhau. */
-  white-space: nowrap;
+}
+
+/* Chỉ phần tên bị cắt; opcode luôn hiện đủ nhờ flex-shrink: 0 bên dưới.
+   Nếu để ellipsis trên cả dòng thì tên dài sẽ nuốt mất opcode. */
+.cmd-name-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmd-opcode {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--muted);
 }
 
 .cmd-desc {
@@ -144,14 +256,6 @@
   text-overflow: ellipsis;
 }
 
-.cmd-meta {
-  font-size: 0.72rem;
-  line-height: 1.45;
-  color: var(--body);
-}
-
-.cmd-hex { color: var(--ink); }
-
 .search-wrap-full {
   margin-bottom: 1rem;
 }
@@ -162,7 +266,10 @@
   align-items: center;
   justify-content: center;
   color: var(--muted);
-  height: 200px;
+  /* flex thay cho height cố định 200px: khối rỗng này cũng từng là thứ đẩy
+     thẻ Execute cao quá hàng grid. */
+  flex: 1;
+  min-height: 0;
   background: var(--surface-soft);
   border-radius: var(--rounded-lg);
   border: 1px dashed var(--hairline-strong);
@@ -174,6 +281,7 @@
 }
 
 .cmd-summary {
+  flex-shrink: 0;
   margin-bottom: 1.5rem;
 }
 
@@ -232,11 +340,15 @@
 }
 
 .send-note {
+  flex-shrink: 0;
   color: var(--muted);
   font-size: 0.85rem;
 }
 
+/* Nút Send không được co: khi khung Execute hẹp lại, phần nhường chỗ phải
+   là danh sách payload (nó đã có overflow-y riêng), không phải nút bấm. */
 .btn-send {
+  flex-shrink: 0;
   width: 100%;
   margin-top: 1.5rem;
 }
@@ -246,7 +358,6 @@
   min-height: 0;
   overflow-y: auto;
   padding-right: 0.5rem;
-  margin-bottom: 1.5rem;
 
   /* Trong flex column cao tự động, `flex: 1` = flex-basis 0 nên vùng này co
      về 0 thay vì hiện nội dung. Ở nhánh document-flow thì bỏ khung scroll
