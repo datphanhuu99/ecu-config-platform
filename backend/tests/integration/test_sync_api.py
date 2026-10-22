@@ -365,6 +365,64 @@ def test_export_then_import_restores_payloads(client_with_db):
     assert client_with_db.get(f"/api/v1/rx-commands/{rx_before['id']}").json() == rx_before
 
 
+@pytest.mark.parametrize("kind", ["tx", "rx"])
+def test_import_rejects_duplicate_id_inside_package(client_with_db, kind):
+    duplicate_id = "11111111-1111-1111-1111-111111111111"
+    commands = [
+        {"id": duplicate_id, "opcode": 0x20, "name": "First", "payloads": []},
+        {"id": duplicate_id, "opcode": 0x21, "name": "Second", "payloads": []},
+    ]
+
+    res = client_with_db.post(
+        "/api/v1/sync/import",
+        files={"file": ("payload.zip", _make_import_zip_bytes(**{f"{kind}_commands": commands}), "application/zip")},
+    )
+
+    assert res.status_code == 400
+    assert duplicate_id in res.json()["detail"]
+    assert client_with_db.get(f"/api/v1/{kind}-commands/").json() == []
+
+
+def test_export_then_import_restores_payloads(client_with_db):
+    tx = client_with_db.post("/api/v1/tx-commands/", json={
+        "opcode": 0x30,
+        "name": "SetIdle",
+        "payloads": [
+            {"name": "rpm", "size": 2, "type": "INPUT", "value": "800"},
+            {"name": "mode", "size": 1, "type": "SELECT", "options": [
+                {"name": "Eco", "value": "0"},
+                {"name": "Sport", "value": "1"},
+            ]},
+        ],
+    })
+    rx = client_with_db.post("/api/v1/rx-commands/", json={
+        "opcode": 0xA0,
+        "name": "Battery",
+        "payloads": [
+            {"name": "Voltage", "type": "INPUT", "size": 2, "options": []},
+            {"name": "Flags", "type": "SELECT", "options": [
+                {"name": "StatusByte", "size": 1, "bits": [{"name": "Charging", "start_bit": 0}]},
+            ]},
+        ],
+    })
+    assert tx.status_code == 201 and rx.status_code == 201
+    tx_before = client_with_db.get(f"/api/v1/tx-commands/{tx.json()['id']}").json()
+    rx_before = client_with_db.get(f"/api/v1/rx-commands/{rx.json()['id']}").json()
+
+    package = client_with_db.get("/api/v1/sync/export").content
+    client_with_db.delete(f"/api/v1/tx-commands/{tx_before['id']}")
+    client_with_db.delete(f"/api/v1/rx-commands/{rx_before['id']}")
+
+    res = client_with_db.post(
+        "/api/v1/sync/import",
+        files={"file": ("export.zip", package, "application/zip")},
+    )
+
+    assert res.status_code == 200, res.text
+    assert client_with_db.get(f"/api/v1/tx-commands/{tx_before['id']}").json() == tx_before
+    assert client_with_db.get(f"/api/v1/rx-commands/{rx_before['id']}").json() == rx_before
+
+
 def _export_manifest(client, query=""):
     res = client.get(f"/api/v1/sync/export{query}")
     assert res.status_code == 200
