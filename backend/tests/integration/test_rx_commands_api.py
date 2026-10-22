@@ -160,3 +160,48 @@ def test_rx_command_crud_api_lifecycle(client_with_db):
     # Confirm removed from rx_registry cache
     matched_after, _ = rx_registry.find_command(0x1B, data_len=3)
     assert matched_after is None
+
+
+def _create_rx(client, opcode):
+    res = client.post(
+        "/api/v1/rx-commands/",
+        json={
+            "opcode": opcode,
+            "name": f"Rx{opcode}",
+            "payloads": [{"name": "status", "type": "INPUT", "size": 1, "options": []}],
+        },
+    )
+    assert res.status_code == 201
+    return res.json()["id"]
+
+
+def test_bulk_delete_removes_commands_and_registry_entries(client_with_db):
+    ids = [_create_rx(client_with_db, op) for op in (0x10, 0x11, 0x12)]
+
+    res = client_with_db.post("/api/v1/rx-commands/bulk-delete", json={"ids": ids[:2]})
+
+    assert res.status_code == 204
+    for id in ids[:2]:
+        assert client_with_db.get(f"/api/v1/rx-commands/{id}").status_code == 404
+    assert client_with_db.get(f"/api/v1/rx-commands/{ids[2]}").status_code == 200
+
+    assert rx_registry.find_command(0x10, 1)[0] is None
+    assert rx_registry.find_command(0x11, 1)[0] is None
+    assert rx_registry.find_command(0x12, 1)[0] is not None
+
+
+def test_bulk_delete_with_unknown_id_keeps_db_and_registry(client_with_db):
+    id = _create_rx(client_with_db, 0x10)
+
+    res = client_with_db.post(
+        "/api/v1/rx-commands/bulk-delete",
+        json={"ids": [id, "00000000-0000-0000-0000-000000000000"]},
+    )
+
+    assert res.status_code == 404
+    assert client_with_db.get(f"/api/v1/rx-commands/{id}").status_code == 200
+    assert rx_registry.find_command(0x10, 1)[0] is not None
+
+
+def test_bulk_delete_rejects_empty_ids_with_422(client_with_db):
+    assert client_with_db.post("/api/v1/rx-commands/bulk-delete", json={"ids": []}).status_code == 422

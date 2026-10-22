@@ -361,24 +361,131 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-sm);
+  cursor: pointer;
+  /* Cả dòng là vùng bấm chọn: không chặn bôi đen thì thao tác quét chữ kết
+     thúc trong dòng cũng sinh ra một lần click, tức là chọn/bỏ chọn ngoài ý
+     muốn. */
+  user-select: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.saved-command-item:hover {
+  border-color: var(--hairline-strong);
+  background: var(--surface-soft);
+}
+
+.saved-command-item:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+/* Không còn checkbox nên trạng thái chọn phải tự nó đủ rõ: đổi cả viền lẫn
+   nền, chứ viền không thôi thì khó thấy. */
+.saved-command-item.selected {
+  border-color: var(--ink);
+  background: var(--surface-soft);
+}
+
+.saved-command-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+/* --- Thanh chọn nhiều phía trên danh sách --- */
+
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  min-height: 2.5rem;
+  margin-bottom: var(--space-sm);
+  /* Thanh này mount/unmount theo số dòng đã chọn, nên chỉ có lúc xuất hiện
+     là animate được; lúc biến mất React gỡ node ngay. */
+  animation: slideDown 0.18s ease-out;
+}
+
+/* Chỉ là chữ bấm được, không có khung nút. */
+.bulk-select-all {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--body);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--ink);
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-radius: 4px;
+    box-shadow: 0 0 0 3px var(--focus-ring);
+  }
+}
+
+.bulk-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+/* Cụm "N selected / Clear / Delete selected" chỉ xuất hiện khi đã chọn dòng
+   nào đó. Cho từng phần tử trôi vào lần lượt thay vì bật ra cùng lúc. */
+@keyframes bulkActionIn {
+  from {
+    opacity: 0;
+    transform: translateX(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.bulk-actions > * {
+  /* `backwards` để phần tử có delay đứng yên ở khung hình đầu trong lúc chờ;
+     thiếu nó thì nó hiện đầy đủ một nhịp rồi mới biến mất để chạy lại. */
+  animation: bulkActionIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.bulk-actions > *:nth-child(2) {
+  animation-delay: 0.05s;
+}
+
+.bulk-actions > *:nth-child(3) {
+  animation-delay: 0.1s;
+}
+
+.bulk-count {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-right: var(--space-xs);
+}
+
+.btn-bulk-delete {
+  color: var(--error);
 }
 
 .cmd-name {
   font-weight: 500;
   color: var(--ink);
-  margin-bottom: 0.25rem;
 }
 
+/* Khoảng cách đặt ở mô tả chứ không ở tên, để lệnh không có mô tả vẫn
+   không dư lề dưới và ô tick căn giữa đúng. */
 .cmd-desc {
   font-size: 0.8rem;
   color: var(--muted);
-  margin-bottom: 0.25rem;
+  margin-top: 0.25rem;
   font-style: italic;
-}
-
-.cmd-meta {
-  font-size: 0.85rem;
-  color: var(--body);
 }
 
 .item-actions {
@@ -387,7 +494,10 @@
 }
 
 .cmd-hex {
-  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--muted);
 }
 
 .btn-delete {
@@ -479,4 +589,12 @@
   border-left: 2px solid var(--error);
   padding-left: 0.5rem;
   margin-left: calc(-0.5rem - 2px);
+}
+
+/* Tôn trọng thiết lập giảm chuyển động của hệ điều hành. */
+@media (prefers-reduced-motion: reduce) {
+  .bulk-bar,
+  .bulk-actions > * {
+    animation: none;
+  }
 }

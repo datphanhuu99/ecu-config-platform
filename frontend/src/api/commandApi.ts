@@ -22,5 +22,10 @@ export const commandApi = {
 
   deleteCommand: (id: string) => {
     return httpClient.delete(`${API_BASE_V1}/tx-commands/${id}`);
+  },
+
+  /** All-or-nothing: one unknown id makes the backend answer 404 and delete nothing. */
+  deleteCommands: (ids: string[]) => {
+    return httpClient.post(`${API_BASE_V1}/tx-commands/bulk-delete`, { ids });
   }
 };

@@ -1,9 +1,10 @@
 import logging
-from typing import List
+from typing import List, Optional
 from uuid import UUID
 
 from sqlmodel import Session
 from app.core.exceptions import (
+    DomainValidationError,
     EcuCommunicationError,
     EcuConnectionError,
     EcuNotConnectedError,
@@ -11,11 +12,13 @@ from app.core.exceptions import (
     UartError,
     UartNotConnectedError,
 )
-from app.schemas.ecu import EcuStatusResponse, EcuPortsResponse, EcuStatusData, EcuPayloadSendRequest, EcuLogEntry
+from app.schemas.ecu import EcuStatusResponse, EcuPortsResponse, EcuStatusData, EcuPayloadSendRequest, EcuRawSendRequest, EcuLogEntry
 from app.ecu_communication.transport.uart_client import uart_manager
 from app.ecu_communication.streaming.log_buffer import log_buffer
 from app.services.commands.tx_command_service import TxCommandService
 from app.ecu_communication.codec.frame_builder import build_frame
+from app.ecu_communication.codec.frame_parser import parse_frame
+from app.ecu_communication.codec.checksum import calc_crc16_ccitt_false
 from app.validators.tx_command_validator import TxCommandValidator
 
 logger = logging.getLogger(__name__)
@@ -70,9 +73,42 @@ class EcuService:
             val_bytes = val_int.to_bytes(payload_meta.size, byteorder='big')
             data_bytes.extend(val_bytes)
 
-        opcode = command.opcode
+        return EcuService._transmit(
+            opcode=command.opcode,
+            data=bytes(data_bytes),
+            command_name=command.name,
+            logged_data=request.payload,
+        )
 
-        final_frame = build_frame(opcode, bytes(data_bytes))
+    @staticmethod
+    def send_raw_to_ecu(request: EcuRawSendRequest) -> dict:
+        """Send a complete frame typed by the user, after checking it is one build_frame would produce."""
+        typed = bytes.fromhex(request.hex)
+        if not typed.endswith(b'\x00'):
+            typed += b'\x00'
+
+        parsed = parse_frame(typed)
+        if parsed is None:
+            raise DomainValidationError("Not a valid COBS frame.")
+        if not parsed.crc_ok:
+            raise DomainValidationError(
+                f"CRC16 mismatch: expected {calc_crc16_ccitt_false(parsed.raw_cmd):04X}."
+            )
+        # A zero byte left inside a COBS block decodes fine but would split the
+        # frame on the ECU side, so only the canonical encoding is let through.
+        if build_frame(parsed.cmd, parsed.data) != typed:
+            raise DomainValidationError("Frame is not canonically COBS-encoded.")
+
+        return EcuService._transmit(
+            opcode=parsed.cmd,
+            data=parsed.data,
+            command_name="RAW",
+            logged_data=None,
+        )
+
+    @staticmethod
+    def _transmit(opcode: int, data: bytes, command_name: str, logged_data: Optional[dict]) -> dict:
+        final_frame = build_frame(opcode, data)
 
         try:
             uart_manager.send_frame(final_frame)
@@ -81,17 +117,15 @@ class EcuService:
         except UartError as e:
             raise EcuCommunicationError(f"Failed to send via UART: {e}") from e
 
-        raw_cmd_bytes = bytearray()
-        raw_cmd_bytes.extend(opcode.to_bytes(1, byteorder='big'))
-        raw_cmd_bytes.extend(data_bytes)
+        raw_cmd_bytes = opcode.to_bytes(1, byteorder='big') + data
 
         log_buffer.append(
             direction="TX",
             raw_frame_hex=final_frame.hex().upper(),
             parsed_data={
                 "success": True,
-                "command": f"{command.name} (0x{opcode:02X})",
-                "data": request.payload,
+                "command": f"{command_name} (0x{opcode:02X})",
+                "data": logged_data,
                 "message": "Command sent successfully",
                 "raw_cmd_hex": raw_cmd_bytes.hex().upper(),
             },

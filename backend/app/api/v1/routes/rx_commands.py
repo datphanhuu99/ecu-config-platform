@@ -4,6 +4,7 @@ from sqlmodel import Session
 from uuid import UUID
 
 from app.db.session import get_session
+from app.schemas.common import BulkDeleteRequest
 from app.services.commands.rx_command_service import RxCommandService
 from app.schemas.rx_command import (
     RxCommandListItem,
@@ -46,3 +47,9 @@ def update_command(id: UUID, payload: RxCommandCreate, db: Session = Depends(get
 def delete_command(id: UUID, db: Session = Depends(get_session)) -> None:
     """Delete an RX command."""
     RxCommandService.delete(db, id)
+
+
+@router.post("/bulk-delete", status_code=status.HTTP_204_NO_CONTENT)
+def delete_commands(request: BulkDeleteRequest, db: Session = Depends(get_session)) -> None:
+    """Delete several RX commands in one transaction; 404 and nothing deleted if any id is unknown."""
+    RxCommandService.delete_many(db, request.ids)

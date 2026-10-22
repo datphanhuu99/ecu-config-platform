@@ -51,10 +51,40 @@ def get_tx_command_by_id(db: Session, id: UUID) -> Optional[TxCommand]:
     return db.exec(statement).first()
 
 
+def get_tx_commands_by_ids_full(db: Session, ids: List[UUID]) -> List[TxCommand]:
+    """Retrieve multiple commands by ID with their full nested structure (Payloads and Options)."""
+    if not ids:
+        return []
+    statement = (
+        select(TxCommand)
+        .where(TxCommand.id.in_(ids))
+        .options(
+            selectinload(TxCommand.payloads).selectinload(TxPayload.options)
+        )
+    )
+    return db.exec(statement).all()
+
+
 def save_tx_command(db: Session, command: TxCommand) -> None:
     """Persist a new or modified command tree in one commit."""
     db.add(command)
     db.commit()
+
+
+def delete_tx_commands(db: Session, ids: List[UUID]) -> List[UUID]:
+    """
+    Delete every command in `ids` in one commit, or none of them.
+    Returns the ids that were not found; when that list is not empty nothing is deleted.
+    ORM deletes (not a bulk DELETE) so the child cascade still runs.
+    """
+    commands = db.exec(select(TxCommand).where(TxCommand.id.in_(ids))).all()
+    missing = sorted(set(ids) - {c.id for c in commands}, key=str)
+    if missing:
+        return missing
+    for command in commands:
+        db.delete(command)
+    db.commit()
+    return []
 
 
 def delete_tx_command(db: Session, id: UUID) -> bool:

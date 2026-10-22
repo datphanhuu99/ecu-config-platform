@@ -96,6 +96,14 @@ export const RxPayloadFieldCard: React.FC<RxPayloadFieldCardProps> = ({ field, i
             <label>Name</label>
             <input type="text" className={cx('form-control')} placeholder="Status" value={field.name} onChange={e => onChange({ name: e.target.value })} />
           </div>
+          {/* SELECT lấy kích thước từ từng option nên không có ô Size ở đây;
+              chỉ INPUT mới cần, và nó đứng ngang hàng với Name. */}
+          {field.type === 'INPUT' && (
+            <div className={cx('form-group', 'form-col', 'form-col-size')}>
+              <label>Size (bytes)</label>
+              <NumberStepper value={field.size} onChange={v => onChange({ size: v })} min={1} />
+            </div>
+          )}
           <div className={cx('form-group', 'form-col', 'form-col-type')}>
             <label>Type</label>
             <CustomSelect
@@ -111,7 +119,7 @@ export const RxPayloadFieldCard: React.FC<RxPayloadFieldCardProps> = ({ field, i
           <input type="text" className={cx('form-control')} placeholder="What this field carries" value={field.description} onChange={e => onChange({ description: e.target.value })} />
         </div>
 
-        {field.type === 'SELECT' ? (
+        {field.type === 'SELECT' && (
           <div className={cx('form-group')}>
             <label>Options</label>
             <div className={cx('option-list')}>
@@ -127,11 +135,6 @@ export const RxPayloadFieldCard: React.FC<RxPayloadFieldCardProps> = ({ field, i
                 <Plus size={14} /> Add Option
               </button>
             </div>
-          </div>
-        ) : (
-          <div className={cx('form-group', 'form-col-size')}>
-            <label>Size (bytes)</label>
-            <NumberStepper value={field.size} onChange={v => onChange({ size: v })} min={1} />
           </div>
         )}
       </div>

@@ -74,6 +74,22 @@ def save_rx_command(db: Session, command: RxCommand) -> None:
     db.commit()
 
 
+def delete_rx_commands(db: Session, ids: List[UUID]) -> List[UUID]:
+    """
+    Delete every command in `ids` in one commit, or none of them.
+    Returns the ids that were not found; when that list is not empty nothing is deleted.
+    ORM deletes (not a bulk DELETE) so the child cascade still runs.
+    """
+    commands = db.exec(select(RxCommand).where(RxCommand.id.in_(ids))).all()
+    missing = sorted(set(ids) - {c.id for c in commands}, key=str)
+    if missing:
+        return missing
+    for command in commands:
+        db.delete(command)
+    db.commit()
+    return []
+
+
 def delete_rx_command(db: Session, id: UUID) -> bool:
     """Delete an RX command by ID; cascades to all child payloads, options, and bits."""
     db_command = db.get(RxCommand, id)

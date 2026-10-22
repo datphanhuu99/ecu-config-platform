@@ -1,4 +1,5 @@
 import io
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from fastapi.responses import StreamingResponse
@@ -7,7 +8,7 @@ from sqlmodel import Session
 
 from app.core.config import get_settings
 from app.db.session import get_session
-from app.schemas.common import ActionResponse
+from app.schemas.sync import ImportResponse
 from app.services.sync.sync_service import SyncService
 
 router = APIRouter()
@@ -34,9 +35,13 @@ def export_commands(
         headers={"Content-Disposition": "attachment; filename=commands_export.zip"}
     )
 
-@router.post("/import", response_model=ActionResponse)
+@router.post("/import", response_model=ImportResponse)
 def import_commands(file: UploadFile = File(...), db: Session = Depends(get_session)):
-    """Import TX and RX commands from a ZIP package."""
+    """
+    Import TX and RX commands from a ZIP package.
+    A command id already in the DB has its data replaced in place.
+    The response lists every command written, so the frontend can save it as a log file.
+    """
     if not file.filename or not file.filename.lower().endswith(".zip"):
         raise HTTPException(status_code=400, detail="Only .zip files are allowed.")
     if file.content_type and file.content_type not in ALLOWED_UPLOAD_CONTENT_TYPES:
@@ -57,6 +62,11 @@ def import_commands(file: UploadFile = File(...), db: Session = Depends(get_sess
         buffer.write(chunk)
     buffer.seek(0)
 
-    SyncService.process_import_zip(db, buffer)
+    entries = SyncService.process_import_zip(db, buffer)
 
-    return {"success": True, "message": "Import successful."}
+    return ImportResponse(
+        success=True,
+        message="Import successful.",
+        imported_at=datetime.now(timezone.utc),
+        entries=entries,
+    )

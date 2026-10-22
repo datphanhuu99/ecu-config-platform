@@ -1,6 +1,5 @@
 import React, { createContext, useContext } from 'react';
-import { useLogStream } from '../hooks/useLogStream';
-import { EcuLogEntry } from '../types';
+import { LogStream, useLogStream } from '../hooks/useLogStream';
 
 /**
  * One console feed for the whole app: Dashboard and Sending both render it, and
@@ -8,24 +7,24 @@ import { EcuLogEntry } from '../types';
  * screen has built up survives switching tabs, instead of restarting from the
  * server's 200-entry snapshot on every mount.
  */
-const LogStreamContext = createContext<EcuLogEntry[] | null>(null);
+const LogStreamContext = createContext<LogStream | null>(null);
 
 export const LogStreamProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const logs = useLogStream();
+  const stream = useLogStream();
 
   return (
-    <LogStreamContext.Provider value={logs}>
+    <LogStreamContext.Provider value={stream}>
       {children}
     </LogStreamContext.Provider>
   );
 };
 
-export const useLogStreamContext = (): EcuLogEntry[] => {
-  const logs = useContext(LogStreamContext);
+export const useLogStreamContext = (): LogStream => {
+  const stream = useContext(LogStreamContext);
 
-  if (!logs) {
+  if (!stream) {
     throw new Error('useLogStreamContext must be used inside a LogStreamProvider');
   }
 
-  return logs;
+  return stream;
 };

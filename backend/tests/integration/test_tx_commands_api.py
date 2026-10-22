@@ -71,3 +71,43 @@ def test_openapi_declares_response_models(client_with_db):
     for path in ("/api/v1/ecu/connect", "/api/v1/ecu/disconnect", "/api/v1/sync/import"):
         assert "$ref" in response_schema(path, "post")
     assert "$ref" in response_schema("/api/v1/ecu/{id}/send", "post")
+
+
+def _create_tx(client, opcode):
+    res = client.post("/api/v1/tx-commands/", json={"opcode": opcode, "name": f"Cmd{opcode}", "payloads": []})
+    return res.json()["id"]
+
+
+def test_bulk_delete_removes_all_given_commands(client_with_db):
+    ids = [_create_tx(client_with_db, op) for op in (1, 2, 3)]
+
+    res = client_with_db.post("/api/v1/tx-commands/bulk-delete", json={"ids": ids[:2]})
+
+    assert res.status_code == 204
+    assert res.content == b""
+    remaining = [c["id"] for c in client_with_db.get("/api/v1/tx-commands/").json()]
+    assert remaining == [ids[2]]
+
+
+def test_bulk_delete_with_unknown_id_deletes_nothing(client_with_db):
+    id = _create_tx(client_with_db, 1)
+    unknown = "00000000-0000-0000-0000-000000000000"
+
+    res = client_with_db.post("/api/v1/tx-commands/bulk-delete", json={"ids": [id, unknown]})
+
+    assert res.status_code == 404
+    assert unknown in res.json()["detail"]
+    assert client_with_db.get(f"/api/v1/tx-commands/{id}").status_code == 200
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"ids": []},
+        {"ids": ["not-a-uuid"]},
+        {"ids": ["00000000-0000-0000-0000-000000000001"] * 2},
+        {},
+    ],
+)
+def test_bulk_delete_rejects_bad_body_with_422(client_with_db, body):
+    assert client_with_db.post("/api/v1/tx-commands/bulk-delete", json=body).status_code == 422

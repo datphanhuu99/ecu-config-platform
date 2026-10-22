@@ -1,0 +1,73 @@
+import React, { useState } from 'react';
+import { Send } from 'lucide-react';
+import { ecuApi } from '../../api/ecuApi';
+import { useEcuConnectionContext } from '../../contexts/EcuConnectionContext';
+import { parseRawCommandHex } from '../../utils/hexUtils';
+import { getErrorMessage } from '../../utils/errorUtils';
+import classNames from 'classnames/bind';
+import styles from '../../assets/styles/DashboardPage.module.scss';
+
+const cx = classNames.bind(styles);
+
+/**
+ * Chat-style input under the console: type a full wire frame, press Enter.
+ * The frame shows up in the log above through the normal TX feed, so there is
+ * no separate success echo here.
+ */
+export const RawCommandComposer: React.FC = () => {
+  const { status } = useEcuConnectionContext();
+  const [input, setInput] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [isSending, setIsSending] = useState(false);
+
+  const isConnected = Boolean(status?.connected);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = parseRawCommandHex(input);
+    if (!parsed.ok) {
+      setError(parsed.error);
+      return;
+    }
+
+    setIsSending(true);
+    try {
+      await ecuApi.sendRawCommand(parsed.hex);
+      setInput('');
+      setError(null);
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to send frame.'));
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  return (
+    <form className={cx('composer')} onSubmit={handleSubmit}>
+      <div className={cx('composer-row')}>
+        <input
+          className={cx('form-control', 'composer-input', { invalid: error })}
+          value={input}
+          onChange={e => { setInput(e.target.value); setError(null); }}
+          placeholder={isConnected ? 'Frame… vd: 07 10 02 01 2C 27 D8 00' : 'Chưa kết nối ECU'}
+          disabled={!isConnected}
+          spellCheck={false}
+          autoComplete="off"
+          aria-label="Raw frame bytes"
+        />
+        <button
+          type="submit"
+          className={cx('composer-send')}
+          disabled={!isConnected || isSending || !input.trim()}
+          title="Send"
+          aria-label="Send frame"
+        >
+          <Send size={16} />
+        </button>
+      </div>
+      <p className={cx('composer-hint', { error })}>
+        {error ?? 'Nhập nguyên frame COBS(CMD + DATA + CRC16); byte 00 cuối có thể bỏ. Frame sai CRC sẽ bị từ chối.'}
+      </p>
+    </form>
+  );
+};

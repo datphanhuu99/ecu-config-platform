@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_URL } from '../api/httpClient';
 import { EcuLogEntry } from '../types';
 
@@ -6,6 +6,10 @@ import { EcuLogEntry } from '../types';
 const MAX_CONSOLE_ENTRIES = 2000;
 const RECONNECT_MIN_MS = 1000;
 const RECONNECT_MAX_MS = 15000;
+/* Trần cho danh sách id đã xoá. Ring buffer của backend chỉ giữ 200 entry nên
+   id cũ hơn mức này không thể quay lại trong snapshot nữa; quên chúng đi để
+   Set không phình vô hạn qua một phiên dài. */
+const MAX_CLEARED_IDS = 5000;
 
 const LOG_STREAM_URL = `${API_URL.replace(/^http/, 'ws')}/api/v1/ecu/ws/logs`;
 
@@ -52,8 +56,26 @@ const mergeEntries = (current: EcuLogEntry[], incoming: EcuLogEntry[]): EcuLogEn
  * then every TX and RX frame as it happens. Reconnects on its own so a backend
  * restart only costs a gap, not a page reload.
  */
-export const useLogStream = (): EcuLogEntry[] => {
+export interface LogStream {
+  logs: EcuLogEntry[];
+  /** Dọn console phía client; backend vẫn giữ ring buffer của nó. */
+  clearLogs: () => void;
+}
+
+export const useLogStream = (): LogStream => {
   const [logs, setLogs] = useState<EcuLogEntry[]>([]);
+  /* Mỗi lần reconnect, server gửi lại nguyên snapshot ring buffer. Không nhớ
+     những id vừa xoá thì log đã dọn sẽ tự quay lại ngay sau đó. */
+  const clearedIdsRef = useRef<Set<string>>(new Set());
+
+  const clearLogs = useCallback(() => {
+    setLogs(previous => {
+      const cleared = clearedIdsRef.current;
+      if (cleared.size > MAX_CLEARED_IDS) cleared.clear();
+      previous.forEach(entry => cleared.add(entry.id));
+      return [];
+    });
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,10 +84,12 @@ export const useLogStream = (): EcuLogEntry[] => {
     let reconnectDelayMs = RECONNECT_MIN_MS;
 
     const applySnapshot = (entries: EcuLogEntry[]) => {
-      setLogs(previous => mergeEntries(previous, entries));
+      const fresh = entries.filter(entry => !clearedIdsRef.current.has(entry.id));
+      setLogs(previous => mergeEntries(previous, fresh));
     };
 
     const applyEntry = (entry: EcuLogEntry) => {
+      if (clearedIdsRef.current.has(entry.id)) return;
       setLogs(previous => {
         // The server subscribes us before sending the snapshot, so the same
         // entry can arrive twice; UUID deduplication handles it perfectly.
@@ -108,5 +132,5 @@ export const useLogStream = (): EcuLogEntry[] => {
     };
   }, []);
 
-  return logs;
+  return { logs, clearLogs };
 };

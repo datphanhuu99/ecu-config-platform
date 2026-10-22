@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check } from 'lucide-react';
+import { Checkbox } from '../common/Checkbox';
 import { toHexString } from '../../utils/hexUtils';
 import classNames from 'classnames/bind';
 import styles from '../../assets/styles/ImportExportPage.module.scss';
@@ -17,28 +17,11 @@ interface Props {
   items: ChecklistItem[];
   selected: Set<string>;
   onChange: (next: Set<string>) => void;
+  /** Grow to the parent's height and scroll inside, instead of the default 280px list. */
+  fillHeight?: boolean;
 }
 
-/* Ô tick tự vẽ. Input thật vẫn nằm đó nhưng trong suốt và phủ kín ô, nên
-   vẫn nhận được click, phím Space và focus bàn phím như checkbox gốc —
-   phần nhìn thấy là <span> bên cạnh, style qua `input:checked + span`.
-   Không dùng ::after trên chính input: input là replaced element, hỗ trợ
-   pseudo-element không đồng nhất giữa các trình duyệt. */
-interface CheckboxProps {
-  checked: boolean;
-  onChange: () => void;
-}
-
-const Checkbox: React.FC<CheckboxProps> = ({ checked, onChange }) => (
-  <span className={cx('checkbox')}>
-    <input type="checkbox" checked={checked} onChange={onChange} />
-    <span className={cx('checkbox-box')} aria-hidden="true">
-      <Check size={12} strokeWidth={3.5} />
-    </span>
-  </span>
-);
-
-export const CommandChecklist: React.FC<Props> = ({ title, items, selected, onChange }) => {
+export const CommandChecklist: React.FC<Props> = ({ title, items, selected, onChange, fillHeight = false }) => {
   const allSelected = items.length > 0 && items.every(item => selected.has(item.id));
 
   const toggleAll = () => {
@@ -53,7 +36,7 @@ export const CommandChecklist: React.FC<Props> = ({ title, items, selected, onCh
   };
 
   return (
-    <div className={cx('checklist')}>
+    <div className={cx('checklist', { 'checklist-fill': fillHeight })}>
       <div className={cx('checklist-header')}>
         <span className={cx('checklist-title')}>{title}</span>
         <span className={cx('checklist-count')}>{selected.size}/{items.length}</span>

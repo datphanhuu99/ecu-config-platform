@@ -4,6 +4,7 @@ import { TxPayloadType } from '../../types';
 import { PayloadOptionRow, OptionForm } from './PayloadOptionRow';
 import { CustomSelect } from '../common/CustomSelect';
 import { NumberStepper } from '../common/NumberStepper';
+import { HexDecTriggerButton } from '../common/HexDecTriggerButton';
 import { maxValueForSize } from '../../utils/hexUtils';
 import type { FieldForm } from '../../validations/txCommand';
 import classNames from 'classnames/bind';
@@ -132,7 +133,14 @@ export const PayloadFieldCard: React.FC<PayloadFieldCardProps> = ({ field, index
           </div>
         ) : (
           <div className={cx('form-group')}>
-            <label>Default Value (decimal, optional, 0-{maxValueForSize(size)})</label>
+            <div className={cx('label-row')}>
+              <label>Default Value (decimal, optional, 0-{maxValueForSize(size)})</label>
+              <HexDecTriggerButton
+                value={field.value ? parseInt(field.value, 10) : undefined}
+                label={field.name || 'Default value'}
+                onApply={v => onChange({ value: v })}
+              />
+            </div>
             <input
               type="text"
               className={cx('form-control')}

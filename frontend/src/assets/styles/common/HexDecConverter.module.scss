@@ -1,0 +1,250 @@
+/* --- Trigger button: small inline icon next to a label or a hex/dec display --- */
+
+.trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: var(--rounded-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.trigger-btn:hover {
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+
+.trigger-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+/* --- Dialog: same shell as ConfirmDialog, kept self-contained so this
+   component can be dropped anywhere without depending on a page's module. --- */
+
+@keyframes hexdecBackdropFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes hexdecDialogPop {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.45);
+  animation: hexdecBackdropFade 0.15s ease-out;
+}
+
+.dialog {
+  width: 100%;
+  max-width: 440px;
+  padding: 1.5rem;
+  background: var(--surface-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--rounded-lg);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  animation: hexdecDialogPop 0.18s ease-out;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--rounded-full);
+  background: var(--surface-soft);
+  border: 1px solid var(--hairline);
+  color: var(--body-strong);
+}
+
+.title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.subtitle {
+  margin-top: 0.1rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* Stacked, not side-by-side: there's no cap on digit count any more (BigInt),
+   so a long value needs the dialog's full width, not half of it. */
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.field label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--body-strong);
+  margin-bottom: 0.35rem;
+}
+
+.form-control {
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-radius: var(--rounded-md);
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-family: var(--font-mono);
+  outline: none;
+  height: 40px;
+}
+
+.form-control:focus {
+  border-color: var(--accent);
+}
+
+/* A field's input + its glued-on segments (hex's "0x" prefix, the copy
+   button) read as one bordered control instead of separate boxes: every
+   segment but the last drops its own right border, so there's a single
+   line between them rather than a doubled-up seam. */
+.input-group {
+  display: flex;
+  align-items: stretch;
+}
+
+.seg-first {
+  border-radius: var(--rounded-md) 0 0 var(--rounded-md);
+  border-right: none;
+}
+
+.hex-prefix {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.5rem;
+  background: var(--surface-soft);
+  border: 1px solid var(--hairline);
+  border-right: none;
+  border-radius: var(--rounded-md) 0 0 var(--rounded-md);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+/* Sits between the "0x" prefix and the copy button, so no rounded corners
+   of its own and no right border (the copy button's left border is the
+   seam). */
+.hex-input {
+  border-radius: 0;
+  border-right: none;
+  text-transform: uppercase;
+}
+
+.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  flex-shrink: 0;
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-radius: 0 var(--rounded-md) var(--rounded-md) 0;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.copy-btn:hover:not(:disabled) {
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+
+.copy-btn:disabled {
+  color: var(--hairline-strong);
+  cursor: not-allowed;
+}
+
+.copy-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.copy-btn.copied {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0.5rem 1.25rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  font-family: inherit;
+  border-radius: var(--rounded-md);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-cancel {
+  background: var(--canvas);
+  border: 1px solid var(--hairline-strong);
+  color: var(--ink);
+}
+
+.btn-cancel:hover {
+  background: var(--surface-soft);
+}
+
+.btn-confirm {
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  color: var(--on-primary);
+}
+
+.btn-confirm:hover:not(:disabled) {
+  background: var(--ink-deep);
+  border-color: var(--ink-deep);
+}
+
+.btn-confirm:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

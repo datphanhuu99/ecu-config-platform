@@ -65,3 +65,12 @@ class RxCommandService:
         if not success:
             raise NotFoundError("RX Command not found")
         rx_registry.remove_command(id)
+
+    @staticmethod
+    def delete_many(db: Session, ids: List[UUID]) -> None:
+        """Delete several RX commands atomically and drop them from the in-memory cache."""
+        missing = rx_command_repo.delete_rx_commands(db, ids)
+        if missing:
+            raise NotFoundError(f"RX Commands not found: {', '.join(str(i) for i in missing)}")
+        for id in ids:
+            rx_registry.remove_command(id)

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Trash2 } from 'lucide-react';
+import { HexDecTriggerButton } from '../common/HexDecTriggerButton';
 import type { OptionForm } from '../../validations/txCommand';
 import classNames from 'classnames/bind';
 import styles from '../../assets/styles/CmdConfigPage.module.scss';
@@ -31,7 +32,14 @@ export const PayloadOptionRow: React.FC<PayloadOptionRowProps> = ({ option, onCh
         />
       </div>
       <div className={cx('form-group', 'form-col')}>
-        <label>Value</label>
+        <div className={cx('label-row')}>
+          <label>Value</label>
+          <HexDecTriggerButton
+            value={option.value ? parseInt(option.value, 10) : undefined}
+            label={option.name || 'Option value'}
+            onApply={v => onChange({ value: v })}
+          />
+        </div>
         <input
           type="text"
           className={cx('form-control')}

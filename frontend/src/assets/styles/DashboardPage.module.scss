@@ -1,15 +1,270 @@
-.log-dir.log-tx {
-  color: #38bdf8;
+@use './breakpoints' as bp;
+
+/* Thẻ dashboard lấp đầy .main-content; tab đang mở chiếm phần còn lại dưới
+   thanh tab, nên console kéo dài từ đầu tab tới sát ô nhập. */
+.dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  overflow: hidden;
+
+  @include bp.unlocked {
+    height: auto;
+    overflow: visible;
+  }
 }
 
-.log-dir.log-rx {
-  color: #10b981;
+/* --- Tabs --- */
+
+.tabs {
+  display: flex;
+  gap: var(--space-xs);
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--hairline);
+  overflow-x: auto;
 }
 
-.log-data {
-  color: #e2e8f0;
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 0.9rem;
+  /* Gạch chân tab đang mở đè lên viền dưới của .tabs. */
+  margin-bottom: -1px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--body);
+  font-size: 0.9rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.no-logs {
-  color: #64748b;
+.tab:hover {
+  color: var(--ink);
+}
+
+.tab.active {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+.tab-count {
+  padding: 0 0.45rem;
+  border-radius: var(--rounded-full);
+  background: var(--surface-elevated);
+  color: var(--body-strong);
+  font-size: 0.72rem;
+}
+
+/* --- Console tab --- */
+
+.console {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  flex: 1;
+  min-height: 0;
+}
+
+/* Hai class để thắng height 350px mặc định của LogTerminal. */
+.console .console-terminal {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+
+  /* Ở document flow không còn chiều cao cha để chia, phải trả lại chiều cao
+     xác định — nếu không khung co về 0 hoặc dài theo số dòng log. */
+  @include bp.unlocked {
+    flex: none;
+    height: 60vh;
+    max-height: 520px;
+    min-height: 280px;
+  }
+}
+
+.composer {
+  flex-shrink: 0;
+}
+
+.composer-row {
+  /* Mốc định vị cho nút gửi nằm đè bên trong ô nhập. */
+  position: relative;
+  display: flex;
+}
+
+.composer-input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  letter-spacing: 0.03em;
+}
+
+/* Hai class để thắng `padding` shorthand của .form-control global — cùng độ
+   ưu tiên (0,1,0) nên nếu chỉ một class thì kết quả phụ thuộc thứ tự thẻ
+   <style>, mà thứ tự đó không ổn định qua HMR của Vite.
+   Chừa chỗ bên phải để frame dài không chạy xuống dưới nút gửi. */
+:global(.form-control).composer-input {
+  padding-right: 2.5rem;
+}
+
+/* Nút gửi nằm trong lòng ô nhập: không viền, không nền, chỉ còn icon. */
+.composer-send {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: var(--rounded-sm);
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.composer-send:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--surface-soft);
+}
+
+.composer-send:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.composer-input.invalid {
+  border-color: var(--error);
+}
+
+.composer-hint {
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.composer-hint.error {
+  color: var(--error);
+}
+
+/* --- Payload watch tab --- */
+
+.watch {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  /* Hàng phải là 1fr có sàn 0, không phải auto: track auto sẽ phình theo
+     danh sách command/payload dài và đẩy thẻ tràn khỏi .main-content. */
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--space-md);
+  flex: 1;
+  min-height: 0;
+
+  @include bp.unlocked {
+    flex: none;
+    grid-template-rows: auto;
+  }
+
+  @include bp.below(bp.$md) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.watch-picker {
+  min-height: 0;
+
+  /* Ở document flow danh sách không còn trần từ grid, tự giữ chiều cao. */
+  @include bp.unlocked {
+    height: 320px;
+  }
+}
+
+.watch-table-wrap {
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--hairline);
+  border-radius: var(--rounded-lg);
+
+  @include bp.unlocked {
+    max-height: 60vh;
+  }
+}
+
+.watch-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+
+  th,
+  td {
+    padding: 0.5rem var(--space-sm);
+    text-align: left;
+    border-bottom: 1px solid var(--hairline);
+    white-space: nowrap;
+  }
+
+  th {
+    /* Header đứng yên khi danh sách payload dài phải cuộn. */
+    position: sticky;
+    top: 0;
+    background: var(--surface-soft);
+    color: var(--body);
+    font-weight: 500;
+  }
+
+  tbody tr:hover {
+    background: var(--surface-soft);
+  }
+}
+
+.watch-command {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.watch-value {
+  font-family: var(--font-mono);
+  color: var(--body-strong);
+}
+
+.watch-waiting {
+  font-family: var(--font-sans);
+  font-style: italic;
+  color: var(--muted);
+}
+
+.watch-time {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Nháy nền mỗi lần frame mới về, để mắt bắt được giá trị nào vừa đổi. */
+.watch-flash {
+  padding: 0.1rem 0.3rem;
+  border-radius: var(--rounded-sm);
+  animation: value-flash 0.9s ease-out;
+}
+
+.watch-empty {
+  padding: var(--space-lg) var(--space-md);
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+@keyframes value-flash {
+  from { background-color: var(--focus-ring); }
+  to { background-color: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .watch-flash {
+    animation: none;
+  }
 }

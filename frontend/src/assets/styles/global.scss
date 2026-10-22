@@ -427,6 +427,20 @@ body.resizing-col {
   margin-bottom: 0.4rem;
 }
 
+/* A <label> plus a trailing inline trigger (e.g. the hex/dec converter button)
+   on the same line. The label keeps its own text styling; this row just
+   carries the bottom margin so nesting doesn't double it up. */
+.label-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.4rem;
+}
+
+.label-row label {
+  margin-bottom: 0;
+}
+
 .form-control, select {
   width: 100%;
   padding: 0.55rem 1rem;

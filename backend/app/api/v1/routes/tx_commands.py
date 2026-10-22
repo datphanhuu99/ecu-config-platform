@@ -4,6 +4,7 @@ from typing import List
 from uuid import UUID
 
 from app.db.session import get_session
+from app.schemas.common import BulkDeleteRequest
 from app.services.commands.tx_command_service import TxCommandService
 from app.schemas.tx_command import (
     TxCommandRead, TxCommandReadWithPayloads, TxCommandCreateWithPayloads
@@ -44,3 +45,9 @@ def update_command(id: UUID, payload: TxCommandCreateWithPayloads, db: Session =
 def delete_command(id: UUID, db: Session = Depends(get_session)) -> None:
     """Delete a command."""
     TxCommandService.delete(db, id)
+
+
+@router.post("/bulk-delete", status_code=status.HTTP_204_NO_CONTENT)
+def delete_commands(request: BulkDeleteRequest, db: Session = Depends(get_session)) -> None:
+    """Delete several commands in one transaction; 404 and nothing deleted if any id is unknown."""
+    TxCommandService.delete_many(db, request.ids)

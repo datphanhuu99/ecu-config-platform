@@ -29,4 +29,11 @@ export const ecuApi = {
       `${API_BASE_V1}/ecu/${id}/send`, { payload },
     );
   },
+
+  /** `hex` is a full wire frame, COBS(CMD + DATA + CRC16), without spaces; trailing 00 optional. */
+  sendRawCommand: (hex: string) => {
+    return httpClient.post<{ success: boolean; message: string; frame_hex: string }>(
+      `${API_BASE_V1}/ecu/send-raw`, { hex },
+    );
+  },
 };
