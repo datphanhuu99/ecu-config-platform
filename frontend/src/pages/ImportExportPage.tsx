@@ -6,6 +6,7 @@ import { useRxCommands } from '../hooks/useRxCommands';
 import { syncApi } from '../api/syncApi';
 import { getErrorMessage } from '../utils/errorUtils';
 import { CommandChecklist } from '../components/sync/CommandChecklist';
+import { buildImportLogText, importLogFileName } from '../utils/importLog';
 import classNames from 'classnames/bind';
 import styles from '../assets/styles/ImportExportPage.module.scss';
 
@@ -13,6 +14,15 @@ const cx = classNames.bind(styles);
 
 const formatSize = (bytes: number): string =>
   bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
+
+const downloadBlob = (blob: Blob, fileName: string): void => {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(url);
+};
 
 export const ImportExportPage: React.FC = () => {
   const { commands: txCommands, fetchCommands: fetchTx } = useCommands();
@@ -38,12 +48,7 @@ export const ImportExportPage: React.FC = () => {
     setIsExporting(true);
     try {
       const res = await syncApi.exportCommands([...selectedTx], [...selectedRx]);
-      const url = URL.createObjectURL(res.data);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `commands_export_${new Date().toISOString().slice(0, 10)}.zip`;
-      link.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(res.data, `commands_export_${new Date().toISOString().slice(0, 10)}.zip`);
       toast.success(`Exported ${selectedTx.size} TX · ${selectedRx.size} RX commands`);
     } catch (err) {
       toast.error(getErrorMessage(err, 'Export failed.'));
@@ -78,6 +83,11 @@ export const ImportExportPage: React.FC = () => {
     try {
       const res = await syncApi.importCommands(file);
       toast.success(res.data.message);
+      // One log file per import, naming what got created vs. overwritten.
+      downloadBlob(
+        new Blob([buildImportLogText(file.name, res.data)], { type: 'text/plain' }),
+        importLogFileName(res.data.imported_at),
+      );
       clearFile();
       await Promise.all([fetchTx(), fetchRx()]);
     } catch (err) {
@@ -151,7 +161,7 @@ export const ImportExportPage: React.FC = () => {
 
         <p className={cx('sync-warning')}>
           <AlertTriangle size={16} />
-          Import is all-or-nothing: if any command in the package already exists, nothing is imported.
+          Any command in the package whose id already exists will have its data replaced in place. This cannot be undone.
         </p>
       </section>
     </div>

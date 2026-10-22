@@ -98,6 +98,38 @@
   font-size: 0.8rem;
 }
 
+/* Góc trên phải khung chat. z-index trên .chat-scroll để log cuộn qua bên
+   dưới nút chứ không đè lên nó. */
+.clear-btn {
+  position: absolute;
+  top: var(--space-xs);
+  right: var(--space-sm);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: var(--rounded-sm);
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.chat:hover .clear-btn {
+  opacity: 1;
+}
+
+.clear-btn:hover {
+  opacity: 1;
+  color: var(--error);
+  background: var(--surface-elevated);
+}
+
 /* Nổi trên khung chat khi người dùng cuộn lên đọc lại. */
 .jump-pill {
   position: absolute;

@@ -128,7 +128,11 @@ def test_import_route_guards_pass_through_to_service(client_with_db):
         files={"file": ("payload.zip", _make_valid_zip_bytes(), "application/zip")},
     )
     assert res.status_code == 200
-    assert res.json() == {"success": True, "message": "Import successful."}
+    body = res.json()
+    assert body["success"] is True
+    assert body["message"] == "Import successful."
+    assert body["entries"] == []
+    assert "imported_at" in body
 
 
 def test_import_rejects_zip_bomb(client_with_db, monkeypatch):
@@ -180,14 +184,14 @@ def test_import_rejects_invalid_rx_command_id_uuid(client_with_db):
     assert "invalid uuid" in res.json()["detail"].lower()
 
 
-def test_import_rejects_tx_conflict_id(client_with_db):
+def test_import_with_existing_tx_id_overwrites_in_place(client_with_db):
     existing = client_with_db.post(
         "/api/v1/tx-commands/",
         json={
             "opcode": 0x10,
             "name": "ExistingTx",
-            "description": "already in db",
-            "payloads": [],
+            "description": "before import",
+            "payloads": [{"name": "old_field", "size": 1, "type": "INPUT", "value": "1"}],
         },
     )
     assert existing.status_code == 201
@@ -197,8 +201,8 @@ def test_import_rejects_tx_conflict_id(client_with_db):
         "id": existing_id,
         "opcode": 0x11,
         "name": "IncomingTx",
-        "description": "should conflict",
-        "payloads": [],
+        "description": "after import",
+        "payloads": [{"name": "new_field", "size": 2, "type": "INPUT", "value": "9"}],
     }
 
     res = client_with_db.post(
@@ -206,8 +210,159 @@ def test_import_rejects_tx_conflict_id(client_with_db):
         files={"file": ("payload.zip", _make_import_zip_bytes(tx_commands=[import_payload]), "application/zip")},
     )
 
-    assert res.status_code == 409
-    assert str(existing_id) in res.json()["detail"]
+    assert res.status_code == 200, res.text
+    assert res.json()["entries"] == [
+        {"kind": "TX", "action": "updated", "id": existing_id, "opcode": 0x11, "name": "IncomingTx"}
+    ]
+
+    updated = client_with_db.get(f"/api/v1/tx-commands/{existing_id}").json()
+    assert updated["id"] == existing_id
+    assert updated["opcode"] == 0x11
+    assert updated["name"] == "IncomingTx"
+    assert [p["name"] for p in updated["payloads"]] == ["new_field"]
+
+    # Only one TX command in the DB: the id was reused, nothing got duplicated.
+    assert len(client_with_db.get("/api/v1/tx-commands/").json()) == 1
+
+
+@pytest.mark.parametrize("kind", ["tx", "rx"])
+def test_import_rejects_duplicate_id_inside_package(client_with_db, kind):
+    duplicate_id = "11111111-1111-1111-1111-111111111111"
+    commands = [
+        {"id": duplicate_id, "opcode": 0x20, "name": "First", "payloads": []},
+        {"id": duplicate_id, "opcode": 0x21, "name": "Second", "payloads": []},
+    ]
+
+    res = client_with_db.post(
+        "/api/v1/sync/import",
+        files={"file": ("payload.zip", _make_import_zip_bytes(**{f"{kind}_commands": commands}), "application/zip")},
+    )
+
+    assert res.status_code == 400
+    assert duplicate_id in res.json()["detail"]
+    assert client_with_db.get(f"/api/v1/{kind}-commands/").json() == []
+
+
+def test_import_with_existing_rx_id_overwrites_and_resyncs_registry(client_with_db):
+    existing = client_with_db.post(
+        "/api/v1/rx-commands/",
+        json={
+            "opcode": 0x50,
+            "name": "OldRx",
+            "payloads": [{"name": "old_field", "type": "INPUT", "size": 1, "options": []}],
+        },
+    )
+    assert existing.status_code == 201
+    existing_id = existing.json()["id"]
+
+    import_payload = {
+        "id": existing_id,
+        "opcode": 0x51,
+        "name": "NewRx",
+        "payloads": [{"name": "new_field", "type": "INPUT", "size": 2, "options": []}],
+    }
+
+    res = client_with_db.post(
+        "/api/v1/sync/import",
+        files={"file": ("payload.zip", _make_import_zip_bytes(rx_commands=[import_payload]), "application/zip")},
+    )
+
+    assert res.status_code == 200, res.text
+
+    updated = client_with_db.get(f"/api/v1/rx-commands/{existing_id}").json()
+    assert updated["opcode"] == 0x51
+    assert updated["name"] == "NewRx"
+
+    # The stale opcode (old 0x50) must no longer dispatch, and the new one must.
+    assert rx_registry.find_command(0x50, 1)[0] is None
+    assert rx_registry.find_command(0x51, 2)[0] is not None
+
+
+def test_import_creates_and_updates_in_the_same_package(client_with_db):
+    existing = client_with_db.post(
+        "/api/v1/tx-commands/",
+        json={"opcode": 0x10, "name": "OldTx", "payloads": []},
+    )
+    existing_id = existing.json()["id"]
+
+    commands = [
+        {"id": existing_id, "opcode": 0x11, "name": "UpdatedTx", "payloads": []},
+        {"id": "22222222-2222-2222-2222-222222222222", "opcode": 0x12, "name": "BrandNewTx", "payloads": []},
+    ]
+
+    res = client_with_db.post(
+        "/api/v1/sync/import",
+        files={"file": ("payload.zip", _make_import_zip_bytes(tx_commands=commands), "application/zip")},
+    )
+
+    assert res.status_code == 200, res.text
+    names = {c["name"] for c in client_with_db.get("/api/v1/tx-commands/").json()}
+    assert names == {"UpdatedTx", "BrandNewTx"}
+
+    actions_by_name = {e["name"]: e["action"] for e in res.json()["entries"]}
+    assert actions_by_name == {"UpdatedTx": "updated", "BrandNewTx": "created"}
+
+
+def test_import_still_atomic_on_in_package_duplicate(client_with_db):
+    existing = client_with_db.post(
+        "/api/v1/tx-commands/",
+        json={"opcode": 0x10, "name": "OldTx", "payloads": []},
+    )
+    existing_id = existing.json()["id"]
+
+    commands = [
+        {"id": existing_id, "opcode": 0x11, "name": "First", "payloads": []},
+        {"id": existing_id, "opcode": 0x12, "name": "Second", "payloads": []},
+    ]
+
+    res = client_with_db.post(
+        "/api/v1/sync/import",
+        files={"file": ("payload.zip", _make_import_zip_bytes(tx_commands=commands), "application/zip")},
+    )
+
+    assert res.status_code == 400
+    # Untouched: the duplicate-in-package check runs before any write.
+    assert client_with_db.get(f"/api/v1/tx-commands/{existing_id}").json()["name"] == "OldTx"
+
+
+def test_export_then_import_restores_payloads(client_with_db):
+    tx = client_with_db.post("/api/v1/tx-commands/", json={
+        "opcode": 0x30,
+        "name": "SetIdle",
+        "payloads": [
+            {"name": "rpm", "size": 2, "type": "INPUT", "value": "800"},
+            {"name": "mode", "size": 1, "type": "SELECT", "options": [
+                {"name": "Eco", "value": "0"},
+                {"name": "Sport", "value": "1"},
+            ]},
+        ],
+    })
+    rx = client_with_db.post("/api/v1/rx-commands/", json={
+        "opcode": 0xA0,
+        "name": "Battery",
+        "payloads": [
+            {"name": "Voltage", "type": "INPUT", "size": 2, "options": []},
+            {"name": "Flags", "type": "SELECT", "options": [
+                {"name": "StatusByte", "size": 1, "bits": [{"name": "Charging", "start_bit": 0}]},
+            ]},
+        ],
+    })
+    assert tx.status_code == 201 and rx.status_code == 201
+    tx_before = client_with_db.get(f"/api/v1/tx-commands/{tx.json()['id']}").json()
+    rx_before = client_with_db.get(f"/api/v1/rx-commands/{rx.json()['id']}").json()
+
+    package = client_with_db.get("/api/v1/sync/export").content
+    client_with_db.delete(f"/api/v1/tx-commands/{tx_before['id']}")
+    client_with_db.delete(f"/api/v1/rx-commands/{rx_before['id']}")
+
+    res = client_with_db.post(
+        "/api/v1/sync/import",
+        files={"file": ("export.zip", package, "application/zip")},
+    )
+
+    assert res.status_code == 200, res.text
+    assert client_with_db.get(f"/api/v1/tx-commands/{tx_before['id']}").json() == tx_before
+    assert client_with_db.get(f"/api/v1/rx-commands/{rx_before['id']}").json() == rx_before
 
 
 @pytest.mark.parametrize("kind", ["tx", "rx"])

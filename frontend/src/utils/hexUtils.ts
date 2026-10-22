@@ -25,3 +25,27 @@ export const toHexString = (num: number, padding: number): string => {
 
 export const maxValueForSize = (sizeBytes: number): number =>
   Math.pow(2, (sizeBytes > 0 ? sizeBytes : 1) * 8) - 1;
+
+/** Mirrors RAW_COMMAND_MAX_BYTES in backend schemas/ecu.py. */
+export const RAW_COMMAND_MAX_BYTES = 256;
+
+export type RawCommandResult =
+  | { ok: true; hex: string }
+  | { ok: false; error: string };
+
+/**
+ * Format check only for a typed wire frame; COBS/CRC are verified by the backend.
+ * Accepts what people actually type for a byte dump — "A1 01 02",
+ * "0xA1 0x01", "a10102" — and returns contiguous upper-case hex.
+ */
+export const parseRawCommandHex = (input: string): RawCommandResult => {
+  const hex = input.replace(/0x/gi, '').replace(/[\s,]+/g, '').toUpperCase();
+
+  if (!hex) return { ok: false, error: 'Nhập frame cần gửi.' };
+  if (!/^[0-9A-F]*$/.test(hex)) return { ok: false, error: 'Chỉ chấp nhận ký tự hex 0-9, A-F.' };
+  if (hex.length % 2 !== 0) return { ok: false, error: 'Mỗi byte cần đủ 2 ký tự hex.' };
+  if (hex.length / 2 > RAW_COMMAND_MAX_BYTES) {
+    return { ok: false, error: `Tối đa ${RAW_COMMAND_MAX_BYTES} byte.` };
+  }
+  return { ok: true, hex };
+};

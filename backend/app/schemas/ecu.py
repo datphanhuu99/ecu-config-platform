@@ -37,6 +37,20 @@ class EcuPayloadSendRequest(BaseModel):
     payload: Dict[str, Union[str, int]] = Field(default_factory=dict)
 
 
+# A whole wire frame (COBS overhead, CRC and delimiter included); the cap keeps
+# a typo from flooding the UART.
+RAW_COMMAND_MAX_BYTES = 256
+
+
+class EcuRawSendRequest(BaseModel):
+    """A complete wire frame as contiguous hex: COBS(CMD + DATA + CRC16), trailing 0x00 optional."""
+    hex: str = Field(
+        min_length=2,
+        max_length=RAW_COMMAND_MAX_BYTES * 2,
+        pattern=r"^(?:[0-9A-Fa-f]{2})+$",
+    )
+
+
 class ParsedDataEnvelope(BaseModel):
     success: bool
     command: Optional[str] = None

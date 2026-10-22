@@ -2,6 +2,7 @@ import logging
 
 from sqlmodel import Session, SQLModel, create_engine
 
+from app import models  # noqa: F401 - import side effect registers all tables on SQLModel.metadata
 from app.core.config import get_settings
 
 settings = get_settings()

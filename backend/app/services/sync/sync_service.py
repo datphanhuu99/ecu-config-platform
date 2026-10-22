@@ -2,17 +2,24 @@ import zipfile
 import io
 import json
 from datetime import datetime, timezone
+from typing import List
 from uuid import UUID
 from pydantic import ValidationError
 from sqlmodel import Session
-from app.core.exceptions import ConflictError, DomainValidationError
+from app.core.exceptions import DomainValidationError
 
 from app.core.config import get_settings
 from app.utils.nested_sync import split_command_payload
 from app.services.commands.tx_command_service import TxCommandService
 from app.services.commands.rx_command_service import RxCommandService
-from app.services.commands.command_tree_builder import build_rx_command, build_tx_command
+from app.services.commands.command_tree_builder import (
+    apply_rx_update,
+    apply_tx_update,
+    build_rx_command,
+    build_tx_command,
+)
 from app.repositories import tx_command_repo, rx_command_repo
+from app.schemas.sync import ImportEntry
 from app.schemas.tx_command import TxCommandCreateWithPayloads, TxCommandReadWithPayloads
 from app.schemas.rx_command import RxCommandCreate, RxCommandRead
 from app.validators.tx_command_validator import TxCommandValidator
@@ -86,7 +93,16 @@ class SyncService:
             seen.add(command_id)
 
     @staticmethod
-    def process_import_zip(db: Session, zip_file_obj):
+    def process_import_zip(db: Session, zip_file_obj) -> List[ImportEntry]:
+        """
+        Import a package. A command id already in the DB has its fields and
+        payload tree replaced in place — the old command's data is gone, the
+        incoming one takes its id. Ids not yet in the DB are created. Still
+        all-or-nothing: nothing is written until every entry validates.
+
+        Returns one ImportEntry per command written (TX then RX, package order),
+        so the route can hand the caller a log of exactly what the import did.
+        """
         try:
             with zipfile.ZipFile(zip_file_obj, "r") as zip_file:
                 # Zip-bomb guard: cap total uncompressed size before any read()
@@ -126,10 +142,9 @@ class SyncService:
 
                 SyncService._ensure_unique_ids(incoming_tx_ids, "TX")
 
+                existing_tx_ids: set[UUID] = set()
                 if incoming_tx_ids:
-                    existing_tx = tx_command_repo.get_existing_tx_ids(db, incoming_tx_ids)
-                    if existing_tx:
-                        raise ConflictError(f"TX Command conflict: {existing_tx[0]} already exists.")
+                    existing_tx_ids = set(tx_command_repo.get_existing_tx_ids(db, incoming_tx_ids))
 
                 parsed_rx_commands = []
                 incoming_rx_ids = []
@@ -145,10 +160,9 @@ class SyncService:
 
                 SyncService._ensure_unique_ids(incoming_rx_ids, "RX")
 
+                existing_rx_ids: set[UUID] = set()
                 if incoming_rx_ids:
-                    existing_rx = rx_command_repo.get_existing_rx_ids(db, incoming_rx_ids)
-                    if existing_rx:
-                        raise ConflictError(f"RX Command conflict: {existing_rx[0]} already exists.")
+                    existing_rx_ids = set(rx_command_repo.get_existing_rx_ids(db, incoming_rx_ids))
 
                 tx_bulk_data = []
                 for command_id, parsed_tx in parsed_tx_commands:
@@ -167,28 +181,68 @@ class SyncService:
                     command_data["id"] = command_id
                     rx_bulk_data.append((command_data, payloads_data))
 
-                # If no conflicts, proceed to bulk insert
-                if tx_bulk_data:
-                    tx_command_repo.add_tx_commands(
-                        db, [build_tx_command(cmd, payloads) for cmd, payloads in tx_bulk_data]
-                    )
+                # Split into "update in place" (id already in DB) and "create new".
+                # Fetched with their full tree so apply_tx_update's sync_children can
+                # diff and cascade-delete payloads/options that the incoming data dropped.
+                existing_tx_by_id = {
+                    cmd.id: cmd
+                    for cmd in tx_command_repo.get_tx_commands_by_ids_full(db, list(existing_tx_ids))
+                } if existing_tx_ids else {}
+
+                new_tx_commands = []
+                tx_entries = []
+                for command_data, payloads_data in tx_bulk_data:
+                    existing = existing_tx_by_id.get(command_data["id"])
+                    if existing is not None:
+                        apply_tx_update(existing, command_data, payloads_data)
+                        action = "updated"
+                    else:
+                        new_tx_commands.append(build_tx_command(command_data, payloads_data))
+                        action = "created"
+                    tx_entries.append(ImportEntry(
+                        kind="TX", action=action,
+                        id=command_data["id"], opcode=command_data["opcode"], name=command_data["name"],
+                    ))
+                if new_tx_commands:
+                    tx_command_repo.add_tx_commands(db, new_tx_commands)
+
+                existing_rx_by_id = {
+                    cmd.id: cmd
+                    for cmd in rx_command_repo.get_rx_commands_by_ids_full(db, list(existing_rx_ids))
+                } if existing_rx_ids else {}
 
                 created_rx = []
-                if rx_bulk_data:
-                    created_rx = [build_rx_command(cmd, payloads) for cmd, payloads in rx_bulk_data]
+                updated_rx_ids = []
+                rx_entries = []
+                for command_data, payloads_data in rx_bulk_data:
+                    existing = existing_rx_by_id.get(command_data["id"])
+                    if existing is not None:
+                        apply_rx_update(existing, command_data, payloads_data)
+                        updated_rx_ids.append(existing.id)
+                        action = "updated"
+                    else:
+                        created_rx.append(build_rx_command(command_data, payloads_data))
+                        action = "created"
+                    rx_entries.append(ImportEntry(
+                        kind="RX", action=action,
+                        id=command_data["id"], opcode=command_data["opcode"], name=command_data["name"],
+                    ))
+                if created_rx:
                     rx_command_repo.add_rx_commands(db, created_rx)
 
                 # Capture IDs before commit to avoid detaching issues
-                created_rx_ids = [cmd.id for cmd in created_rx]
+                rx_sync_ids = [cmd.id for cmd in created_rx] + updated_rx_ids
 
                 # Commit all commands in a single transaction
                 db.commit()
 
                 # Sync to in-memory registry only after successful commit
-                if created_rx_ids:
-                    created_rx_eager = rx_command_repo.get_rx_commands_by_ids_full(db, created_rx_ids)
-                    for rx_cmd in created_rx_eager:
+                if rx_sync_ids:
+                    rx_eager = rx_command_repo.get_rx_commands_by_ids_full(db, rx_sync_ids)
+                    for rx_cmd in rx_eager:
                         rx_registry.sync_command(rx_cmd)
+
+                return tx_entries + rx_entries
 
         except zipfile.BadZipFile:
             raise DomainValidationError("Invalid zip file.")

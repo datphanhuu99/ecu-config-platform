@@ -8,6 +8,8 @@ import { RxCommand, RxPayload, RxPayloadOption, RxPayloadOptionBit } from '../ty
 import { RxPayloadFieldCard, RxFieldForm } from '../components/configure/RxPayloadFieldCard';
 import { RxOptionForm, bitCapacityOf } from '../components/configure/RxPayloadOptionRow';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { HexDecTriggerButton } from '../components/common/HexDecTriggerButton';
+import { useSelection } from '../hooks/useSelection';
 import { toHexString } from '../utils/hexUtils';
 import { INVALID_OPCODE_MESSAGE, MAX_OPCODE, isValidOpcode, normalizeOpcode } from '../validations/opcode';
 import { getErrorMessage } from '../utils/errorUtils';
@@ -38,6 +40,8 @@ export const RxCommandPage: React.FC = () => {
   const [initialSnapshot, setInitialSnapshot] = useState('');
   const [confirmBackOpen, setConfirmBackOpen] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const selection = useSelection(commands.map(c => c.id));
 
   const cleanOpcode = normalizeOpcode(opcode);
 
@@ -265,11 +269,29 @@ export const RxCommandPage: React.FC = () => {
     }
   };
 
+  const handleBulkDelete = async () => {
+    const ids = [...selection.selected];
+    setBulkDeleteOpen(false);
+    if (ids.length === 0) return;
+    try {
+      await rxCommandApi.deleteCommands(ids);
+      toast.success(`Deleted ${ids.length} RX command${ids.length > 1 ? 's' : ''}.`);
+      selection.clear();
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Error deleting selected RX commands.'));
+    } finally {
+      // Refetch either way: on a 404 the list was stale and the user needs the fresh one.
+      fetchCommands();
+    }
+  };
+
   const filteredCommands = commands.filter(c =>
     c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     c.opcode.toString().includes(searchQuery.toLowerCase()) ||
     toHexString(c.opcode, 2).toLowerCase().includes(searchQuery.toLowerCase().replace(/^0x/, ''))
   );
+  const filteredIds = filteredCommands.map(c => c.id);
+  const allFilteredSelected = filteredIds.length > 0 && filteredIds.every(id => selection.selected.has(id));
 
   if (view === 'form') {
     return (
@@ -294,7 +316,14 @@ export const RxCommandPage: React.FC = () => {
               <input type="text" className={cx('form-control')} placeholder="Motor Status Report" value={name} onChange={e => setName(e.target.value)} />
             </div>
             <div className={cx('form-group', 'form-col')}>
-              <label>Opcode (Decimal, 0-{MAX_OPCODE})</label>
+              <div className={cx('label-row')}>
+                <label>Opcode (Decimal, 0-{MAX_OPCODE})</label>
+                <HexDecTriggerButton
+                  value={cleanOpcode ? parseInt(cleanOpcode, 10) : undefined}
+                  label="Opcode"
+                  onApply={v => setOpcode(v)}
+                />
+              </div>
               <input
                 type="text"
                 inputMode="numeric"
@@ -381,21 +410,58 @@ export const RxCommandPage: React.FC = () => {
             </button>
           </div>
         </div>
+        {/* Chỉ hiện khi đã chọn ít nhất một dòng — chưa chọn thì danh sách
+            sạch sẽ, không có thanh công cụ thừa. */}
+        {selection.selected.size > 0 && (
+          <div className={cx('bulk-bar')}>
+            <button type="button" className={cx('bulk-select-all')} onClick={() => selection.toggleAll(filteredIds)}>
+              {allFilteredSelected ? 'Unselect all' : 'Select all'}
+            </button>
+            {selection.selected.size > 0 && (
+              <div className={cx('bulk-actions')}>
+                <span className={cx('bulk-count')}>{selection.selected.size} selected</span>
+                <button className={cx('btn', 'btn-secondary')} onClick={selection.clear}>
+                  Clear
+                </button>
+                <button className={cx('btn', 'btn-secondary', 'btn-bulk-delete')} onClick={() => setBulkDeleteOpen(true)}>
+                  <Trash2 size={16} /> Delete selected
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         <div className={cx('saved-commands-list')}>
           {filteredCommands.map(c => (
-            <div key={c.id} className={cx('saved-command-item')}>
-              <div>
-                <div className={cx('cmd-name')}>{c.name}</div>
-                {c.description && <div className={cx('cmd-desc')}>{c.description}</div>}
-                <div className={cx('cmd-meta')}>
-                  Opcode: <span className={cx('cmd-hex')}>0x{toHexString(c.opcode, 2)}</span>
+            /* Cả dòng là nút chọn. Không dùng <button> bọc ngoài được vì bên
+               trong đã có hai nút Edit/Delete — nút lồng nút là HTML không
+               hợp lệ, nên dùng role + xử lý phím thủ công. */
+            <div
+              key={c.id}
+              className={cx('saved-command-item', { selected: selection.selected.has(c.id) })}
+              role="button"
+              tabIndex={0}
+              aria-pressed={selection.selected.has(c.id)}
+              onClick={() => selection.toggle(c.id)}
+              onKeyDown={e => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  selection.toggle(c.id);
+                }
+              }}
+            >
+              <div className={cx('saved-command-main')}>
+                <div>
+                  <div className={cx('cmd-name')}>
+                    {c.name} <span className={cx('cmd-hex')}>(0x{toHexString(c.opcode, 2)})</span>
+                  </div>
+                  {c.description && <div className={cx('cmd-desc')}>{c.description}</div>}
                 </div>
               </div>
               <div className={cx('item-actions')}>
-                <button className={cx('btn', 'btn-secondary', 'btn-icon-sm')} onClick={() => handleEditCommand(c)} title="Edit command">
+                <button className={cx('btn', 'btn-secondary', 'btn-icon-sm')} onClick={e => { e.stopPropagation(); handleEditCommand(c); }} title="Edit command">
                   <Edit2 size={16} />
                 </button>
-                <button className={cx('btn', 'btn-secondary', 'btn-delete')} onClick={() => setPendingDeleteId(c.id)} title="Delete command">
+                <button className={cx('btn', 'btn-secondary', 'btn-delete')} onClick={e => { e.stopPropagation(); setPendingDeleteId(c.id); }} title="Delete command">
                   <Trash2 size={16} />
                 </button>
               </div>
@@ -413,6 +479,16 @@ export const RxCommandPage: React.FC = () => {
         danger
         onConfirm={handleDeleteCommand}
         onCancel={() => setPendingDeleteId(null)}
+      />
+
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        title={`Delete RX command${selection.selected.size > 1 ? 's' : ''}?`}
+        message={`${selection.selected.size} selected RX command${selection.selected.size > 1 ? 's' : ''} and their payload fields will be permanently deleted, including any hidden by the current search.`}
+        confirmLabel="Delete"
+        danger
+        onConfirm={handleBulkDelete}
+        onCancel={() => setBulkDeleteOpen(false)}
       />
     </div>
   );

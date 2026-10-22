@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowDown } from 'lucide-react';
+import { ArrowDown, Trash2 } from 'lucide-react';
 import { EcuLogEntry, ParsedFrameData } from '../../types';
 import classNames from 'classnames/bind';
 import styles from '../../assets/styles/common/LogTerminal.module.scss';
@@ -13,6 +13,8 @@ interface Props {
   logs: EcuLogEntry[];
   /** Lets a page size the terminal; without it the default height applies. */
   className?: string;
+  /** Khi có, hiện nút dọn log ở góc trên phải của khung. */
+  onClear?: () => void;
 }
 
 const newestIdOf = (logs: EcuLogEntry[]): string => logs[logs.length - 1]?.id ?? '';
@@ -50,7 +52,7 @@ const headlineOf = (parsed: ParsedFrameData | null): string => {
  * follows them, but scrolling up to read history pins the view and swaps the
  * follow for a counter, so the line you are reading never jumps away.
  */
-export const LogTerminal: React.FC<Props> = ({ logs, className }) => {
+export const LogTerminal: React.FC<Props> = ({ logs, className, onClear }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const seenIdRef = useRef<string>('');
   const [isFollowing, setIsFollowing] = useState(true);
@@ -104,6 +106,19 @@ export const LogTerminal: React.FC<Props> = ({ logs, className }) => {
 
   return (
     <div className={cx('chat', className)}>
+      {/* Chỉ hiện khi có log để dọn — khung rỗng thì nút chẳng làm được gì. */}
+      {onClear && logs.length > 0 && (
+        <button
+          type="button"
+          className={cx('clear-btn')}
+          onClick={onClear}
+          title="Clear console"
+          aria-label="Clear console"
+        >
+          <Trash2 size={14} />
+        </button>
+      )}
+
       <div className={cx('chat-scroll')} ref={scrollRef} onScroll={handleScroll}>
         {logs.map(log => {
           const parsed = envelopeOf(log);

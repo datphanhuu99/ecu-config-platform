@@ -10,6 +10,9 @@ from app.ecu_communication.dispatcher.rx_registry import rx_registry
 from app.core.exceptions import UartConnectError, UartError, UartNotConnectedError, UartWriteError
 from app.ecu_communication.transport.uart_client import UartClient
 from app.main import app
+from app.ecu_communication.codec.frame_builder import build_frame
+from app.ecu_communication.streaming.log_buffer import log_buffer
+from app.schemas.ecu import RAW_COMMAND_MAX_BYTES
 
 
 @pytest.fixture
@@ -140,3 +143,76 @@ def test_unexpected_error_is_not_swallowed(client_with_db, monkeypatch):
     with TestClient(app, raise_server_exceptions=True) as raw_client:
         with pytest.raises(RuntimeError):
             raw_client.get("/api/v1/ecu/ports")
+
+
+class _RecordingUart:
+    def __init__(self):
+        self.sent = []
+
+    def send_frame(self, data):
+        self.sent.append(data)
+
+
+def test_send_raw_frames_bytes_and_logs_tx_entry(client_with_db, monkeypatch):
+    uart = _RecordingUart()
+    monkeypatch.setattr(ecu_service, "uart_manager", uart)
+
+    expected = build_frame(0xA1, bytes([0x01, 0x02]))
+    res = client_with_db.post("/api/v1/ecu/send-raw", json={"hex": expected.hex().upper()})
+
+    assert res.status_code == 200
+    assert uart.sent == [expected]
+    assert res.json()["frame_hex"] == expected.hex().upper()
+
+    entry = log_buffer.list_entries()[-1]
+    assert entry.direction == "TX"
+    assert entry.parsed_data["command"] == "RAW (0xA1)"
+    assert entry.parsed_data["raw_cmd_hex"] == "A10102"
+
+
+@pytest.mark.parametrize("bad_hex", ["", "A", "A1 01", "ZZ", "AB" * (RAW_COMMAND_MAX_BYTES + 1)])
+def test_send_raw_rejects_malformed_hex_with_422(client_with_db, monkeypatch, bad_hex):
+    uart = _RecordingUart()
+    monkeypatch.setattr(ecu_service, "uart_manager", uart)
+
+    res = client_with_db.post("/api/v1/ecu/send-raw", json={"hex": bad_hex})
+
+    assert res.status_code == 422
+    assert uart.sent == []
+
+
+def test_send_raw_accepts_frame_without_trailing_delimiter(client_with_db, monkeypatch):
+    uart = _RecordingUart()
+    monkeypatch.setattr(ecu_service, "uart_manager", uart)
+
+    res = client_with_db.post("/api/v1/ecu/send-raw", json={"hex": "071002012C27D8"})
+
+    assert res.status_code == 200
+    assert uart.sent == [bytes.fromhex("071002012C27D800")]
+    assert log_buffer.list_entries()[-1].parsed_data["raw_cmd_hex"] == "1002012C"
+
+
+@pytest.mark.parametrize(
+    "bad_frame",
+    [
+        "071002012C27D900",  # CRC16 off by one bit
+        "A10102",            # bare CMD + DATA, not a frame
+        "0010020100",        # zero code byte
+        "08100201",          # block runs past the end
+        "0410000227D800",    # zero byte hidden inside a block
+    ],
+)
+def test_send_raw_rejects_invalid_frame_with_400(client_with_db, monkeypatch, bad_frame):
+    uart = _RecordingUart()
+    monkeypatch.setattr(ecu_service, "uart_manager", uart)
+
+    res = client_with_db.post("/api/v1/ecu/send-raw", json={"hex": bad_frame})
+
+    assert res.status_code == 400
+    assert uart.sent == []
+
+
+def test_send_raw_when_disconnected_returns_409(client_with_db):
+    res = client_with_db.post("/api/v1/ecu/send-raw", json={"hex": build_frame(0xA1, b"").hex()})
+
+    assert res.status_code == 409

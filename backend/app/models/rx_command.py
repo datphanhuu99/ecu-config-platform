@@ -19,6 +19,7 @@ class RxCommand(SQLModel, table=True):
     )
     name: str
     description: Optional[str] = None
+    group_id: Optional[uuid.UUID] = Field(default=None, foreign_key="command_group.id")
 
     payloads: List["RxPayload"] = Relationship(
         back_populates="rx_command",
@@ -27,6 +28,7 @@ class RxCommand(SQLModel, table=True):
             "order_by": "RxPayload.sequence"
         }
     )
+    group: Optional["CommandGroup"] = Relationship(back_populates="rx_commands")
 
 
 class RxPayload(SQLModel, table=True):

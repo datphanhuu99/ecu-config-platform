@@ -60,3 +60,10 @@ class TxCommandService:
         success = tx_command_repo.delete_tx_command(db, id)
         if not success:
             raise NotFoundError("Command not found")
+
+    @staticmethod
+    def delete_many(db: Session, ids: List[UUID]) -> None:
+        """Delete several commands atomically; any unknown id aborts the whole request."""
+        missing = tx_command_repo.delete_tx_commands(db, ids)
+        if missing:
+            raise NotFoundError(f"Commands not found: {', '.join(str(i) for i in missing)}")
