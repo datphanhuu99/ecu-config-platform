@@ -27,7 +27,7 @@ def export_commands(
     rx_ids: list[UUID] = Query(default_factory=list),
     db: Session = Depends(get_session)
 ):
-    """Export TX and RX commands as a ZIP package; an empty id list exports all."""
+    """Export the requested TX and RX commands as a ZIP package; requires at least one ID."""
     zip_buffer = SyncService.create_export_zip(db, tx_ids, rx_ids)
     return StreamingResponse(
         zip_buffer,

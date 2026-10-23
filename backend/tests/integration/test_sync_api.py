@@ -351,7 +351,9 @@ def test_export_then_import_restores_payloads(client_with_db):
     tx_before = client_with_db.get(f"/api/v1/tx-commands/{tx.json()['id']}").json()
     rx_before = client_with_db.get(f"/api/v1/rx-commands/{rx.json()['id']}").json()
 
-    package = client_with_db.get("/api/v1/sync/export").content
+    package = client_with_db.get(
+        f"/api/v1/sync/export?tx_ids={tx_before['id']}&rx_ids={rx_before['id']}"
+    ).content
     client_with_db.delete(f"/api/v1/tx-commands/{tx_before['id']}")
     client_with_db.delete(f"/api/v1/rx-commands/{rx_before['id']}")
 
@@ -381,7 +383,7 @@ def test_export_filters_by_repeated_uuid_params(client_with_db):
         )
         ids.append(created.json()["id"])
 
-    assert len(_export_manifest(client_with_db)["tx_commands"]) == 2
+    assert len(_export_manifest(client_with_db, f"?tx_ids={ids[0]}&tx_ids={ids[1]}")["tx_commands"]) == 2
 
     manifest = _export_manifest(client_with_db, f"?tx_ids={ids[0]}")
     assert manifest["tx_commands"] == [f"tx-command-data/{ids[0]}.json"]
@@ -426,3 +428,39 @@ def test_import_invalid_rx_prevents_valid_tx_write(client_with_db):
     assert res.status_code == 400
     assert client_with_db.get("/api/v1/tx-commands/").json() == []
     assert client_with_db.get("/api/v1/rx-commands/").json() == []
+
+
+def test_export_rejects_empty_tx_and_rx_ids_with_400(client_with_db):
+    res = client_with_db.get("/api/v1/sync/export")
+    assert res.status_code == 400
+    assert "at least one" in res.json()["detail"].lower()
+
+
+@pytest.mark.parametrize("param", ["tx_ids", "rx_ids"])
+def test_export_unknown_id_returns_404(client_with_db, param):
+    unknown = "00000000-0000-0000-0000-000000000000"
+    res = client_with_db.get(f"/api/v1/sync/export?{param}={unknown}")
+    assert res.status_code == 404
+    assert unknown in res.json()["detail"]
+
+
+def test_export_with_ids_queries_by_ids_instead_of_loading_all(client_with_db, monkeypatch):
+    from app.repositories import RxCmdRepo, TxCmdRepo
+
+    created = client_with_db.post(
+        "/api/v1/tx-commands/",
+        json={"opcode": 1, "name": "Tx1", "payloads": []},
+    )
+    tx_id = created.json()["id"]
+
+    def _forbid_get_full_commands(*_args, **_kwargs):
+        raise AssertionError("get_full_commands must not be called during export")
+
+    monkeypatch.setattr(TxCmdRepo, "get_full_commands", _forbid_get_full_commands)
+    monkeypatch.setattr(RxCmdRepo, "get_full_commands", _forbid_get_full_commands)
+
+    manifest = _export_manifest(client_with_db, f"?tx_ids={tx_id}")
+    assert manifest == {
+        "tx_commands": [f"tx-command-data/{tx_id}.json"],
+        "rx_commands": [],
+    }

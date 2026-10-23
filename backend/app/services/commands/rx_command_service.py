@@ -19,11 +19,6 @@ class RxCommandService:
         return RxCmdRepo.get_commands(db, offset, limit)
 
     @staticmethod
-    def get_all_full(db: Session) -> List[RxCommand]:
-        """Retrieve all commands with their full nested structure."""
-        return RxCmdRepo.get_full_commands(db)
-
-    @staticmethod
     def get_by_id(db: Session, id: UUID) -> RxCommand:
         """Retrieve a specific RX command with its full 4-level nested structure."""
         command = RxCmdRepo.get_command_by_id(db, id)

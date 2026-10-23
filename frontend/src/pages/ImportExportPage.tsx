@@ -45,6 +45,10 @@ export const ImportExportPage: React.FC = () => {
   const selectedCount = selectedTx.size + selectedRx.size;
 
   const handleExport = async () => {
+    if (selectedCount === 0) {
+      toast.warning('Please select at least one TX or RX command to export.');
+      return;
+    }
     setIsExporting(true);
     try {
       const res = await syncApi.exportCommands([...selectedTx], [...selectedRx]);
