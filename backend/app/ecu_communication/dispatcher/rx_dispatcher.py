@@ -1,53 +1,34 @@
 import logging
 import queue
-import threading
-from typing import Optional
 
-from app.ecu_communication.streaming.log_buffer import LogBuffer
 from app.ecu_communication.codec.frame_parser import parse_frame
-from app.ecu_communication.dispatcher.rx_registry import rx_registry
 from app.ecu_communication.dispatcher.rx_payload_parser import parse_rx_payload
+from app.ecu_communication.dispatcher.rx_registry import rx_registry
+from app.ecu_communication.streaming.log_buffer import LogBuffer
+from app.utils.worker_thread import WorkerThread
 
 logger = logging.getLogger(__name__)
 
-QUEUE_POLL_TIMEOUT_S = 0.1
 
-
-class RxDispatcher:
+class RxDispatcher(WorkerThread):
     """
     Consumer thread that turns raw frames from the RX queue into console entries.
 
     Kept separate from the reader so CRC/parse work cannot stall the byte pump.
     """
 
+    _THREAD_NAME = "ecu-rx-dispatcher"
+    _QUEUE_POLL_TIMEOUT_S = 0.1
+
     def __init__(self, frame_queue: "queue.Queue[bytes]", buffer: LogBuffer):
+        super().__init__()
         self._queue = frame_queue
         self._buffer = buffer
-        self._stop_event = threading.Event()
-        self._thread: Optional[threading.Thread] = None
-
-    def start(self) -> None:
-        if self._thread is not None and self._thread.is_alive():
-            return
-        self._stop_event.clear()
-        self._thread = threading.Thread(target=self._run, name="ecu-rx-dispatcher", daemon=True)
-        self._thread.start()
-        logger.info("RxDispatcher started.")
-
-    def stop(self, join_timeout_s: float = 1.0) -> None:
-        if self._thread is None:
-            return
-        self._stop_event.set()
-        self._thread.join(timeout=join_timeout_s)
-        if self._thread.is_alive():
-            logger.warning("RxDispatcher thread did not stop within %.1fs.", join_timeout_s)
-        self._thread = None
-        logger.info("RxDispatcher stopped.")
 
     def _run(self) -> None:
         while not self._stop_event.is_set():
             try:
-                frame = self._queue.get(timeout=QUEUE_POLL_TIMEOUT_S)
+                frame = self._queue.get(timeout=self._QUEUE_POLL_TIMEOUT_S)
             except queue.Empty:
                 continue
             try:

@@ -1,11 +1,11 @@
 import logging
 import queue
-import threading
 from typing import Optional
 
 import serial
 
 from app.core.config import get_settings
+from app.utils.worker_thread import WorkerThread
 
 logger = logging.getLogger(__name__)
 
@@ -15,10 +15,8 @@ logger = logging.getLogger(__name__)
 READ_TIMEOUT_S = get_settings().rx_read_timeout_s
 MAX_FRAME_LEN = get_settings().rx_max_frame_bytes
 
-FRAME_DELIMITER = 0x00
 
-
-class UartReceiver:
+class UartReceiver(WorkerThread):
     """
     Background reader that turns the incoming byte stream into whole COBS frames.
 
@@ -28,33 +26,28 @@ class UartReceiver:
     stopping the reader means losing subsequent frames too.
     """
 
+    _THREAD_NAME = "ecu-rx-reader"
+    _FRAME_DELIMITER = 0x00
+
     def __init__(self, frame_queue: "queue.Queue[bytes]"):
+        super().__init__()
         self._queue = frame_queue
         self._serial: Optional[serial.Serial] = None
-        self._stop_event = threading.Event()
-        self._thread: Optional[threading.Thread] = None
         self._dropped_count = 0
 
+    @property
+    def dropped_count(self) -> int:
+        return self._dropped_count
+
     def start(self, serial_conn: serial.Serial) -> None:
-        if self._thread is not None and self._thread.is_alive():
+        if self.is_running():
             return
         self._serial = serial_conn
         self._serial.timeout = READ_TIMEOUT_S
-        self._stop_event.clear()
-        self._thread = threading.Thread(target=self._run, name="ecu-rx-reader", daemon=True)
-        self._thread.start()
-        logger.info("UartReceiver started.")
+        self._start_thread()
 
-    def stop(self, join_timeout_s: float = 1.0) -> None:
-        if self._thread is None:
-            return
-        self._stop_event.set()
-        self._thread.join(timeout=join_timeout_s)
-        if self._thread.is_alive():
-            logger.warning("UartReceiver thread did not stop within %.1fs.", join_timeout_s)
-        self._thread = None
+    def _on_stopped(self) -> None:
         self._serial = None
-        logger.info("UartReceiver stopped.")
 
     def _run(self) -> None:
         buffer = bytearray()
@@ -76,7 +69,7 @@ class UartReceiver:
 
             for b in chunk:
                 buffer.append(b)
-                if b == FRAME_DELIMITER:
+                if b == self._FRAME_DELIMITER:
                     frame = bytes(buffer)
                     buffer.clear()
                     # Ignore empty frames (just the 0x00 delimiter) which are
@@ -101,7 +94,3 @@ class UartReceiver:
                 "RxReader queue full, dropped frame (total dropped=%d).",
                 self._dropped_count,
             )
-
-    @property
-    def dropped_count(self) -> int:
-        return self._dropped_count
