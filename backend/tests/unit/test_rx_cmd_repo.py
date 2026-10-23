@@ -1,3 +1,5 @@
+from uuid import UUID
+
 import pytest
 from sqlmodel import SQLModel, Session, create_engine
 from sqlalchemy.pool import StaticPool
@@ -168,3 +170,35 @@ def test_delete_command_cascades_all(db_session):
     assert db_session.get(RxPayload, p_id) is None
     assert db_session.get(RxPayloadOption, o_id) is None
     assert db_session.get(RxPayloadOptionBit, b_id) is None
+
+
+def test_get_commands_orders_by_opcode_then_id_and_paginates(db_session):
+    c_high = _create_rx(
+        db_session,
+        {"id": UUID("00000000-0000-0000-0000-000000000003"), "opcode": 0x30, "name": "High"},
+        [],
+    )
+    c_mid_b = _create_rx(
+        db_session,
+        {"id": UUID("00000000-0000-0000-0000-000000000002"), "opcode": 0x15, "name": "MidB"},
+        [],
+    )
+    c_mid_a = _create_rx(
+        db_session,
+        {"id": UUID("00000000-0000-0000-0000-000000000001"), "opcode": 0x15, "name": "MidA"},
+        [],
+    )
+    c_low = _create_rx(
+        db_session,
+        {"id": UUID("00000000-0000-0000-0000-000000000004"), "opcode": 0x02, "name": "Low"},
+        [],
+    )
+
+    expected_order = [c_low.id, c_mid_a.id, c_mid_b.id, c_high.id]
+    assert [c.id for c in RxCmdRepo.get_commands(db_session)] == expected_order
+
+    _update_rx(db_session, c_mid_a.id, {"name": "MidA_Updated"}, [])
+    page_1 = RxCmdRepo.get_commands(db_session, offset=0, limit=2)
+    page_2 = RxCmdRepo.get_commands(db_session, offset=2, limit=2)
+    assert [c.id for c in page_1] == expected_order[:2]
+    assert [c.id for c in page_2] == expected_order[2:]

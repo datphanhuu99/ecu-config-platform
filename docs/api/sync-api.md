@@ -17,10 +17,13 @@ Xuất cấu hình thành một file nén `.zip`.
 - **URL:** `/api/v1/sync/export`
 - **Method:** `GET`
 - **Query Parameters:**
-  - `tx_ids` (optional, lặp lại được): UUID của `TxCommand`, ví dụ `?tx_ids=<uuid1>&tx_ids=<uuid2>`. Nếu cung cấp, hệ thống chỉ export các command này. Nếu bỏ trống, export toàn bộ. UUID sai định dạng trả `422`.
+  - `tx_ids` (optional, lặp lại được): UUID của `TxCommand`, ví dụ `?tx_ids=<uuid1>&tx_ids=<uuid2>`. Chỉ export các `TxCommand` được liệt kê; nếu bỏ trống thì không export `TxCommand` nào.
   - `rx_ids` (optional, lặp lại được): UUID của `RxCommand`, cùng cách dùng như `tx_ids`.
-- **Response:** 
+- **Response:**
   - `200 OK`: Trả về một file `.zip` (Content-Type: `application/zip`) chứa cấu trúc dữ liệu xuất.
+  - `400 Bad Request`: Khi cả `tx_ids` và `rx_ids` đều rỗng (yêu cầu ít nhất một ID để export).
+  - `404 Not Found`: Khi bất kỳ UUID nào trong `tx_ids` hoặc `rx_ids` không tồn tại trong database.
+  - `422 Unprocessable Entity`: Khi UUID truyền vào sai định dạng.
   - `500 Internal Server Error`: Nếu có lỗi trong quá trình tạo file zip.
 
 #### Cấu trúc file ZIP trả về:

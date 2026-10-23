@@ -10,17 +10,13 @@ from app.schemas.tx_command import TxCommandCreateWithPayloads
 from app.models.tx_command import TxCommand
 from app.validators import TxCmdValidator
 
+
 class TxCommandService:
 
     @staticmethod
     def get_all(db: Session, offset: int = 0, limit: int = 100) -> List[TxCommand]:
         """Retrieve a list of commands."""
         return TxCmdRepo.get_commands(db, offset, limit)
-
-    @staticmethod
-    def get_all_full(db: Session) -> List[TxCommand]:
-        """Retrieve all commands with their full nested structure."""
-        return TxCmdRepo.get_full_commands(db)
 
     @staticmethod
     def get_by_id(db: Session, id: UUID) -> TxCommand:

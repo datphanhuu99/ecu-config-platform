@@ -45,10 +45,15 @@ export const ImportExportPage: React.FC = () => {
   const selectedCount = selectedTx.size + selectedRx.size;
 
   const handleExport = async () => {
+    if (selectedCount === 0) {
+      toast.warning('Please select at least one TX or RX command to export.');
+      return;
+    }
     setIsExporting(true);
     try {
       const res = await syncApi.exportCommands([...selectedTx], [...selectedRx]);
-      downloadBlob(res.data, `commands_export_${new Date().toISOString().slice(0, 10)}.zip`);
+      const timestamp = new Date().toISOString().slice(0, 19).replace('T', '_').replace(/:/g, '-');
+      downloadBlob(res.data, `commands_export_${timestamp}.zip`);
       toast.success(`Exported ${selectedTx.size} TX · ${selectedRx.size} RX commands`);
     } catch (err) {
       toast.error(getErrorMessage(err, 'Export failed.'));

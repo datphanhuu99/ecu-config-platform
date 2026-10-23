@@ -1,4 +1,5 @@
 import copy
+from uuid import UUID
 
 import pytest
 from sqlmodel import SQLModel, Session, create_engine
@@ -91,3 +92,33 @@ def test_update_accepts_string_ids(db_session):
     )
 
     assert [(p.id, p.name) for p in updated.payloads] == [(mode.id, "Renamed")]
+
+
+def test_get_commands_orders_by_opcode_then_id_and_paginates(db_session):
+    c_high = build_tx_command(
+        {"id": UUID("00000000-0000-0000-0000-000000000003"), "opcode": 0x20, "name": "High"},
+        [],
+    )
+    c_mid_b = build_tx_command(
+        {"id": UUID("00000000-0000-0000-0000-000000000002"), "opcode": 0x10, "name": "MidB"},
+        [],
+    )
+    c_mid_a = build_tx_command(
+        {"id": UUID("00000000-0000-0000-0000-000000000001"), "opcode": 0x10, "name": "MidA"},
+        [],
+    )
+    c_low = build_tx_command(
+        {"id": UUID("00000000-0000-0000-0000-000000000004"), "opcode": 0x05, "name": "Low"},
+        [],
+    )
+    for cmd in (c_high, c_mid_b, c_mid_a, c_low):
+        TxCmdRepo.save(db_session, cmd)
+
+    expected_order = [c_low.id, c_mid_a.id, c_mid_b.id, c_high.id]
+    assert [c.id for c in TxCmdRepo.get_commands(db_session)] == expected_order
+
+    _update_tx(db_session, c_mid_a.id, {"name": "MidA_Updated"}, [])
+    page_1 = TxCmdRepo.get_commands(db_session, offset=0, limit=2)
+    page_2 = TxCmdRepo.get_commands(db_session, offset=2, limit=2)
+    assert [c.id for c in page_1] == expected_order[:2]
+    assert [c.id for c in page_2] == expected_order[2:]

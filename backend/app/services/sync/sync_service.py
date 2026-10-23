@@ -9,7 +9,7 @@ from pydantic import BaseModel, ValidationError
 from sqlmodel import Session
 
 from app.core.config import get_settings
-from app.core.exceptions import DomainValidationError
+from app.core.exceptions import DomainValidationError, NotFoundError
 from app.ecu_communication.dispatcher.rx_registry import rx_registry
 from app.repositories import RxCmdRepo, TxCmdRepo
 from app.repositories.base_cmd_repo import BaseCmdRepo
@@ -22,8 +22,6 @@ from app.services.commands.command_tree_builder import (
     build_rx_command,
     build_tx_command,
 )
-from app.services.commands.rx_command_service import RxCommandService
-from app.services.commands.tx_command_service import TxCommandService
 from app.utils.nested_sync import split_command_payload
 from app.validators import RxCmdValidator, TxCmdValidator
 from app.validators.base_cmd_validator import BaseCmdValidator
@@ -56,13 +54,13 @@ class SyncService:
 
     @classmethod
     def create_export_zip(cls, db: Session, tx_ids: list[UUID], rx_ids: list[UUID]) -> io.BytesIO:
-        tx_commands = TxCommandService.get_all_full(db)
-        if tx_ids:
-            tx_commands = [c for c in tx_commands if c.id in set(tx_ids)]
+        if not tx_ids and not rx_ids:
+            raise DomainValidationError(
+                "At least one TX or RX command ID is required for export."
+            )
 
-        rx_commands = RxCommandService.get_all_full(db)
-        if rx_ids:
-            rx_commands = [c for c in rx_commands if c.id in set(rx_ids)]
+        tx_commands = cls._fetch_commands_for_export(db, TxCmdRepo, tx_ids, cls._KIND_TX)
+        rx_commands = cls._fetch_commands_for_export(db, RxCmdRepo, rx_ids, cls._KIND_RX)
 
         zip_buffer = io.BytesIO()
         with zipfile.ZipFile(zip_buffer, "a", zipfile.ZIP_DEFLATED, False) as zip_file:
@@ -156,6 +154,23 @@ class SyncService:
             raise DomainValidationError("Invalid JSON in zip package.")
         except ValidationError as e:
             raise DomainValidationError(f"Invalid command schema: {e.errors()}")
+
+    @staticmethod
+    def _fetch_commands_for_export(
+        db: Session,
+        repo_cls: type[BaseCmdRepo],
+        ids: list[UUID],
+        kind: Literal["TX", "RX"],
+    ) -> list[Any]:
+        if not ids:
+            return []
+        commands = repo_cls.get_full_commands_by_ids(db, ids)
+        missing = sorted(set(ids) - {c.id for c in commands}, key=str)
+        if missing:
+            raise NotFoundError(
+                f"{kind} Commands not found: {', '.join(str(i) for i in missing)}"
+            )
+        return commands
 
     @staticmethod
     def _write_export_entries(

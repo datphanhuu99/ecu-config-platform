@@ -27,12 +27,13 @@ def export_commands(
     rx_ids: list[UUID] = Query(default_factory=list),
     db: Session = Depends(get_session)
 ):
-    """Export TX and RX commands as a ZIP package; an empty id list exports all."""
+    """Export the requested TX and RX commands as a ZIP package; requires at least one ID."""
     zip_buffer = SyncService.create_export_zip(db, tx_ids, rx_ids)
+    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H-%M-%S")
     return StreamingResponse(
         zip_buffer,
         media_type="application/zip",
-        headers={"Content-Disposition": "attachment; filename=commands_export.zip"}
+        headers={"Content-Disposition": f"attachment; filename=commands_export_{timestamp}.zip"}
     )
 
 @router.post("/import", response_model=ImportResponse)

@@ -41,7 +41,7 @@ refactor: split config service logic
 chore: update docker compose config
 ```
 
-Body (commit body): Dòng đầu dùng imperative, độc lập và mô tả behavior/intent. Body ghi what, why, context, trade-off và issue/design doc nếu có.
+Body (commit body): Dòng đầu dùng imperative, độc lập (≤ 72 ký tự) và mô tả behavior/intent. Body ghi what, why, context, trade-off và issue/design doc nếu có; bắt buộc ngắt dòng (hard-wrap) ở ≤ 72 ký tự mỗi dòng, không viết một dòng quá dài.
 
 ## An toàn
 
@@ -58,7 +58,7 @@ Không còn conflict, tests/build/quality gates pass, diff đã review, breaking
 ## Clean Git standard
 
 - Một commit nên biểu diễn một thay đổi logic hoàn chỉnh; tách refactor khỏi feature và dependency bump khỏi behavior change.
-- Commit subject ngắn, imperative, độc lập trong history; body nêu what/why, migration và limitation khi cần.
+- Commit subject ngắn (≤ 72 ký tự), imperative, độc lập trong history; body nêu what/why, migration và limitation khi cần và phải xuống dòng khi dài quá 72 ký tự/dòng.
 - Trước khi commit đọc `git diff` và `git diff --staged`; kiểm tra file ngoài scope, secret, debug code, generated output và lockfile.
 - Không sửa history dùng chung, force-push hoặc đổi branch của người khác nếu chưa được yêu cầu.
 - Không commit credential, `.env`, dump database, log lớn, build artifact hoặc file tạm.
