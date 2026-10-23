@@ -61,13 +61,13 @@ sequenceDiagram
     participant FE as Frontend
     participant R as routes/tx_commands
     participant S as TxCommandService
-    participant V as TxCommandValidator
+    participant V as TxCmdValidator
     participant Repo as tx_command_repo
     participant DB as PostgreSQL
 
     FE->>R: POST /tx-commands { opcode, payloads[] }
     R->>S: create(payload)
-    S->>V: validate_unique_payload_names + validate_payload_options
+    S->>V: validate_command(payload)
     V-->>S: OK
     S->>Repo: save_tx_command(build_tx_command(command, payloads))
     Repo->>DB: INSERT tx_command + tx_payload + tx_payload_option
@@ -86,7 +86,7 @@ sequenceDiagram
     participant FE as Frontend
     participant R as routes/rx_commands
     participant S as RxCommandService
-    participant V as RxCommandValidator
+    participant V as RxCmdValidator
     participant Repo as rx_command_repo
     participant Reg as rx_registry (RAM)
     participant DB as PostgreSQL

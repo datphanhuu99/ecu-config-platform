@@ -1,13 +1,52 @@
 import pytest
 from app.core.exceptions import DomainValidationError
 from app.models.tx_command import TxPayload, TxPayloadType
-from app.schemas.tx_command import TxPayloadCreate, TxPayloadOptionCreate
-from app.validators.tx_command_validator import TxCommandValidator
+from app.schemas.tx_command import TxCommandCreateWithPayloads, TxPayloadCreate, TxPayloadOptionCreate
+from app.validators import TxCmdValidator
 
 
-def test_validate_payload_options_allows_duplicate_values():
+def _make_cmd(payloads: list[TxPayloadCreate], *, opcode: int = 0x10, name: str = "TestCmd") -> TxCommandCreateWithPayloads:
+    return TxCommandCreateWithPayloads(opcode=opcode, name=name, payloads=payloads)
+
+
+def test_validate_command_rejects_empty_command_name():
+    cmd = _make_cmd([], name="   ")
+    with pytest.raises(DomainValidationError) as exc_info:
+        TxCmdValidator.validate_command(cmd)
+    assert "Command name cannot be empty" in exc_info.value.message
+
+
+def test_validate_command_rejects_empty_payload_name():
+    cmd = _make_cmd([TxPayloadCreate(name="   ", size=1, type=TxPayloadType.INPUT)])
+    with pytest.raises(DomainValidationError) as exc_info:
+        TxCmdValidator.validate_command(cmd)
+    assert "Payload at index 0 has an empty name" in exc_info.value.message
+
+
+def test_validate_command_rejects_select_without_options():
+    cmd = _make_cmd([TxPayloadCreate(name="Mode", size=1, type=TxPayloadType.SELECT, options=[])])
+    with pytest.raises(DomainValidationError) as exc_info:
+        TxCmdValidator.validate_command(cmd)
+    assert "must contain at least one option" in exc_info.value.message
+
+
+def test_validate_command_rejects_input_with_options():
+    cmd = _make_cmd([
+        TxPayloadCreate(
+            name="Speed",
+            size=1,
+            type=TxPayloadType.INPUT,
+            options=[TxPayloadOptionCreate(name="Fast", value="10")],
+        )
+    ])
+    with pytest.raises(DomainValidationError) as exc_info:
+        TxCmdValidator.validate_command(cmd)
+    assert "cannot contain options" in exc_info.value.message
+
+
+def test_validate_command_allows_duplicate_option_values():
     """Verify that options with different names but identical values are allowed."""
-    payloads = [
+    cmd = _make_cmd([
         TxPayloadCreate(
             name="Mode",
             size=1,
@@ -16,16 +55,16 @@ def test_validate_payload_options_allows_duplicate_values():
                 TxPayloadOptionCreate(name="STOP", value="0"),
                 TxPayloadOptionCreate(name="OFF", value="0"),
                 TxPayloadOptionCreate(name="RUN", value="1"),
-            ]
+            ],
         )
-    ]
+    ])
     # Should not raise any exception
-    TxCommandValidator.validate_payload_options(payloads)
+    TxCmdValidator.validate_command(cmd)
 
 
-def test_validate_payload_options_rejects_duplicate_names():
+def test_validate_command_rejects_duplicate_option_names():
     """Verify that options with duplicate names in the same payload raise DomainValidationError."""
-    payloads = [
+    cmd = _make_cmd([
         TxPayloadCreate(
             name="Mode",
             size=1,
@@ -33,34 +72,34 @@ def test_validate_payload_options_rejects_duplicate_names():
             options=[
                 TxPayloadOptionCreate(name="OFF", value="0"),
                 TxPayloadOptionCreate(name="off", value="1"),
-            ]
+            ],
         )
-    ]
+    ])
     with pytest.raises(DomainValidationError) as exc_info:
-        TxCommandValidator.validate_payload_options(payloads)
+        TxCmdValidator.validate_command(cmd)
     assert "Duplicate option name" in exc_info.value.message
 
 
-def test_validate_payload_options_rejects_empty_name():
+def test_validate_command_rejects_empty_option_name():
     """Verify that options with empty names raise DomainValidationError."""
-    payloads = [
+    cmd = _make_cmd([
         TxPayloadCreate(
             name="Mode",
             size=1,
             type=TxPayloadType.SELECT,
             options=[
                 TxPayloadOptionCreate(name="   ", value="0"),
-            ]
+            ],
         )
-    ]
+    ])
     with pytest.raises(DomainValidationError) as exc_info:
-        TxCommandValidator.validate_payload_options(payloads)
+        TxCmdValidator.validate_command(cmd)
     assert "cannot be empty" in exc_info.value.message
 
 
-def test_validate_payload_options_rejects_out_of_range_value():
+def test_validate_command_rejects_out_of_range_option_value():
     """Verify that option values exceeding size limit raise DomainValidationError."""
-    payloads = [
+    cmd = _make_cmd([
         TxPayloadCreate(
             name="ByteField",
             size=1,
@@ -68,35 +107,35 @@ def test_validate_payload_options_rejects_out_of_range_value():
             options=[
                 TxPayloadOptionCreate(name="MAX", value="255"),
                 TxPayloadOptionCreate(name="TOO_BIG", value="256"),
-            ]
+            ],
         )
-    ]
+    ])
     with pytest.raises(DomainValidationError) as exc_info:
-        TxCommandValidator.validate_payload_options(payloads)
+        TxCmdValidator.validate_command(cmd)
     assert "Must be an unsigned integer" in exc_info.value.message
 
 
-def test_validate_unique_payload_names_is_case_insensitive():
-    payloads = [
+def test_validate_command_unique_payload_names_is_case_insensitive():
+    cmd = _make_cmd([
         TxPayloadCreate(name="Speed", size=1, type=TxPayloadType.INPUT),
         TxPayloadCreate(name=" speed ", size=1, type=TxPayloadType.INPUT),
-    ]
+    ])
     with pytest.raises(DomainValidationError) as exc_info:
-        TxCommandValidator.validate_unique_payload_names(payloads)
+        TxCmdValidator.validate_command(cmd)
     assert "Duplicate payload name" in exc_info.value.message
 
 
-def test_validate_payload_options_rejects_hex_value():
-    payloads = [
+def test_validate_command_rejects_hex_option_value():
+    cmd = _make_cmd([
         TxPayloadCreate(
             name="Mode",
             size=1,
             type=TxPayloadType.SELECT,
             options=[TxPayloadOptionCreate(name="ON", value="0x01")],
         )
-    ]
+    ])
     with pytest.raises(DomainValidationError):
-        TxCommandValidator.validate_payload_options(payloads)
+        TxCmdValidator.validate_command(cmd)
 
 
 def _send_meta(**kwargs):
@@ -104,9 +143,9 @@ def _send_meta(**kwargs):
 
 
 def test_validate_send_payload_accepts_decimal():
-    assert TxCommandValidator.validate_send_payload(_send_meta(), "10") == 10
+    assert TxCmdValidator.validate_send_payload(_send_meta(), "10") == 10
 
 
 def test_validate_send_payload_rejects_hex():
     with pytest.raises(DomainValidationError):
-        TxCommandValidator.validate_send_payload(_send_meta(), "0x01")
+        TxCmdValidator.validate_send_payload(_send_meta(), "0x01")

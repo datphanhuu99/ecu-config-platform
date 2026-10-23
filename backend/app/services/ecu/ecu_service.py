@@ -19,7 +19,7 @@ from app.services.commands.tx_command_service import TxCommandService
 from app.ecu_communication.codec.frame_builder import build_frame
 from app.ecu_communication.codec.frame_parser import parse_frame
 from app.ecu_communication.codec.checksum import calc_crc16_ccitt_false
-from app.validators.tx_command_validator import TxCommandValidator
+from app.validators import TxCmdValidator
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +68,7 @@ class EcuService:
         for payload_meta in sorted_payloads:
             payload_value = request.payload.get(payload_meta.name)
 
-            val_int = TxCommandValidator.validate_send_payload(payload_meta, payload_value)
+            val_int = TxCmdValidator.validate_send_payload(payload_meta, payload_value)
 
             val_bytes = val_int.to_bytes(payload_meta.size, byteorder='big')
             data_bytes.extend(val_bytes)

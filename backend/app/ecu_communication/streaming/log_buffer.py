@@ -87,7 +87,7 @@ class LogBuffer:
             try:
                 cb(entry)
             except Exception:
-                logger.exception("Log buffer subscriber raised on entry id=%d", entry.id)
+                logger.exception("Log buffer subscriber raised on entry id=%s", entry.id)
 
 
 log_buffer = LogBuffer()

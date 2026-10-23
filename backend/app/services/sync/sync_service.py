@@ -22,8 +22,7 @@ from app.repositories import tx_command_repo, rx_command_repo
 from app.schemas.sync import ImportEntry
 from app.schemas.tx_command import TxCommandCreateWithPayloads, TxCommandReadWithPayloads
 from app.schemas.rx_command import RxCommandCreate, RxCommandRead
-from app.validators.tx_command_validator import TxCommandValidator
-from app.validators.rx_command_validator import RxCommandValidator
+from app.validators import RxCmdValidator, TxCmdValidator
 from app.ecu_communication.dispatcher.rx_registry import rx_registry
 
 # Module-level so tests can monkey-patch without clearing the Settings cache.
@@ -166,8 +165,7 @@ class SyncService:
 
                 tx_bulk_data = []
                 for command_id, parsed_tx in parsed_tx_commands:
-                    TxCommandValidator.validate_unique_payload_names(parsed_tx.payloads)
-                    TxCommandValidator.validate_payload_options(parsed_tx.payloads)
+                    TxCmdValidator.validate_command(parsed_tx)
                     # Same split as the create endpoint: assigns payload `sequence` from list order.
                     command_data, payloads_data = split_command_payload(parsed_tx)
                     command_data["id"] = command_id
@@ -175,7 +173,7 @@ class SyncService:
 
                 rx_bulk_data = []
                 for command_id, parsed_rx in parsed_rx_commands:
-                    RxCommandValidator.validate_command(parsed_rx)
+                    RxCmdValidator.validate_command(parsed_rx)
                     # Same split as the create endpoint: assigns payload `sequence` from list order.
                     command_data, payloads_data = split_command_payload(parsed_rx)
                     command_data["id"] = command_id

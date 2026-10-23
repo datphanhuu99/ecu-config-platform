@@ -8,7 +8,7 @@ from app.repositories import rx_command_repo
 from app.services.commands.command_tree_builder import apply_rx_update, build_rx_command
 from app.utils.nested_sync import split_command_payload
 from app.schemas.rx_command import RxCommandCreate
-from app.validators.rx_command_validator import RxCommandValidator
+from app.validators import RxCmdValidator
 from app.ecu_communication.dispatcher.rx_registry import rx_registry
 
 
@@ -34,7 +34,7 @@ class RxCommandService:
     @staticmethod
     def create(db: Session, payload: RxCommandCreate) -> RxCommand:
         """Create a new RX command with its nested payloads, options, and bits."""
-        RxCommandValidator.validate_command(payload)
+        RxCmdValidator.validate_command(payload)
 
         command = build_rx_command(*split_command_payload(payload))
         rx_command_repo.save_rx_command(db, command)
@@ -49,7 +49,7 @@ class RxCommandService:
         if not command:
             raise NotFoundError("RX Command not found")
 
-        RxCommandValidator.validate_command(payload)
+        RxCmdValidator.validate_command(payload)
 
         apply_rx_update(command, *split_command_payload(payload))
         rx_command_repo.save_rx_command(db, command)

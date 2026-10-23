@@ -8,7 +8,7 @@ from app.services.commands.command_tree_builder import apply_tx_update, build_tx
 from app.utils.nested_sync import split_command_payload
 from app.schemas.tx_command import TxCommandCreateWithPayloads
 from app.models.tx_command import TxCommand
-from app.validators.tx_command_validator import TxCommandValidator
+from app.validators import TxCmdValidator
 
 class TxCommandService:
 
@@ -33,8 +33,7 @@ class TxCommandService:
     @staticmethod
     def create(db: Session, payload: TxCommandCreateWithPayloads) -> TxCommand:
         """Create a new command with its nested structure."""
-        TxCommandValidator.validate_unique_payload_names(payload.payloads)
-        TxCommandValidator.validate_payload_options(payload.payloads)
+        TxCmdValidator.validate_command(payload)
 
         command = build_tx_command(*split_command_payload(payload))
         tx_command_repo.save_tx_command(db, command)
@@ -47,8 +46,7 @@ class TxCommandService:
         if not command:
             raise NotFoundError("Command not found")
 
-        TxCommandValidator.validate_unique_payload_names(payload.payloads)
-        TxCommandValidator.validate_payload_options(payload.payloads)
+        TxCmdValidator.validate_command(payload)
 
         apply_tx_update(command, *split_command_payload(payload))
         tx_command_repo.save_tx_command(db, command)
