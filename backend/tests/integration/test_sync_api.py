@@ -391,3 +391,38 @@ def test_export_rejects_invalid_uuid(client_with_db):
     res = client_with_db.get("/api/v1/sync/export?tx_ids=not-a-uuid")
 
     assert res.status_code == 422
+
+
+def test_import_invalid_rx_prevents_valid_tx_write(client_with_db):
+    tx_commands = [
+        {
+            "id": "33333333-3333-3333-3333-333333333333",
+            "opcode": 0x40,
+            "name": "ValidTxInMixedPackage",
+            "payloads": [{"name": "rpm", "size": 1, "type": "INPUT", "value": "10"}],
+        }
+    ]
+    # Invalid RX command: SELECT payload with empty options list
+    rx_commands = [
+        {
+            "id": "44444444-4444-4444-4444-444444444444",
+            "opcode": 0x41,
+            "name": "InvalidRxSelectEmpty",
+            "payloads": [{"name": "flags", "type": "SELECT", "options": []}],
+        }
+    ]
+
+    res = client_with_db.post(
+        "/api/v1/sync/import",
+        files={
+            "file": (
+                "payload.zip",
+                _make_import_zip_bytes(tx_commands=tx_commands, rx_commands=rx_commands),
+                "application/zip",
+            )
+        },
+    )
+
+    assert res.status_code == 400
+    assert client_with_db.get("/api/v1/tx-commands/").json() == []
+    assert client_with_db.get("/api/v1/rx-commands/").json() == []
