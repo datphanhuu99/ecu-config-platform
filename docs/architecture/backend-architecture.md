@@ -25,7 +25,7 @@ flowchart TD
     subgraph BE["Backend process (Uvicorn workers=1)"]
         API["API layer<br/>REST: /tx-commands, /rx-commands, /ecu/*, /sync/*<br/>WS: /ecu/ws/logs"]
         SVC["Service layer<br/>services/commands (Tx/Rx), services/ecu (EcuService), services/sync (SyncService)"]
-        REPO["Repository layer<br/>tx_command_repo, rx_command_repo"]
+        REPO["Repository layer<br/>TxCmdRepo, RxCmdRepo"]
         subgraph ECU_DOM["ecu_communication (infra)"]
             TR["transport/<br/>UartClient + UartReceiver + RxDispatcher"]
             ST["streaming/<br/>log_buffer (ring 200) + ws_broadcaster"]
@@ -62,17 +62,17 @@ sequenceDiagram
     participant R as routes/tx_commands
     participant S as TxCommandService
     participant V as TxCmdValidator
-    participant Repo as tx_command_repo
+    participant Repo as TxCmdRepo
     participant DB as PostgreSQL
 
     FE->>R: POST /tx-commands { opcode, payloads[] }
     R->>S: create(payload)
     S->>V: validate_command(payload)
     V-->>S: OK
-    S->>Repo: save_tx_command(build_tx_command(command, payloads))
+    S->>Repo: save(build_tx_command(command, payloads))
     Repo->>DB: INSERT tx_command + tx_payload + tx_payload_option
     DB-->>Repo: rows
-    Repo-->>S: get_tx_command_by_id (nested rows eager-loaded)
+    Repo-->>S: get_command_by_id (nested rows eager-loaded)
     S-->>R: 201 Created
     R-->>FE: JSON
 ```
@@ -87,7 +87,7 @@ sequenceDiagram
     participant R as routes/rx_commands
     participant S as RxCommandService
     participant V as RxCmdValidator
-    participant Repo as rx_command_repo
+    participant Repo as RxCmdRepo
     participant Reg as rx_registry (RAM)
     participant DB as PostgreSQL
 
@@ -95,10 +95,10 @@ sequenceDiagram
     R->>S: create(payload)
     S->>V: validate_command(payload)
     V-->>S: OK
-    S->>Repo: save_rx_command(build_rx_command(command, payloads))
+    S->>Repo: save(build_rx_command(command, payloads))
     Repo->>DB: INSERT rx_command + payloads + options + bits
     DB-->>Repo: rows
-    Repo-->>S: get_rx_command_by_id (4 levels loaded)
+    Repo-->>S: get_command_by_id (4 levels loaded)
     S->>Reg: sync_command(RxCommand)  (updates RAM map)
     S-->>R: 201 Created
     R-->>FE: JSON

@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlmodel import Session
 
 from app.models.rx_command import RxCommand, RxPayloadType
-from app.repositories import rx_command_repo
+from app.repositories import RxCmdRepo
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +86,7 @@ class RxRegistry:
 
     def load_all(self, db: Session) -> None:
         """Load all commands from the database on startup."""
-        commands = rx_command_repo.get_all_rx_commands_full(db)
+        commands = RxCmdRepo.get_full_commands(db)
         new_map: Dict[int, List[RxCommandSnapshot]] = {}
 
         for cmd in commands:

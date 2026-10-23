@@ -18,7 +18,7 @@ from app.services.commands.command_tree_builder import (
     build_rx_command,
     build_tx_command,
 )
-from app.repositories import tx_command_repo, rx_command_repo
+from app.repositories import RxCmdRepo, TxCmdRepo
 from app.schemas.sync import ImportEntry
 from app.schemas.tx_command import TxCommandCreateWithPayloads, TxCommandReadWithPayloads
 from app.schemas.rx_command import RxCommandCreate, RxCommandRead
@@ -143,7 +143,7 @@ class SyncService:
 
                 existing_tx_ids: set[UUID] = set()
                 if incoming_tx_ids:
-                    existing_tx_ids = set(tx_command_repo.get_existing_tx_ids(db, incoming_tx_ids))
+                    existing_tx_ids = set(TxCmdRepo.get_existing_command_ids(db, incoming_tx_ids))
 
                 parsed_rx_commands = []
                 incoming_rx_ids = []
@@ -161,7 +161,7 @@ class SyncService:
 
                 existing_rx_ids: set[UUID] = set()
                 if incoming_rx_ids:
-                    existing_rx_ids = set(rx_command_repo.get_existing_rx_ids(db, incoming_rx_ids))
+                    existing_rx_ids = set(RxCmdRepo.get_existing_command_ids(db, incoming_rx_ids))
 
                 tx_bulk_data = []
                 for command_id, parsed_tx in parsed_tx_commands:
@@ -184,7 +184,7 @@ class SyncService:
                 # diff and cascade-delete payloads/options that the incoming data dropped.
                 existing_tx_by_id = {
                     cmd.id: cmd
-                    for cmd in tx_command_repo.get_tx_commands_by_ids_full(db, list(existing_tx_ids))
+                    for cmd in TxCmdRepo.get_full_commands_by_ids(db, list(existing_tx_ids))
                 } if existing_tx_ids else {}
 
                 new_tx_commands = []
@@ -202,11 +202,11 @@ class SyncService:
                         id=command_data["id"], opcode=command_data["opcode"], name=command_data["name"],
                     ))
                 if new_tx_commands:
-                    tx_command_repo.add_tx_commands(db, new_tx_commands)
+                    TxCmdRepo.add_commands(db, new_tx_commands)
 
                 existing_rx_by_id = {
                     cmd.id: cmd
-                    for cmd in rx_command_repo.get_rx_commands_by_ids_full(db, list(existing_rx_ids))
+                    for cmd in RxCmdRepo.get_full_commands_by_ids(db, list(existing_rx_ids))
                 } if existing_rx_ids else {}
 
                 created_rx = []
@@ -226,7 +226,7 @@ class SyncService:
                         id=command_data["id"], opcode=command_data["opcode"], name=command_data["name"],
                     ))
                 if created_rx:
-                    rx_command_repo.add_rx_commands(db, created_rx)
+                    RxCmdRepo.add_commands(db, created_rx)
 
                 # Capture IDs before commit to avoid detaching issues
                 rx_sync_ids = [cmd.id for cmd in created_rx] + updated_rx_ids
@@ -236,7 +236,7 @@ class SyncService:
 
                 # Sync to in-memory registry only after successful commit
                 if rx_sync_ids:
-                    rx_eager = rx_command_repo.get_rx_commands_by_ids_full(db, rx_sync_ids)
+                    rx_eager = RxCmdRepo.get_full_commands_by_ids(db, rx_sync_ids)
                     for rx_cmd in rx_eager:
                         rx_registry.sync_command(rx_cmd)
 
