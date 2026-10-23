@@ -191,6 +191,6 @@ Ba lưu ý khác về vòng đời dữ liệu:
 
 ## 8. Đọc dữ liệu
 
-Mọi truy vấn lấy cấu trúc lồng nhau đều dùng `selectinload` thay vì lazy load ([rx_command_repo.py](../../backend/app/repositories/rx_command_repo.py), [tx_command_repo.py](../../backend/app/repositories/tx_command_repo.py)). Lý do: `RxDispatcher` chạy trên thread riêng và đọc object từ registry sau khi Session đã đóng — object lazy-load sẽ ném `DetachedInstanceError` giữa luồng decode frame. Eager load một lần lúc startup loại bỏ hẳn lớp lỗi này.
+Mọi truy vấn lấy cấu trúc lồng nhau đều dùng `selectinload` thay vì lazy load ([base_cmd_repo.py](../../backend/app/repositories/base_cmd_repo.py), [rx_cmd_repo.py](../../backend/app/repositories/rx_cmd_repo.py), [tx_cmd_repo.py](../../backend/app/repositories/tx_cmd_repo.py)). Lý do: `RxDispatcher` chạy trên thread riêng và đọc object từ registry sau khi Session đã đóng — object lazy-load sẽ ném `DetachedInstanceError` giữa luồng decode frame. Eager load một lần lúc startup loại bỏ hẳn lớp lỗi này.
 
 Endpoint list (`GET /tx-commands/`, `GET /rx-commands/`) trả về bản rút gọn không kèm payload, phân trang bằng `offset`/`limit` mặc định 100. Chỉ endpoint detail theo `id` mới trả full nested structure.

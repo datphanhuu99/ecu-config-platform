@@ -8,21 +8,21 @@ from app.models.rx_command import (
     RxPayloadOption,
     RxPayloadOptionBit,
 )
-from app.repositories import rx_command_repo
+from app.repositories import RxCmdRepo
 from app.services.commands.command_tree_builder import apply_rx_update, build_rx_command
 
 
 def _create_rx(db, command_data, payloads_data):
     command = build_rx_command(command_data, payloads_data)
-    rx_command_repo.save_rx_command(db, command)
-    return rx_command_repo.get_rx_command_by_id(db, command.id)
+    RxCmdRepo.save(db, command)
+    return RxCmdRepo.get_command_by_id(db, command.id)
 
 
 def _update_rx(db, command_id, command_data, payloads_data):
-    command = rx_command_repo.get_rx_command_by_id(db, command_id)
+    command = RxCmdRepo.get_command_by_id(db, command_id)
     apply_rx_update(command, command_data, payloads_data)
-    rx_command_repo.save_rx_command(db, command)
-    return rx_command_repo.get_rx_command_by_id(db, command_id)
+    RxCmdRepo.save(db, command)
+    return RxCmdRepo.get_command_by_id(db, command_id)
 
 
 @pytest.fixture
@@ -70,7 +70,7 @@ def test_create_and_get_rx_command_4_levels(db_session):
     assert len(created.payloads) == 2
 
     # Verify eager loading
-    fetched = rx_command_repo.get_rx_command_by_id(db_session, created.id)
+    fetched = RxCmdRepo.get_command_by_id(db_session, created.id)
     assert fetched is not None
     assert fetched.name == "Telemetry"
     assert len(fetched.payloads) == 2
@@ -160,7 +160,7 @@ def test_delete_command_cascades_all(db_session):
     b_id = created.payloads[0].options[0].bits[0].id
 
     # Delete
-    deleted = rx_command_repo.delete_rx_command(db_session, cmd_id)
+    deleted = RxCmdRepo.delete(db_session, cmd_id)
     assert deleted is True
 
     # Assert cascade

@@ -4,15 +4,15 @@ import pytest
 from sqlmodel import SQLModel, Session, create_engine
 from sqlalchemy.pool import StaticPool
 
-from app.repositories import tx_command_repo
+from app.repositories import TxCmdRepo
 from app.services.commands.command_tree_builder import apply_tx_update, build_tx_command
 
 
 def _update_tx(db, command_id, command_data, payloads_data):
-    command = tx_command_repo.get_tx_command_by_id(db, command_id)
+    command = TxCmdRepo.get_command_by_id(db, command_id)
     apply_tx_update(command, command_data, payloads_data)
-    tx_command_repo.save_tx_command(db, command)
-    return tx_command_repo.get_tx_command_by_id(db, command_id)
+    TxCmdRepo.save(db, command)
+    return TxCmdRepo.get_command_by_id(db, command_id)
 
 
 @pytest.fixture
@@ -38,8 +38,8 @@ def _create(db):
             {"name": "Speed", "type": "INPUT", "size": 1, "sequence": 2, "options": []},
         ],
     )
-    tx_command_repo.save_tx_command(db, command)
-    return tx_command_repo.get_tx_command_by_id(db, command.id)
+    TxCmdRepo.save(db, command)
+    return TxCmdRepo.get_command_by_id(db, command.id)
 
 
 def _payload_dict(payload, **overrides):
