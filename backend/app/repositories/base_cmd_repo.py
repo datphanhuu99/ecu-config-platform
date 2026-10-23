@@ -14,21 +14,9 @@ class BaseCmdRepo(Generic[ModelT]):
     model: type[Any]
 
     @classmethod
-    def _full_load_options(cls) -> tuple[Any, ...]:
-        raise NotImplementedError
-
-    @classmethod
     def get_commands(cls, db: Session, offset: int = 0, limit: int = 100) -> List[ModelT]:
         """Retrieve a paginated summary list of commands."""
         statement = select(cls.model).offset(offset).limit(limit)
-        return db.exec(statement).all()
-
-    @classmethod
-    def get_existing_command_ids(cls, db: Session, ids: List[UUID]) -> List[UUID]:
-        """Check which of the given IDs already exist in the database."""
-        if not ids:
-            return []
-        statement = select(cls.model.id).where(cls.model.id.in_(ids))
         return db.exec(statement).all()
 
     @classmethod
@@ -94,3 +82,7 @@ class BaseCmdRepo(Generic[ModelT]):
         db.delete(db_command)
         db.commit()
         return True
+
+    @classmethod
+    def _full_load_options(cls) -> tuple[Any, ...]:
+        raise NotImplementedError
