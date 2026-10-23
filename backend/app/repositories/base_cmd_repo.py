@@ -16,7 +16,12 @@ class BaseCmdRepo(Generic[ModelT]):
     @classmethod
     def get_commands(cls, db: Session, offset: int = 0, limit: int = 100) -> List[ModelT]:
         """Retrieve a paginated summary list of commands."""
-        statement = select(cls.model).offset(offset).limit(limit)
+        statement = (
+            select(cls.model)
+            .order_by(cls.model.opcode, cls.model.id)
+            .offset(offset)
+            .limit(limit)
+        )
         return db.exec(statement).all()
 
     @classmethod
