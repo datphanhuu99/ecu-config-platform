@@ -7,7 +7,7 @@ from app.schemas.rx_command import (
     RxPayloadOptionCreate,
     RxPayloadOptionBitCreate,
 )
-from app.validators.rx_command_validator import RxCommandValidator
+from app.validators import RxCmdValidator
 
 
 def test_valid_rx_command_passes():
@@ -35,7 +35,7 @@ def test_valid_rx_command_passes():
         ],
     )
     # Should not raise
-    RxCommandValidator.validate_command(cmd)
+    RxCmdValidator.validate_command(cmd)
 
 
 def test_invalid_opcode_raises():
@@ -47,7 +47,7 @@ def test_invalid_opcode_raises():
 def test_empty_command_name_raises():
     cmd = RxCommandCreate(opcode=10, name="   ", payloads=[])
     with pytest.raises(DomainValidationError) as exc:
-        RxCommandValidator.validate_command(cmd)
+        RxCmdValidator.validate_command(cmd)
     assert "Command name cannot be empty" in exc.value.message
 
 
@@ -61,7 +61,7 @@ def test_duplicate_payload_name_raises():
         ],
     )
     with pytest.raises(DomainValidationError) as exc:
-        RxCommandValidator.validate_command(cmd)
+        RxCmdValidator.validate_command(cmd)
     assert "Duplicate payload name found" in exc.value.message
 
 
@@ -84,7 +84,7 @@ def test_input_payload_missing_size_raises():
         ],
     )
     with pytest.raises(DomainValidationError) as exc:
-        RxCommandValidator.validate_command(cmd)
+        RxCmdValidator.validate_command(cmd)
     assert "must specify a size >= 1 byte" in exc.value.message
 
 
@@ -102,7 +102,7 @@ def test_input_payload_with_options_raises():
         ],
     )
     with pytest.raises(DomainValidationError) as exc:
-        RxCommandValidator.validate_command(cmd)
+        RxCmdValidator.validate_command(cmd)
     assert "cannot contain options" in exc.value.message
 
 
@@ -115,7 +115,7 @@ def test_select_payload_empty_options_raises():
         ],
     )
     with pytest.raises(DomainValidationError) as exc:
-        RxCommandValidator.validate_command(cmd)
+        RxCmdValidator.validate_command(cmd)
     assert "must contain at least one option" in exc.value.message
 
 
@@ -135,7 +135,7 @@ def test_select_duplicate_option_names_raises():
         ],
     )
     with pytest.raises(DomainValidationError) as exc:
-        RxCommandValidator.validate_command(cmd)
+        RxCmdValidator.validate_command(cmd)
     assert "Duplicate option name" in exc.value.message
 
 
@@ -161,7 +161,7 @@ def test_bits_capacity_exceeded_raises():
         ],
     )
     with pytest.raises(DomainValidationError) as exc:
-        RxCommandValidator.validate_command(cmd)
+        RxCmdValidator.validate_command(cmd)
     assert "exceeds capacity" in exc.value.message
 
 
@@ -187,5 +187,5 @@ def test_overlapping_bits_raises():
         ],
     )
     with pytest.raises(DomainValidationError) as exc:
-        RxCommandValidator.validate_command(cmd)
+        RxCmdValidator.validate_command(cmd)
     assert "overlaps with an existing bit field" in exc.value.message

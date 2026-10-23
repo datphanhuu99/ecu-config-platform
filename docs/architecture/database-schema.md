@@ -138,10 +138,10 @@ DB gần như không có ràng buộc ngoài PK, FK và NOT NULL: **không có U
 | Invariant | Enforce tại | Không được enforce bởi DB |
 |---|---|---|
 | `opcode` trong khoảng 0–255 | Pydantic schema + validator | Cột là `integer`, nhận cả số âm và số lớn |
-| `name` của payload unique trong một command | [tx_command_validator.py](../../backend/app/validators/tx_command_validator.py), [rx_command_validator.py](../../backend/app/validators/rx_command_validator.py) | Không có unique index |
-| `type = SELECT` phải có ≥ 1 option; `type = INPUT` không được có option | Validator | Không có check |
-| `option.value` phải là số decimal ≤ `2^(size*8) - 1` | `validate_payload_options()` | Cột là `varchar`, nhận chuỗi bất kỳ |
-| Hai bit trong cùng option không được trùng `start_bit` | `validate_bits()` | Không có unique index trên `(option_id, start_bit)` |
+| `name` của payload unique trong một command | [base_cmd_validator.py](../../backend/app/validators/base_cmd_validator.py) | Không có unique index |
+| `type = SELECT` phải có ≥ 1 option; `type = INPUT` không được có option | [base_cmd_validator.py](../../backend/app/validators/base_cmd_validator.py) | Không có check |
+| `option.value` phải là số decimal ≤ `2^(size*8) - 1` | [tx_cmd_validator.py](../../backend/app/validators/tx_cmd_validator.py) (`_validate_single_option()`) | Cột là `varchar`, nhận chuỗi bất kỳ |
+| Hai bit trong cùng option không được trùng `start_bit` | [rx_cmd_validator.py](../../backend/app/validators/rx_cmd_validator.py) (`_validate_bits()`) | Không có unique index trên `(option_id, start_bit)` |
 | `sequence` liên tục từ 1 theo thứ tự client gửi | Service layer, **ghi đè** giá trị client gửi bằng `idx + 1` | Không có unique/check |
 
 Về `sequence`: `RxPayloadCreate` có field `sequence` trong DTO nhưng service luôn ghi đè bằng vị trí trong array ([rx_command_service.py](../../backend/app/services/commands/rx_command_service.py), [tx_command_service.py](../../backend/app/services/commands/tx_command_service.py)). Thứ tự byte trong frame do **thứ tự phần tử trong JSON array** quyết định, không phải giá trị `sequence` client gửi lên.

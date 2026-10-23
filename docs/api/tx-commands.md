@@ -19,5 +19,7 @@ Quản lý schema của các lệnh truyền.
   - **409**: Chưa kết nối UART. **500**: Ghi xuống cổng lỗi.
 
 ### Quy tắc validate
+- Tên command, tên payload và tên option không được để trống (sau khi bỏ khoảng trắng hai đầu).
 - Tên payload và tên option duy nhất trong phạm vi cha, không phân biệt hoa thường và bỏ khoảng trắng hai đầu.
+- Payload kiểu `SELECT` bắt buộc phải có ít nhất 1 `option`; payload kiểu `INPUT` không được chứa `options`.
 - Giá trị của option và giá trị mặc định (INPUT) là số nguyên thập phân không dấu, nằm trong `0 .. 2^(8*size) - 1`.

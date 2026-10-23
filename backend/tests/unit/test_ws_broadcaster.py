@@ -1,12 +1,13 @@
 import asyncio
 import json
+import logging
 import threading
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock
 
 import pytest
 
-from app.ecu_communication.streaming.log_buffer import LogEntry
+from app.ecu_communication.streaming.log_buffer import LogBuffer, LogEntry
 from app.ecu_communication.streaming.ws_broadcaster import WsBroadcaster, entry_to_dict
 
 
@@ -38,6 +39,26 @@ def test_entry_to_dict_serialises_datetime_as_isoformat():
     assert payload["timestamp"] == "2026-09-12T10:00:00+00:00"
     # Round-trip through json to guarantee it is JSON-safe.
     assert json.loads(json.dumps(payload))["direction"] == "RX"
+
+
+def test_log_buffer_subscriber_exception_logs_uuid_and_continues(caplog):
+    buf = LogBuffer(max_entries=10)
+    received = []
+
+    def bad_subscriber(_entry: LogEntry) -> None:
+        raise RuntimeError("subscriber boom")
+
+    def good_subscriber(entry: LogEntry) -> None:
+        received.append(entry.id)
+
+    buf.subscribe(bad_subscriber)
+    buf.subscribe(good_subscriber)
+
+    with caplog.at_level(logging.ERROR):
+        entry = buf.append(direction="TX", raw_frame_hex="010200")
+
+    assert received == [entry.id]
+    assert f"entry id={entry.id}" in caplog.text
 
 
 def test_broadcaster_reports_zero_clients_before_subscribe():
