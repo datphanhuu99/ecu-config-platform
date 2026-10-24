@@ -1,4 +1,3 @@
-from .command_group import CommandGroup
 from .tx_command import (
     TxCommand,
     TxPayload,
