@@ -33,6 +33,7 @@ def client_with_db():
     rx_registry.clear()
 
     with TestClient(app) as client:
+        rx_registry.clear()
         yield client
 
     app.dependency_overrides.clear()
