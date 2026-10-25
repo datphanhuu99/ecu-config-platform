@@ -5,7 +5,7 @@ import styles from '../../assets/styles/common/HexDecConverter.module.scss';
 
 const cx = classNames.bind(styles);
 
-type FieldKind = 'dec' | 'hex';
+type FieldKind = 'dec' | 'hex' | 'bin';
 
 export interface HexDecConverterDialogProps {
   open: boolean;
@@ -45,7 +45,7 @@ const copyText = async (text: string): Promise<boolean> => {
 };
 
 /**
- * Standalone two-way hex/decimal converter, mounted once by HexDecConverterProvider
+ * Standalone hex/decimal/binary converter, mounted once by HexDecConverterProvider
  * and opened from anywhere via useHexDecConverter(). Self-contained styling so it
  * doesn't depend on whichever page's CSS module triggered it.
  *
@@ -62,6 +62,7 @@ export const HexDecConverterDialog: React.FC<HexDecConverterDialogProps> = ({
 }) => {
   const [dec, setDec] = useState('');
   const [hex, setHex] = useState('');
+  const [bin, setBin] = useState('');
   const [copied, setCopied] = useState<FieldKind | null>(null);
 
   // Re-seed every time the dialog opens, so each trigger starts from that
@@ -71,6 +72,7 @@ export const HexDecConverterDialog: React.FC<HexDecConverterDialogProps> = ({
     const seed = initialValue !== undefined && Number.isFinite(initialValue) ? initialValue : undefined;
     setDec(seed !== undefined ? String(seed) : '');
     setHex(seed !== undefined ? seed.toString(16).toUpperCase() : '');
+    setBin(seed !== undefined ? seed.toString(2) : '');
     setCopied(null);
   }, [open, initialValue]);
 
@@ -89,16 +91,25 @@ export const HexDecConverterDialog: React.FC<HexDecConverterDialogProps> = ({
     const cleaned = raw.replace(/[^0-9]/g, '');
     setDec(cleaned);
     setHex(cleaned === '' ? '' : BigInt(cleaned).toString(16).toUpperCase());
+    setBin(cleaned === '' ? '' : BigInt(cleaned).toString(2));
   };
 
   const handleHexChange = (raw: string) => {
     const cleaned = raw.replace(/[^0-9a-fA-F]/g, '').toUpperCase();
     setHex(cleaned);
     setDec(cleaned === '' ? '' : BigInt(`0x${cleaned}`).toString());
+    setBin(cleaned === '' ? '' : BigInt(`0x${cleaned}`).toString(2));
+  };
+
+  const handleBinChange = (raw: string) => {
+    const cleaned = raw.replace(/[^01]/g, '');
+    setBin(cleaned);
+    setDec(cleaned === '' ? '' : BigInt(`0b${cleaned}`).toString());
+    setHex(cleaned === '' ? '' : BigInt(`0b${cleaned}`).toString(16).toUpperCase());
   };
 
   const handleCopy = async (field: FieldKind) => {
-    const text = field === 'dec' ? dec : hex;
+    const text = field === 'dec' ? dec : field === 'hex' ? hex : bin;
     if (!text) return;
     if (await copyText(text)) {
       setCopied(field);
@@ -175,6 +186,31 @@ export const HexDecConverterDialog: React.FC<HexDecConverterDialogProps> = ({
                 aria-label="Copy hex value"
               >
                 {copied === 'hex' ? <Check size={14} /> : <Copy size={14} />}
+              </button>
+            </div>
+          </div>
+          <div className={cx('field')}>
+            <label htmlFor="hexdec-binary">Binary</label>
+            <div className={cx('input-group')}>
+              <span className={cx('hex-prefix')}>0b</span>
+              <input
+                id="hexdec-binary"
+                type="text"
+                inputMode="numeric"
+                className={cx('form-control', 'hex-input')}
+                placeholder="0"
+                value={bin}
+                onChange={e => handleBinChange(e.target.value)}
+              />
+              <button
+                type="button"
+                className={cx('copy-btn', { copied: copied === 'bin' })}
+                onClick={() => handleCopy('bin')}
+                disabled={!bin}
+                title="Copy binary value"
+                aria-label="Copy binary value"
+              >
+                {copied === 'bin' ? <Check size={14} /> : <Copy size={14} />}
               </button>
             </div>
           </div>
