@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeftRight, Check, Copy } from 'lucide-react';
+import { Check, Copy, X } from 'lucide-react';
 import classNames from 'classnames/bind';
 import styles from '../../assets/styles/common/HexDecConverter.module.scss';
 
@@ -127,16 +127,16 @@ export const HexDecConverterDialog: React.FC<HexDecConverterDialogProps> = ({
   };
 
   return (
-    <div className={cx('backdrop')} onClick={onClose}>
-      <div className={cx('dialog')} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Hex / decimal converter">
+    <div className={cx('backdrop')}>
+      <div className={cx('dialog')} role="dialog" aria-modal="true" aria-label="Number converter">
         <div className={cx('header')}>
-          <span className={cx('icon')}>
-            <ArrowLeftRight size={18} />
-          </span>
           <div>
-            <h3 className={cx('title')}>Hex ⇄ Decimal</h3>
+            <h3 className={cx('title')}>Number Converter</h3>
             {label && <p className={cx('subtitle')}>{label}</p>}
           </div>
+          <button type="button" className={cx('close-btn')} onClick={onClose} title="Close" aria-label="Close">
+            <X size={18} />
+          </button>
         </div>
 
         <div className={cx('fields')}>

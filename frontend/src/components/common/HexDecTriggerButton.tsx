@@ -21,7 +21,7 @@ export const HexDecTriggerButton: React.FC<HexDecTriggerButtonProps> = ({
   value,
   label,
   onApply,
-  title = 'Open hex / decimal converter',
+  title = 'Open number converter',
 }) => {
   const { open } = useHexDecConverter();
 
