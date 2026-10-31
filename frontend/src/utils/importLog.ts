@@ -23,7 +23,7 @@ export const buildImportLogText = (sourceFileName: string, res: ImportResponse):
   const updated = res.entries.filter(e => e.action === 'updated').length;
 
   return [
-    'ECU Config — Import log',
+    'ECU Configurator — Import log',
     `Source file : ${sourceFileName}`,
     `Imported at : ${res.imported_at}`,
     '',

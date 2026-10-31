@@ -1,6 +1,6 @@
 # Backend Architecture & Data Flow
 
-Tài liệu này mô tả kiến trúc kỹ thuật của Backend (FastAPI) trong nền tảng ECU Config Platform, bao gồm ranh giới hệ thống, các luồng tương tác (Sequence Diagrams) và các luồng xử lý phần cứng.
+Tài liệu này mô tả kiến trúc kỹ thuật của Backend (FastAPI) trong nền tảng ECU Configurator, bao gồm ranh giới hệ thống, các luồng tương tác (Sequence Diagrams) và các luồng xử lý phần cứng.
 
 ## 1. System Boundaries (Ranh giới hệ thống)
 

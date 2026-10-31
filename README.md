@@ -1,4 +1,4 @@
-# ECU Configuration Platform over UART
+# ECU Configurator over UART
 
 Dự án cung cấp một nền tảng Web-based để cấu hình và theo dõi (telemetry) các bo mạch điều khiển ECU thông qua kết nối UART. Nền tảng cho phép người dùng định nghĩa các bản tin TxCommands và RxCommands một cách động (dynamic schemas) thay vì phải hardcode các mảng byte.
 
@@ -45,7 +45,7 @@ Sau khi khởi động, bạn có thể truy cập:
 ## 5. Configuration (Môi trường)
 ```bash
 # Trong file .env
-DATABASE_URL=postgresql://user:password@db:5432/ecu_db
+DATABASE_URL=postgresql://user:password@db:5432/ecu_configurator
 ```
 
 ## 6. Lưu ý về Hardware (COM Ports)

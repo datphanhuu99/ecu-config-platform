@@ -1,6 +1,6 @@
 # Database Schema
 
-Tài liệu này mô tả cấu trúc dữ liệu vật lý trong PostgreSQL của ECU Config Platform: 7 bảng, quan hệ giữa chúng, các invariant được enforce ở đâu, và cách schema này được dịch thành byte frame khi giao tiếp UART.
+Tài liệu này mô tả cấu trúc dữ liệu vật lý trong PostgreSQL của ECU Configurator: 7 bảng, quan hệ giữa chúng, các invariant được enforce ở đâu, và cách schema này được dịch thành byte frame khi giao tiếp UART.
 
 Định nghĩa canonical của schema nằm trong SQLModel models: [tx_command.py](../../backend/app/models/tx_command.py) và [rx_command.py](../../backend/app/models/rx_command.py). Tài liệu này giải thích *tại sao* schema có hình dạng như vậy; khi hai bên lệch nhau, model là nguồn chân lý và tài liệu này phải được cập nhật.
 

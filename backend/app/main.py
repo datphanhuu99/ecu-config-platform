@@ -51,8 +51,8 @@ async def lifespan(app: FastAPI):
         ws_broadcaster.attach_loop(None)
 
 app = FastAPI(
-    title="ECU Config Platform API",
-    description="API for ECU configuration platform via UART",
+    title="ECU Configurator API",
+    description="API for ECU Configurator via UART",
     version="1.0.0",
     lifespan=lifespan
 )
@@ -90,4 +90,4 @@ app.include_router(api_router, prefix="/api/v1")
 
 @app.get("/")
 def root():
-    return {"message": "Welcome to ECU Config Platform API."}
+    return {"message": "Welcome to ECU Configurator API."}

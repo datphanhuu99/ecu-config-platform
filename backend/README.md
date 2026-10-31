@@ -1,6 +1,6 @@
-# ECU Config Platform - Backend
+# ECU Configurator - Backend
 
-Dịch vụ Backend (FastAPI) cho nền tảng ECU Config Platform. Quản lý cấu hình giao tiếp, cung cấp REST API, thực hiện kết nối vật lý với các thiết bị qua cổng Serial/UART và đẩy luồng dữ liệu thời gian thực thông qua WebSocket.
+Dịch vụ Backend (FastAPI) cho nền tảng ECU Configurator. Quản lý cấu hình giao tiếp, cung cấp REST API, thực hiện kết nối vật lý với các thiết bị qua cổng Serial/UART và đẩy luồng dữ liệu thời gian thực thông qua WebSocket.
 
 ## 1. Điều kiện tiên quyết (Prerequisites)
 - Python 3.11 trở lên.
@@ -72,7 +72,7 @@ Test dùng SQLite in-memory và không cần PostgreSQL hay phần cứng.
 Các biến môi trường cần thiết (có thể tạo file `.env` theo `cp .env.example .env`):
 ```bash
 # Bắt buộc: Connection string để kết nối tới Database
-DATABASE_URL="postgresql://postgres:postgres_password@localhost:5432/ecu_config"
+DATABASE_URL="postgresql://postgres:postgres_password@localhost:5432/ecu_configurator"
 
 # Tuỳ chọn: Mức độ log (DEBUG, INFO, WARNING, ERROR)
 LOG_LEVEL="INFO"

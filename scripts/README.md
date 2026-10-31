@@ -24,7 +24,7 @@ flowchart LR
         Sim <-->|pyserial| Socat
     end
 
-    subgraph Docker_Container [Docker: ecu_backend]
+    subgraph Docker_Container [Docker: ecu_configurator_backend]
         API["🌐 FastAPI API Layer<br/>:8000 & WebSocket /ws/logs"]
         UartClient["📡 UartClient (pyserial)<br/>- TX Writer<br/>- RX Reader + RxDispatcher"]
         API <--> UartClient
@@ -114,7 +114,7 @@ docker compose up -d
 
 Hoặc restart nếu backend container đã được khởi chạy từ trước:
 ```bash
-docker restart ecu_backend
+docker restart ecu_configurator_backend
 ```
 
 ---
