@@ -3,7 +3,7 @@ import { toast } from 'react-toastify';
 import { commandApi } from '../api/commandApi';
 import { useCommands } from '../hooks/useCommands';
 import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
-import { Save, Plus, Code, Edit2, Search, Trash2, ArrowLeft, List, Copy, Download, X } from 'lucide-react';
+import { Save, Plus, Code, Edit2, Search, Trash2, ArrowLeft, List, X } from 'lucide-react';
 import { TxCommand, TxPayload, TxPayloadOption } from '../types';
 import { PayloadFieldCard, FieldForm } from '../components/configure/PayloadFieldCard';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
@@ -364,13 +364,6 @@ export const TxCommandPage: React.FC = () => {
           {selection.selected.size > 0 ? (
             <div className={cx('card-header-actions', 'bulk-header-actions')}>
               <span className={cx('bulk-count')}>{selection.selected.size} selected</span>
-              {/* TODO: wire up once bulk duplicate/export exist on the backend. */}
-              <button className={cx('btn', 'btn-secondary')} disabled title="Duplicate selected (coming soon)">
-                <Copy size={16} /> Duplicate
-              </button>
-              <button className={cx('btn', 'btn-secondary')} disabled title="Export selected (coming soon)">
-                <Download size={16} /> Export
-              </button>
               <button className={cx('btn', 'btn-secondary', 'btn-bulk-delete')} onClick={() => setBulkDeleteOpen(true)}>
                 <Trash2 size={16} /> Delete
               </button>

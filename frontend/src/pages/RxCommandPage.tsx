@@ -3,7 +3,7 @@ import { toast } from 'react-toastify';
 import { rxCommandApi } from '../api/rxCommandApi';
 import { useRxCommands } from '../hooks/useRxCommands';
 import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
-import { Save, Plus, Code, Edit2, Search, Trash2, ArrowLeft, List, Copy, Download, X } from 'lucide-react';
+import { Save, Plus, Code, Edit2, Search, Trash2, ArrowLeft, List, X } from 'lucide-react';
 import { RxCommand, RxPayload, RxPayloadOption, RxPayloadOptionBit } from '../types';
 import { RxPayloadFieldCard, RxFieldForm } from '../components/configure/RxPayloadFieldCard';
 import { RxOptionForm, bitCapacityOf } from '../components/configure/RxPayloadOptionRow';
@@ -427,13 +427,6 @@ export const RxCommandPage: React.FC = () => {
           {selection.selected.size > 0 ? (
             <div className={cx('card-header-actions', 'bulk-header-actions')}>
               <span className={cx('bulk-count')}>{selection.selected.size} selected</span>
-              {/* TODO: wire up once bulk duplicate/export exist on the backend. */}
-              <button className={cx('btn', 'btn-secondary')} disabled title="Duplicate selected (coming soon)">
-                <Copy size={16} /> Duplicate
-              </button>
-              <button className={cx('btn', 'btn-secondary')} disabled title="Export selected (coming soon)">
-                <Download size={16} /> Export
-              </button>
               <button className={cx('btn', 'btn-secondary', 'btn-bulk-delete')} onClick={() => setBulkDeleteOpen(true)}>
                 <Trash2 size={16} /> Delete
               </button>
