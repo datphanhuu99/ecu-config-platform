@@ -1,5 +1,5 @@
-import React from 'react';
-import { Check } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
+import { Check, Minus } from 'lucide-react';
 import classNames from 'classnames/bind';
 import styles from '../../assets/styles/common/Checkbox.module.scss';
 
@@ -15,13 +15,31 @@ interface CheckboxProps {
   onChange: () => void;
   /** Cần khi checkbox không nằm trong <label> có chữ. */
   ariaLabel?: string;
+  /** Header "select all" khi chỉ một phần hàng đang được chọn. `indeterminate`
+   * là DOM property, không phải attribute, nên phải set qua ref. */
+  indeterminate?: boolean;
 }
 
-export const Checkbox: React.FC<CheckboxProps> = ({ checked, onChange, ariaLabel }) => (
-  <span className={cx('checkbox')}>
-    <input type="checkbox" checked={checked} onChange={onChange} aria-label={ariaLabel} />
-    <span className={cx('checkbox-box')} aria-hidden="true">
-      <Check size={12} strokeWidth={3.5} />
+export const Checkbox: React.FC<CheckboxProps> = ({ checked, onChange, ariaLabel, indeterminate = false }) => {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (inputRef.current) inputRef.current.indeterminate = indeterminate;
+  }, [indeterminate]);
+
+  return (
+    <span className={cx('checkbox')}>
+      <input
+        ref={inputRef}
+        type="checkbox"
+        checked={checked}
+        onChange={onChange}
+        aria-label={ariaLabel}
+        aria-checked={indeterminate ? 'mixed' : checked}
+      />
+      <span className={cx('checkbox-box', { indeterminate })} aria-hidden="true">
+        {indeterminate ? <Minus size={12} strokeWidth={3.5} /> : <Check size={12} strokeWidth={3.5} />}
+      </span>
     </span>
-  </span>
-);
+  );
+};

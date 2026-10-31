@@ -326,119 +326,14 @@
 }
 
 /* Makes the Commands card a fixed-height column so its bottom edge lines
-   up with the sidebar — .saved-commands-list is the only part that
-   scrolls, header (title/search/Add Command) stays put. */
+   up with the sidebar — .cmd-table is the only part that scrolls, header
+   (title/search/Add Command) stays put. */
 .commands-panel-card {
   display: flex;
   flex-direction: column;
 }
 
-.saved-commands-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding-right: 0.5rem;
-
-  /* Trong flex column cao tự động, `flex: 1` = flex-basis 0 nên vùng này co
-     về 0 thay vì hiện nội dung. Ở nhánh document-flow thì bỏ khung scroll
-     riêng, để danh sách dài theo nội dung và cuộn chung với trang. */
-  @include bp.unlocked {
-    flex: none;
-    overflow-y: visible;
-  }
-}
-
-.saved-command-item {
-  background: var(--canvas);
-  border: 1px solid var(--hairline);
-  border-radius: var(--rounded-lg);
-  padding: 1rem 1.25rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  cursor: pointer;
-  /* Cả dòng là vùng bấm chọn: không chặn bôi đen thì thao tác quét chữ kết
-     thúc trong dòng cũng sinh ra một lần click, tức là chọn/bỏ chọn ngoài ý
-     muốn. */
-  user-select: none;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
-}
-
-.saved-command-item:hover {
-  border-color: var(--hairline-strong);
-  background: var(--surface-soft);
-}
-
-.saved-command-item:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--focus-ring);
-}
-
-/* Không còn checkbox nên trạng thái chọn phải tự nó đủ rõ: đổi cả viền lẫn
-   nền, chứ viền không thôi thì khó thấy. */
-.saved-command-item.selected {
-  border-color: var(--ink);
-  background: var(--surface-soft);
-}
-
-.saved-command-main {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-width: 0;
-}
-
-/* --- Thanh chọn nhiều phía trên danh sách --- */
-
-.bulk-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  min-height: 2.5rem;
-  margin-bottom: var(--space-sm);
-  /* Thanh này mount/unmount theo số dòng đã chọn, nên chỉ có lúc xuất hiện
-     là animate được; lúc biến mất React gỡ node ngay. */
-  animation: slideDown 0.18s ease-out;
-}
-
-/* Chỉ là chữ bấm được, không có khung nút. */
-.bulk-select-all {
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  font-size: 0.9rem;
-  color: var(--body);
-  cursor: pointer;
-
-  &:hover {
-    color: var(--ink);
-  }
-
-  &:focus-visible {
-    outline: none;
-    border-radius: 4px;
-    box-shadow: 0 0 0 3px var(--focus-ring);
-  }
-}
-
-.bulk-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-}
-
-/* Cụm "N selected / Clear / Delete selected" chỉ xuất hiện khi đã chọn dòng
-   nào đó. Cho từng phần tử trôi vào lần lượt thay vì bật ra cùng lúc. */
+/* "N selected" cụm — chỉ xuất hiện khi đã chọn dòng nào đó. */
 @keyframes bulkActionIn {
   from {
     opacity: 0;
@@ -448,20 +343,6 @@
     opacity: 1;
     transform: none;
   }
-}
-
-.bulk-actions > * {
-  /* `backwards` để phần tử có delay đứng yên ở khung hình đầu trong lúc chờ;
-     thiếu nó thì nó hiện đầy đủ một nhịp rồi mới biến mất để chạy lại. */
-  animation: bulkActionIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-}
-
-.bulk-actions > *:nth-child(2) {
-  animation-delay: 0.05s;
-}
-
-.bulk-actions > *:nth-child(3) {
-  animation-delay: 0.1s;
 }
 
 .bulk-count {
@@ -474,35 +355,186 @@
   color: var(--error);
 }
 
-.cmd-name {
-  font-weight: 500;
-  color: var(--ink);
-}
-
-/* Khoảng cách đặt ở mô tả chứ không ở tên, để lệnh không có mô tả vẫn
-   không dư lề dưới và ô tick căn giữa đúng. */
-.cmd-desc {
-  font-size: 0.8rem;
-  color: var(--muted);
-  margin-top: 0.25rem;
-  font-style: italic;
-}
-
-.item-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.cmd-hex {
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-  font-weight: 400;
-  color: var(--muted);
-}
-
 .btn-delete {
   color: var(--error);
   padding: 0.5rem;
+}
+
+/* --- Compact table list (RX commands) ---
+   Replaces the stacked-card layout: one bordered container, rows separated
+   by a hairline divider instead of gaps, header+rows share a grid template
+   so columns line up. */
+
+.bulk-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  animation: bulkActionIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.cmd-table {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--rounded-lg);
+  overflow: hidden;
+
+  @include bp.unlocked {
+    flex: none;
+  }
+}
+
+.cmd-table-scroll {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+
+  @include bp.unlocked {
+    overflow-y: visible;
+  }
+}
+
+.cmd-table-header,
+.cmd-table-row {
+  display: grid;
+  grid-template-columns: 40px 88px minmax(140px, 220px) 1fr 72px;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 0 var(--space-md);
+
+  @include bp.below(bp.$sm) {
+    grid-template-columns: 40px 76px 1fr 72px;
+  }
+}
+
+.cmd-table-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 36px;
+  background: var(--surface-soft);
+  border-bottom: 1px solid var(--hairline);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.cmd-table-row {
+  position: relative;
+  min-height: 52px;
+  border-bottom: 1px solid var(--hairline);
+  cursor: pointer;
+  background: var(--canvas);
+}
+
+.cmd-table-row:last-child {
+  border-bottom: none;
+}
+
+.cmd-table-row:hover {
+  background: var(--surface-soft);
+}
+
+/* Nền nhạt + gạch trái 2px thay cho viền đầy — box-shadow inset không
+   chiếm layout nên không làm nội dung lệch khi chọn/bỏ chọn. */
+.cmd-table-row.selected {
+  background: var(--surface-soft);
+  box-shadow: inset 2px 0 0 0 var(--ink);
+}
+
+.cmd-table-row:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
+.cmd-table-checkbox-cell {
+  display: inline-flex;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.cmd-table-row:hover .cmd-table-checkbox-cell,
+.cmd-table-row:focus-within .cmd-table-checkbox-cell {
+  opacity: 1;
+}
+
+.cmd-table.has-selection .cmd-table-checkbox-cell {
+  opacity: 1;
+}
+
+/* Header's select-all checkbox is not a row, so none of the hover/focus
+   rules above reach it — it must stay visible on its own. */
+.cmd-table-header .cmd-table-checkbox-cell {
+  opacity: 1;
+}
+
+.cmd-table-id {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.cmd-table-name {
+  font-weight: 500;
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmd-table-desc {
+  color: var(--muted);
+  font-size: 0.85rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  @include bp.below(bp.$sm) {
+    display: none;
+  }
+}
+
+.cmd-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.cmd-table-row:hover .cmd-row-actions,
+.cmd-table-row:focus-within .cmd-row-actions {
+  opacity: 1;
+}
+
+.btn-ghost-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: var(--rounded-sm);
+}
+
+.btn-ghost-icon:hover {
+  color: var(--ink);
+  background: var(--hairline);
+}
+
+.btn-ghost-delete:hover {
+  color: var(--error);
 }
 
 /* RX option: bit-level breakdown */
@@ -593,8 +625,7 @@
 
 /* Tôn trọng thiết lập giảm chuyển động của hệ điều hành. */
 @media (prefers-reduced-motion: reduce) {
-  .bulk-bar,
-  .bulk-actions > * {
+  .bulk-header-actions {
     animation: none;
   }
 }
