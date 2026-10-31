@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     log_buffer_max_entries: int = 200
     ws_send_timeout_s: float = 1.0
 
+    # --- ECU traffic file logging ---
+    traffic_log_enabled: bool = True
+    traffic_log_path: str = "logs/ecu_traffic.log"
+    traffic_log_max_bytes: int = 10 * 1024 * 1024
+    traffic_log_backup_count: int = 19
+
 
 @lru_cache
 def get_settings() -> Settings:

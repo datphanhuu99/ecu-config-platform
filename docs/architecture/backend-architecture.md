@@ -9,6 +9,7 @@ Backend chịu trách nhiệm:
 - Quản lý bộ đệm `rx_registry` trên RAM để decode dữ liệu telemetry tốc độ cao mà không làm nghẽn Database.
 - Duy trì kết nối UART/PTY với ECU vật lý.
 - Đẩy dữ liệu log realtime qua WebSocket cho các UI clients.
+- Lưu trữ bền vững log các bản tin RX/TX ra file xoay vòng (`logs/ecu_traffic.log`, tối đa 10 MB/file, 20 files) phục vụ debug.
 
 Backend KHÔNG chịu trách nhiệm:
 - Render giao diện UI.
@@ -40,6 +41,8 @@ flowchart TD
         TR --> PR
         TR -- "append entry" --> ST
         ST -- "observer notify" --> API
+        LG["loggers/<br/>TrafficFileLogger (QueueListener + RotatingFileHandler)"]
+        ST -- "observer notify" --> LG
     end
 
     REPO --> DB[("PostgreSQL")]
@@ -240,3 +243,4 @@ sequenceDiagram
 - **Queue Overflow:** Queue có `maxsize=1000`. Nếu ECU bắn dữ liệu quá nhanh, RXDispatcher xử lý không kịp, UartReceiver sẽ drop frame (lỗi không chặn thread đọc).
 - **Client treo WebSocket:** Nếu UI ngắt kết nối không sạch, WebSocket broadcaster áp dụng timeout `asyncio.wait_for`. Nếu không gửi được trong vòng 1s, socket đó bị drop silently để không nghẽn các clients khác.
 - **N+1 Prevention:** Các thao tác truy vấn CSDL 4 cấp độ đều dùng `selectinload` để xử lý eager load.
+- **Non-blocking Traffic File Logging:** `TrafficFileLogger` đăng ký làm subscriber của `log_buffer` nhưng chỉ đẩy bản ghi vào `queue.Queue` trên RAM (`put_nowait`) và dùng `QueueListener` chạy ở background thread riêng để ghi xuống `RotatingFileHandler` (10 MB/file, 19 file backup). Nhờ vậy việc ghi đĩa hay đổi tên 19 file khi xoay vòng không bao giờ làm nghẽn luồng `RxDispatcher` hay HTTP TX.

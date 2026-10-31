@@ -63,3 +63,5 @@ Thumbs.db
 # Agent & System Generated Logs
 .system_generated/
 *.log
+*.log.*
+logs/
