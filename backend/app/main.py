@@ -23,6 +23,7 @@ from sqlmodel import Session
 from app.ecu_communication.dispatcher.rx_registry import rx_registry
 from app.ecu_communication.streaming.log_buffer import log_buffer
 from app.ecu_communication.streaming.ws_broadcaster import ws_broadcaster
+from app.loggers import traffic_file_logger
 
 setup_logging()
 settings = get_settings()
@@ -38,11 +39,15 @@ async def lifespan(app: FastAPI):
         logging.getLogger(__name__).warning("Failed to preload RX registry: %s", e)
 
     ws_broadcaster.attach_loop(asyncio.get_running_loop())
+    if traffic_file_logger.start():
+        log_buffer.subscribe(traffic_file_logger.on_entry)
     log_buffer.subscribe(ws_broadcaster.on_entry)
     try:
         yield
     finally:
         log_buffer.unsubscribe(ws_broadcaster.on_entry)
+        log_buffer.unsubscribe(traffic_file_logger.on_entry)
+        traffic_file_logger.stop()
         ws_broadcaster.attach_loop(None)
 
 app = FastAPI(

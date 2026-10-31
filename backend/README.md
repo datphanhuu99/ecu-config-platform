@@ -23,6 +23,7 @@ backend/
 │   │   ├── ecu/            # EcuService (gửi lệnh, kết nối UART)
 │   │   └── sync/           # Export/Import ZIP
 │   ├── ecu_communication/  # Hạ tầng giao tiếp ECU: transport (UART), protocol (COBS/CRC16), streaming (log, WebSocket)
+│   ├── loggers/            # Ghi log RX/TX xoay vòng ra file phục vụ debug (traffic_file_logger.py)
 │   ├── utils/              # Helper dùng chung không phụ thuộc domain (nested_sync.py)
 │   └── main.py             # Entry point FastAPI, handler lỗi, lifespan
 ├── tests/
@@ -81,6 +82,12 @@ LOG_LEVEL="INFO"
 # khi FE chạy ở host khác, nếu không browser sẽ chặn preflight. Non-browser client
 # (curl, Postman, mobile) không bị CORS ảnh hưởng.
 CORS_ORIGINS='["http://localhost:5173","http://192.168.1.10:5173"]'
+
+# Tuỳ chọn: Cấu hình ghi log RX/TX xoay vòng phục vụ debug
+TRAFFIC_LOG_ENABLED=true
+TRAFFIC_LOG_PATH="logs/ecu_traffic.log"
+TRAFFIC_LOG_MAX_BYTES=10485760
+TRAFFIC_LOG_BACKUP_COUNT=19
 ```
 
 ---
