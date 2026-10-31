@@ -1,9 +1,9 @@
 import pytest
 
-from app.ecu_communication.codec.checksum import calc_crc16_ccitt_false
-from app.ecu_communication.codec.cobs import decode as cobs_decode, encode as cobs_encode
-from app.ecu_communication.codec.frame_builder import build_frame
-from app.ecu_communication.codec.frame_parser import parse_frame
+from app.ecu_traffic.codec.checksum import calc_crc16_ccitt_false
+from app.ecu_traffic.codec.cobs import decode as cobs_decode, encode as cobs_encode
+from app.ecu_traffic.codec.frame_builder import build_frame
+from app.ecu_traffic.codec.frame_parser import parse_frame
 
 
 def _bitwise_crc16_ccitt_false(data: bytes | bytearray) -> int:

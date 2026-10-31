@@ -1,4 +1,4 @@
-# ECU Config Platform - Frontend
+# ECU Configurator - Frontend
 
 Giao diện người dùng (Dashboard) của dự án, cung cấp màn hình để định nghĩa các commands, quản lý ECU và hiển thị luồng dữ liệu (logs) theo thời gian thực (Real-time).
 

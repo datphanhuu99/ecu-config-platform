@@ -1,6 +1,6 @@
 # Backend Architecture & Data Flow
 
-Tài liệu này mô tả kiến trúc kỹ thuật của Backend (FastAPI) trong nền tảng ECU Config Platform, bao gồm ranh giới hệ thống, các luồng tương tác (Sequence Diagrams) và các luồng xử lý phần cứng.
+Tài liệu này mô tả kiến trúc kỹ thuật của Backend (FastAPI) trong nền tảng ECU Configurator, bao gồm ranh giới hệ thống, các luồng tương tác (Sequence Diagrams) và các luồng xử lý phần cứng.
 
 ## 1. System Boundaries (Ranh giới hệ thống)
 
@@ -27,7 +27,7 @@ flowchart TD
         API["API layer<br/>REST: /tx-commands, /rx-commands, /ecu/*, /sync/*<br/>WS: /ecu/ws/logs"]
         SVC["Service layer<br/>services/commands (Tx/Rx), services/ecu (EcuService), services/sync (SyncService)"]
         REPO["Repository layer<br/>TxCmdRepo, RxCmdRepo"]
-        subgraph ECU_DOM["ecu_communication (infra)"]
+        subgraph ECU_DOM["ecu_traffic (infra)"]
             TR["transport/<br/>UartClient + UartReceiver + RxDispatcher"]
             ST["streaming/<br/>log_buffer (ring 200) + ws_broadcaster"]
             PR["protocol/<br/>COBS + CRC16 + frame builder/parser<br/>+ rx_registry + rx_payload_parser"]

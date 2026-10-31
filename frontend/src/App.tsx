@@ -69,7 +69,7 @@ const App: React.FC = () => {
 
         <div className={cx('header-brand')}>
           <Cpu size={22} />
-          <span className={cx('header-brand-title')}>ECU Config</span>
+          <span className={cx('header-brand-title')}>ECU Configurator</span>
         </div>
         <div className={cx('header-actions')}>
           <div

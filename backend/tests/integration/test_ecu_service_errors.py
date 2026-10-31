@@ -6,12 +6,12 @@ from sqlmodel import SQLModel, Session, create_engine
 
 import app.services.ecu.ecu_service as ecu_service
 from app.db.session import get_session
-from app.ecu_communication.dispatcher.rx_registry import rx_registry
+from app.ecu_traffic.dispatcher.rx_registry import rx_registry
 from app.core.exceptions import UartConnectError, UartError, UartNotConnectedError, UartWriteError
-from app.ecu_communication.transport.uart_client import UartClient
+from app.ecu_traffic.transport.uart_client import UartClient
 from app.main import app
-from app.ecu_communication.codec.frame_builder import build_frame
-from app.ecu_communication.streaming.log_buffer import log_buffer
+from app.ecu_traffic.codec.frame_builder import build_frame
+from app.ecu_traffic.streaming.log_buffer import log_buffer
 from app.schemas.ecu import RAW_COMMAND_MAX_BYTES
 
 

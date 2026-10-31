@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     )
 
     # --- Database ---
-    database_url: str = "postgresql://postgres:postgres_password@localhost:5432/ecu_config"
+    database_url: str = "postgresql://postgres:postgres_password@localhost:5432/ecu_configurator"
     sql_echo: bool = False
 
     # --- Logging ---

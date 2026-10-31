@@ -1,4 +1,4 @@
-# Frontend Design System — ECU Config Platform
+# Frontend Design System — ECU Configurator
 
 Tài liệu này mô tả **đúng những gì đang chạy** trong `frontend/src` tại thời điểm viết (2026-08-14): token, typography, và spec chi tiết từng component chuẩn. Đây là catalog tra cứu — quy tắc bắt buộc và checklist review nằm ở [SKILL.md Phần II §D1–D14](../.agents/skills/frontend/SKILL.md), không lặp lại ở đây. (Skill `frontend_ui` đã gộp vào skill `frontend` — cùng file `SKILL.md`, Phần II.)
 

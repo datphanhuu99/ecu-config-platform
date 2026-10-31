@@ -30,7 +30,7 @@ from ecu_simulator import (
 )
 
 try:
-    from app.ecu_communication.codec.frame_parser import parse_frame as backend_parse_frame
+    from app.ecu_traffic.codec.frame_parser import parse_frame as backend_parse_frame
     BACKEND_AVAILABLE = True
 except ImportError:
     BACKEND_AVAILABLE = False

@@ -10,7 +10,7 @@ from sqlmodel import Session
 
 from app.core.config import get_settings
 from app.core.exceptions import DomainValidationError, NotFoundError
-from app.ecu_communication.dispatcher.rx_registry import rx_registry
+from app.ecu_traffic.dispatcher.rx_registry import rx_registry
 from app.repositories import RxCmdRepo, TxCmdRepo
 from app.repositories.base_cmd_repo import BaseCmdRepo
 from app.schemas.rx_command import RxCommandCreate, RxCommandRead

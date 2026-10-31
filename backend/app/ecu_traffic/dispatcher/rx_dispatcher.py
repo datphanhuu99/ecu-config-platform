@@ -1,10 +1,10 @@
 import logging
 import queue
 
-from app.ecu_communication.codec.frame_parser import parse_frame
-from app.ecu_communication.dispatcher.rx_payload_parser import parse_rx_payload
-from app.ecu_communication.dispatcher.rx_registry import rx_registry
-from app.ecu_communication.streaming.log_buffer import LogBuffer
+from app.ecu_traffic.codec.frame_parser import parse_frame
+from app.ecu_traffic.dispatcher.rx_payload_parser import parse_rx_payload
+from app.ecu_traffic.dispatcher.rx_registry import rx_registry
+from app.ecu_traffic.streaming.log_buffer import LogBuffer
 from app.utils.worker_thread import WorkerThread
 
 logger = logging.getLogger(__name__)

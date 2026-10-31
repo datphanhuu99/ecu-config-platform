@@ -20,9 +20,9 @@ from app.core.exceptions import (
 from app.core.logging import setup_logging
 from app.db.session import init_db, engine
 from sqlmodel import Session
-from app.ecu_communication.dispatcher.rx_registry import rx_registry
-from app.ecu_communication.streaming.log_buffer import log_buffer
-from app.ecu_communication.streaming.ws_broadcaster import ws_broadcaster
+from app.ecu_traffic.dispatcher.rx_registry import rx_registry
+from app.ecu_traffic.streaming.log_buffer import log_buffer
+from app.ecu_traffic.streaming.ws_broadcaster import ws_broadcaster
 from app.loggers import traffic_file_logger
 
 setup_logging()
@@ -51,8 +51,8 @@ async def lifespan(app: FastAPI):
         ws_broadcaster.attach_loop(None)
 
 app = FastAPI(
-    title="ECU Config Platform API",
-    description="API for ECU configuration platform via UART",
+    title="ECU Configurator API",
+    description="API for ECU Configurator via UART",
     version="1.0.0",
     lifespan=lifespan
 )
@@ -90,4 +90,4 @@ app.include_router(api_router, prefix="/api/v1")
 
 @app.get("/")
 def root():
-    return {"message": "Welcome to ECU Config Platform API."}
+    return {"message": "Welcome to ECU Configurator API."}

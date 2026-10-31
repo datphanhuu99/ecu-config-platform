@@ -7,15 +7,15 @@ import serial
 import serial.tools.list_ports
 
 from app.core.config import get_settings
-from app.ecu_communication.streaming.log_buffer import log_buffer
+from app.ecu_traffic.streaming.log_buffer import log_buffer
 from app.core.exceptions import (
     UartConnectError,
     UartError,
     UartNotConnectedError,
     UartWriteError,
 )
-from app.ecu_communication.dispatcher.rx_dispatcher import RxDispatcher
-from app.ecu_communication.transport.uart_receiver import UartReceiver
+from app.ecu_traffic.dispatcher.rx_dispatcher import RxDispatcher
+from app.ecu_traffic.transport.uart_receiver import UartReceiver
 
 logger = logging.getLogger(__name__)
 

@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any, Optional, Protocol
 
 from app.core.config import get_settings
-from app.ecu_communication.streaming.log_buffer import LogEntry
+from app.ecu_traffic.streaming.log_buffer import LogEntry
 
 logger = logging.getLogger(__name__)
 

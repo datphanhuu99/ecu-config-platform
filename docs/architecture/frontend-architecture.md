@@ -1,6 +1,6 @@
 # Frontend Architecture & Data Flow
 
-Tài liệu này mô tả kiến trúc kỹ thuật của Frontend (React/Vite) trong nền tảng ECU Config Platform, bao gồm ranh giới hệ thống, chiến lược quản lý trạng thái, và các luồng tương tác với Backend.
+Tài liệu này mô tả kiến trúc kỹ thuật của Frontend (React/Vite) trong nền tảng ECU Configurator, bao gồm ranh giới hệ thống, chiến lược quản lý trạng thái, và các luồng tương tác với Backend.
 
 ## 1. System Boundaries (Ranh giới hệ thống)
 

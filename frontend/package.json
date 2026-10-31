@@ -1,5 +1,5 @@
 {
-  "name": "ecu-config-frontend",
+  "name": "ecu-configurator-frontend",
   "private": true,
   "version": "0.1.0",
   "type": "module",

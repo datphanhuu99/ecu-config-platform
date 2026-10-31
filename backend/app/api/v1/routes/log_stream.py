@@ -3,8 +3,8 @@ import logging
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.core.config import get_settings
-from app.ecu_communication.streaming.log_buffer import log_buffer
-from app.ecu_communication.streaming.ws_broadcaster import snapshot_payload, ws_broadcaster
+from app.ecu_traffic.streaming.log_buffer import log_buffer
+from app.ecu_traffic.streaming.ws_broadcaster import snapshot_payload, ws_broadcaster
 
 logger = logging.getLogger(__name__)
 

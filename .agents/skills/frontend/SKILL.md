@@ -339,7 +339,7 @@ Quy tắc khi làm tiếp:
 
 # Phần II — Design System (UI)
 
-Quy định **cách trình bày** giao diện ECU Config Platform, dựa trên đúng những gì `frontend/src` đang triển khai (không phải bản thiết kế BMW M/motorsport cũ — đã bị bỏ hoàn toàn, xem §D11). Các mục `§DN` dưới đây chỉ tham chiếu nội bộ Phần II.
+Quy định **cách trình bày** giao diện ECU Configurator, dựa trên đúng những gì `frontend/src` đang triển khai (không phải bản thiết kế BMW M/motorsport cũ — đã bị bỏ hoàn toàn, xem §D11). Các mục `§DN` dưới đây chỉ tham chiếu nội bộ Phần II.
 
 ## D1. Nguyên tắc nền
 

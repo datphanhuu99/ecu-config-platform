@@ -24,7 +24,7 @@ flowchart LR
         Sim <-->|pyserial| Socat
     end
 
-    subgraph Docker_Container [Docker: ecu_backend]
+    subgraph Docker_Container [Docker: ecu_configurator_backend]
         API["🌐 FastAPI API Layer<br/>:8000 & WebSocket /ws/logs"]
         UartClient["📡 UartClient (pyserial)<br/>- TX Writer<br/>- RX Reader + RxDispatcher"]
         API <--> UartClient
@@ -114,7 +114,7 @@ docker compose up -d
 
 Hoặc restart nếu backend container đã được khởi chạy từ trước:
 ```bash
-docker restart ecu_backend
+docker restart ecu_configurator_backend
 ```
 
 ---
@@ -353,7 +353,7 @@ Ngay khi ECU gửi gói tin lên Backend:
 
 ## 📦 6.1. Hợp đồng `parsed_data` và cách Console log đọc nó
 
-Mọi entry log — cả TX lẫn RX, qua REST lẫn WebSocket — đều mang cùng một envelope do [`rx_dispatcher.py`](../backend/app/ecu_communication/dispatcher/rx_dispatcher.py) (chiều RX) và [`ecu_service.py`](../backend/app/services/ecu/ecu_service.py) (chiều TX) dựng ra:
+Mọi entry log — cả TX lẫn RX, qua REST lẫn WebSocket — đều mang cùng một envelope do [`rx_dispatcher.py`](../backend/app/ecu_traffic/dispatcher/rx_dispatcher.py) (chiều RX) và [`ecu_service.py`](../backend/app/services/ecu/ecu_service.py) (chiều TX) dựng ra:
 
 | Trường | Ý nghĩa |
 |---|---|
