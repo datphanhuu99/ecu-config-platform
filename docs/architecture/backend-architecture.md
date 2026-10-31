@@ -27,7 +27,7 @@ flowchart TD
         API["API layer<br/>REST: /tx-commands, /rx-commands, /ecu/*, /sync/*<br/>WS: /ecu/ws/logs"]
         SVC["Service layer<br/>services/commands (Tx/Rx), services/ecu (EcuService), services/sync (SyncService)"]
         REPO["Repository layer<br/>TxCmdRepo, RxCmdRepo"]
-        subgraph ECU_DOM["ecu_communication (infra)"]
+        subgraph ECU_DOM["ecu_traffic (infra)"]
             TR["transport/<br/>UartClient + UartReceiver + RxDispatcher"]
             ST["streaming/<br/>log_buffer (ring 200) + ws_broadcaster"]
             PR["protocol/<br/>COBS + CRC16 + frame builder/parser<br/>+ rx_registry + rx_payload_parser"]

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Optional
 
 from app.core.config import get_settings
-from app.ecu_communication.streaming.log_buffer import LogEntry
+from app.ecu_traffic.streaming.log_buffer import LogEntry
 
 logger = logging.getLogger(__name__)
 

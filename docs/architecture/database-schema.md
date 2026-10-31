@@ -11,7 +11,7 @@ Database chịu trách nhiệm:
 - Là nguồn dữ liệu để backend nạp `rx_registry` vào RAM lúc startup.
 
 Database KHÔNG chịu trách nhiệm:
-- Lưu **giá trị** đã gửi/đã nhận. Console log là ring buffer 200 entry trong RAM ([log_buffer.py](../../backend/app/ecu_communication/streaming/log_buffer.py)), mất khi restart process. Lý do: tần suất RX telemetry cao, ghi DB mỗi frame sẽ nghẽn I/O và không có consumer nào cần lịch sử dài hạn.
+- Lưu **giá trị** đã gửi/đã nhận. Console log là ring buffer 200 entry trong RAM ([log_buffer.py](../../backend/app/ecu_traffic/streaming/log_buffer.py)), mất khi restart process. Lý do: tần suất RX telemetry cao, ghi DB mỗi frame sẽ nghẽn I/O và không có consumer nào cần lịch sử dài hạn.
 - Lưu user, session hoặc quyền truy cập. Hệ thống hiện chưa có Authentication.
 - Lưu trạng thái kết nối UART. Đây là state của process, không phải dữ liệu bền vững.
 - Enforce phần lớn business rule. Xem [mục 5](#5-invariant-nằm-ở-đâu).
@@ -108,7 +108,7 @@ Tổng số byte của một TX frame payload bằng `SUM(tx_payload.size)`, gh�
 
 ### Vì sao `opcode` không unique
 
-`rx_registry.find_command(opcode, data_len)` cho phép **nhiều RX command cùng opcode**, phân biệt nhau bằng tổng độ dài payload ([rx_registry.py](../../backend/app/ecu_communication/dispatcher/rx_registry.py)). Đây là yêu cầu của protocol: một số ECU dùng chung opcode cho nhiều biến thể response và chỉ khác nhau ở độ dài. Nếu đặt UNIQUE trên `opcode`, khả năng này biến mất.
+`rx_registry.find_command(opcode, data_len)` cho phép **nhiều RX command cùng opcode**, phân biệt nhau bằng tổng độ dài payload ([rx_registry.py](../../backend/app/ecu_traffic/dispatcher/rx_registry.py)). Đây là yêu cầu của protocol: một số ECU dùng chung opcode cho nhiều biến thể response và chỉ khác nhau ở độ dài. Nếu đặt UNIQUE trên `opcode`, khả năng này biến mất.
 
 Hệ quả cần biết: không có cơ chế nào ngăn tạo hai RX command **cùng opcode và cùng độ dài**. Khi đó registry lấy candidate đầu tiên tìm thấy, thứ tự không xác định.
 
@@ -125,7 +125,7 @@ expected_length = SUM(rx_payload.size WHERE type = 'INPUT')
 
 ### Thứ tự đọc bit
 
-Mỗi row `rx_payload_option_bit` mô tả **đúng một bit**, decode bằng `(byte_value >> start_bit) & 1` trong [rx_payload_parser.py](../../backend/app/ecu_communication/dispatcher/rx_payload_parser.py) nên giá trị đọc ra luôn là 0 hoặc 1. `start_bit` đếm từ LSB; một option có `size = 1` chứa tối đa 8 bit, `start_bit >= size * 8` bị validator từ chối.
+Mỗi row `rx_payload_option_bit` mô tả **đúng một bit**, decode bằng `(byte_value >> start_bit) & 1` trong [rx_payload_parser.py](../../backend/app/ecu_traffic/dispatcher/rx_payload_parser.py) nên giá trị đọc ra luôn là 0 hoặc 1. `start_bit` đếm từ LSB; một option có `size = 1` chứa tối đa 8 bit, `start_bit >= size * 8` bị validator từ chối.
 
 Không có khái niệm bitfield nhiều bit liền kề. Một trường rộng hơn 1 bit (ví dụ mode 2 bit) phải mô hình hoá thành các bit riêng lẻ, hoặc tách thành `rx_payload_option` riêng nếu nó chiếm trọn byte. Đây là trade-off có ý thức: mất khả năng biểu diễn trường multi-bit, đổi lại bỏ được toàn bộ logic tính capacity/overlap theo khoảng và mọi bit hiển thị trên console đều là cờ 0/1 đồng nhất.
 

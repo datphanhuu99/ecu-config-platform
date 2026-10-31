@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.core.config import Settings
-from app.ecu_communication.streaming.log_buffer import LogBuffer, LogEntry
+from app.ecu_traffic.streaming.log_buffer import LogBuffer, LogEntry
 from app.loggers import TrafficFileLogger, format_traffic_entry
 
 

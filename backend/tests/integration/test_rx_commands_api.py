@@ -5,7 +5,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.main import app
 from app.db.session import get_session
-from app.ecu_communication.dispatcher.rx_registry import rx_registry
+from app.ecu_traffic.dispatcher.rx_registry import rx_registry
 
 
 @pytest.fixture

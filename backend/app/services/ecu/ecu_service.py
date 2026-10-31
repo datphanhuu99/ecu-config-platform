@@ -13,12 +13,12 @@ from app.core.exceptions import (
     UartNotConnectedError,
 )
 from app.schemas.ecu import EcuStatusResponse, EcuPortsResponse, EcuStatusData, EcuPayloadSendRequest, EcuRawSendRequest, EcuLogEntry
-from app.ecu_communication.transport.uart_client import uart_manager
-from app.ecu_communication.streaming.log_buffer import log_buffer
+from app.ecu_traffic.transport.uart_client import uart_manager
+from app.ecu_traffic.streaming.log_buffer import log_buffer
 from app.services.commands.tx_command_service import TxCommandService
-from app.ecu_communication.codec.frame_builder import build_frame
-from app.ecu_communication.codec.frame_parser import parse_frame
-from app.ecu_communication.codec.checksum import calc_crc16_ccitt_false
+from app.ecu_traffic.codec.frame_builder import build_frame
+from app.ecu_traffic.codec.frame_parser import parse_frame
+from app.ecu_traffic.codec.checksum import calc_crc16_ccitt_false
 from app.validators import TxCmdValidator
 
 logger = logging.getLogger(__name__)

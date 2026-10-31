@@ -22,7 +22,7 @@ backend/
 │   │   ├── commands/       # TX/RX command service, rx_registry cache, command_tree_builder
 │   │   ├── ecu/            # EcuService (gửi lệnh, kết nối UART)
 │   │   └── sync/           # Export/Import ZIP
-│   ├── ecu_communication/  # Hạ tầng giao tiếp ECU: transport (UART), protocol (COBS/CRC16), streaming (log, WebSocket)
+│   ├── ecu_traffic/  # Hạ tầng giao tiếp ECU: transport (UART), protocol (COBS/CRC16), streaming (log, WebSocket)
 │   ├── loggers/            # Ghi log RX/TX xoay vòng ra file phục vụ debug (traffic_file_logger.py)
 │   ├── utils/              # Helper dùng chung không phụ thuộc domain (nested_sync.py)
 │   └── main.py             # Entry point FastAPI, handler lỗi, lifespan
@@ -32,7 +32,7 @@ backend/
 └── requirements.txt        # Các dependency
 ```
 
-Luồng phụ thuộc: `api → services → repositories → models`; `services` dùng `ecu_communication` cho phần giao tiếp ECU.
+Luồng phụ thuộc: `api → services → repositories → models`; `services` dùng `ecu_traffic` cho phần giao tiếp ECU.
 
 ## 3. Setup & Installation
 Chạy các lệnh sau tại thư mục `backend/`:

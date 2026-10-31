@@ -4,8 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from app.ecu_communication.streaming.log_buffer import log_buffer
-from app.ecu_communication.streaming.ws_broadcaster import ws_broadcaster
+from app.ecu_traffic.streaming.log_buffer import log_buffer
+from app.ecu_traffic.streaming.ws_broadcaster import ws_broadcaster
 from app.main import app
 
 

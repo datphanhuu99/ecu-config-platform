@@ -1,7 +1,7 @@
 import queue
 import time
 
-from app.ecu_communication.transport.uart_receiver import UartReceiver, MAX_FRAME_LEN
+from app.ecu_traffic.transport.uart_receiver import UartReceiver, MAX_FRAME_LEN
 
 
 class FakeSerial:
