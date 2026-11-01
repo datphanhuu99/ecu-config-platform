@@ -400,13 +400,13 @@
 .cmd-table-header,
 .cmd-table-row {
   display: grid;
-  grid-template-columns: 40px 88px minmax(140px, 220px) 1fr 72px;
+  grid-template-columns: 40px 88px minmax(140px, 220px) 1fr 124px;
   align-items: center;
   gap: var(--space-sm);
   padding: 0 var(--space-md);
 
   @include bp.below(bp.$sm) {
-    grid-template-columns: 40px 76px 1fr 72px;
+    grid-template-columns: 40px 76px 1fr 124px;
   }
 }
 
@@ -504,7 +504,7 @@
 .cmd-row-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.25rem;
+  gap: var(--space-xs);
   opacity: 0;
   transition: opacity 0.15s ease;
 }
@@ -518,9 +518,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
+  padding: var(--space-xs);
   border: none;
   background: none;
   color: var(--muted);

@@ -3,7 +3,7 @@ import { toast } from 'react-toastify';
 import { rxCommandApi } from '../api/rxCommandApi';
 import { useRxCommands } from '../hooks/useRxCommands';
 import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
-import { Save, Plus, Code, Edit2, Search, Trash2, ArrowLeft, List, X } from 'lucide-react';
+import { Save, Plus, Code, Edit2, Search, Trash2, ArrowLeft, List, X, Copy } from 'lucide-react';
 import { RxCommand, RxPayload, RxPayloadOption, RxPayloadOptionBit } from '../types';
 import { RxPayloadFieldCard, RxFieldForm } from '../components/configure/RxPayloadFieldCard';
 import { RxOptionForm, bitCapacityOf } from '../components/configure/RxPayloadOptionRow';
@@ -202,6 +202,44 @@ export const RxCommandPage: React.FC = () => {
       setDescription(loadedDescription);
       setFields(loadedFields);
       setInitialSnapshot(snapshotOf({ opcode: loadedOpcode, name: full.name, description: loadedDescription, fields: loadedFields }));
+      setView('form');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to load RX command details.'));
+    }
+  };
+
+  /** Opens the New RX Command form pre-filled from `c`, opcode left blank —
+   * each opcode must be unique, so the user picks a free one rather than
+   * risking an auto-picked one colliding. */
+  const handleDuplicateCommand = async (c: RxCommand) => {
+    try {
+      const res = await rxCommandApi.getCommand(c.id);
+      const full = res.data;
+      const duplicatedName = `${full.name} (Copy)`;
+      const duplicatedDescription = full.description || '';
+      const sorted = [...full.payloads].sort((a, b) => a.sequence - b.sequence);
+      const duplicatedFields: RxFieldForm[] = sorted.map(p => ({
+        name: p.name,
+        description: p.description || '',
+        type: p.type,
+        size: p.size != null ? String(p.size) : '1',
+        options: p.options.map((o): RxOptionForm => ({
+          name: o.name,
+          size: String(o.size),
+          bitMode: o.bits.length > 0,
+          bits: [...o.bits]
+            .sort((a, b) => a.start_bit - b.start_bit)
+            .map(b => ({ name: b.name })),
+        })),
+      }));
+      const fieldsToLoad = duplicatedFields.length > 0 ? duplicatedFields : [defaultField()];
+
+      setEditingCommandId(null);
+      setOpcode('');
+      setName(duplicatedName);
+      setDescription(duplicatedDescription);
+      setFields(fieldsToLoad);
+      setInitialSnapshot(snapshotOf({ opcode: '', name: duplicatedName, description: duplicatedDescription, fields: fieldsToLoad }));
       setView('form');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to load RX command details.'));
@@ -489,11 +527,14 @@ export const RxCommandPage: React.FC = () => {
                   <span className={cx('cmd-table-name')}>{c.name}</span>
                   <span className={cx('cmd-table-desc')}>{c.description}</span>
                   <span className={cx('cmd-row-actions')} onClick={e => e.stopPropagation()}>
+                    <button className={cx('btn-ghost-icon')} onClick={() => handleDuplicateCommand(c)} title="Duplicate command" aria-label={`Duplicate ${c.name}`}>
+                      <Copy size={18} />
+                    </button>
                     <button className={cx('btn-ghost-icon')} onClick={() => handleEditCommand(c)} title="Edit command" aria-label={`Edit ${c.name}`}>
-                      <Edit2 size={16} />
+                      <Edit2 size={18} />
                     </button>
                     <button className={cx('btn-ghost-icon', 'btn-ghost-delete')} onClick={() => setPendingDeleteId(c.id)} title="Delete command" aria-label={`Delete ${c.name}`}>
-                      <Trash2 size={16} />
+                      <Trash2 size={18} />
                     </button>
                   </span>
                 </div>

@@ -3,7 +3,7 @@ import { toast } from 'react-toastify';
 import { commandApi } from '../api/commandApi';
 import { useCommands } from '../hooks/useCommands';
 import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
-import { Save, Plus, Code, Edit2, Search, Trash2, ArrowLeft, List, X } from 'lucide-react';
+import { Save, Plus, Code, Edit2, Search, Trash2, ArrowLeft, List, X, Copy } from 'lucide-react';
 import { TxCommand, TxPayload, TxPayloadOption } from '../types';
 import { PayloadFieldCard, FieldForm } from '../components/configure/PayloadFieldCard';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
@@ -140,6 +140,38 @@ export const TxCommandPage: React.FC = () => {
       setDescription(loadedDescription);
       setFields(loadedFields);
       setInitialSnapshot(snapshotOf({ opcode: loadedOpcode, name: full.name, description: loadedDescription, fields: loadedFields }));
+      setView('form');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to load command details.'));
+    }
+  };
+
+  /** Opens the New Command form pre-filled from `c`, opcode left blank —
+   * each opcode must be unique, so the user picks a free one rather than
+   * risking an auto-picked one colliding. */
+  const handleDuplicateCommand = async (c: TxCommand) => {
+    try {
+      const res = await commandApi.getCommand(c.id);
+      const full = res.data;
+      const duplicatedName = `${full.name} (Copy)`;
+      const duplicatedDescription = full.description || '';
+      const sorted = [...full.payloads].sort((a, b) => a.sequence - b.sequence);
+      const duplicatedFields: FieldForm[] = sorted.map(p => ({
+        name: p.name,
+        size: String(p.size),
+        description: p.description || '',
+        type: p.type,
+        value: p.value || '',
+        options: p.options.map(o => ({ name: o.name, value: o.value })),
+      }));
+      const fieldsToLoad = duplicatedFields.length > 0 ? duplicatedFields : [defaultField()];
+
+      setEditingCommandId(null);
+      setOpcode('');
+      setName(duplicatedName);
+      setDescription(duplicatedDescription);
+      setFields(fieldsToLoad);
+      setInitialSnapshot(snapshotOf({ opcode: '', name: duplicatedName, description: duplicatedDescription, fields: fieldsToLoad }));
       setView('form');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to load command details.'));
@@ -426,11 +458,14 @@ export const TxCommandPage: React.FC = () => {
                   <span className={cx('cmd-table-name')}>{c.name}</span>
                   <span className={cx('cmd-table-desc')}>{c.description}</span>
                   <span className={cx('cmd-row-actions')} onClick={e => e.stopPropagation()}>
+                    <button className={cx('btn-ghost-icon')} onClick={() => handleDuplicateCommand(c)} title="Duplicate command" aria-label={`Duplicate ${c.name}`}>
+                      <Copy size={18} />
+                    </button>
                     <button className={cx('btn-ghost-icon')} onClick={() => handleEditCommand(c)} title="Edit command" aria-label={`Edit ${c.name}`}>
-                      <Edit2 size={16} />
+                      <Edit2 size={18} />
                     </button>
                     <button className={cx('btn-ghost-icon', 'btn-ghost-delete')} onClick={() => setPendingDeleteId(c.id)} title="Delete command" aria-label={`Delete ${c.name}`}>
-                      <Trash2 size={16} />
+                      <Trash2 size={18} />
                     </button>
                   </span>
                 </div>
