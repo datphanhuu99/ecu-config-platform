@@ -317,16 +317,6 @@ export const TxCommandPage: React.FC = () => {
     }
   };
 
-  const handleRowKeyDown = (e: React.KeyboardEvent, index: number) => {
-    // Chỉ xử lý khi phím bấm ngay trên chính dòng (tabIndex=0) — không phải
-    // bubble lên từ nút Edit/Delete bên trong, nơi Space đã có nghĩa khác.
-    if (e.target !== e.currentTarget) return;
-    if (e.key === ' ') {
-      e.preventDefault();
-      selection.handleRowClick(filteredIds, index, e.shiftKey);
-    }
-  };
-
   if (view === 'form') {
     return (
       <div className={cx('page-stack')}>
@@ -536,13 +526,19 @@ export const TxCommandPage: React.FC = () => {
               return (
                 <div
                   key={c.id}
-                  tabIndex={0}
                   aria-selected={isSelected}
                   className={cx('cmd-table-row', { selected: isSelected })}
-                  onClick={e => selection.handleRowClick(filteredIds, index, e.shiftKey)}
-                  onKeyDown={e => handleRowKeyDown(e, index)}
                 >
-                  <span className={cx('cmd-table-checkbox-cell')} onClick={e => e.stopPropagation()}>
+                  <span
+                    className={cx('cmd-table-checkbox-cell')}
+                    onClick={e => {
+                      e.stopPropagation();
+                      if (e.shiftKey) {
+                        e.preventDefault();
+                        selection.handleRowClick(filteredIds, index, true);
+                      }
+                    }}
+                  >
                     <Checkbox
                       checked={isSelected}
                       onChange={() => selection.toggle(c.id)}

@@ -428,7 +428,6 @@
   position: relative;
   min-height: 52px;
   border-bottom: 1px solid var(--hairline);
-  cursor: pointer;
   background: var(--canvas);
 }
 
@@ -445,11 +444,6 @@
 .cmd-table-row.selected {
   background: var(--surface-soft);
   box-shadow: inset 2px 0 0 0 var(--ink);
-}
-
-.cmd-table-row:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
 
 .cmd-table-checkbox-cell {
@@ -480,6 +474,7 @@
 }
 
 .cmd-table-name {
+  font-size: 0.85rem;
   font-weight: 500;
   color: var(--ink);
   min-width: 0;
