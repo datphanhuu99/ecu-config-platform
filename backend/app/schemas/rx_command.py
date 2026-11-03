@@ -1,8 +1,9 @@
 from typing import List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from uuid import UUID
 
 from app.models.rx_command import RxPayloadType
+from app.utils.tags import normalize_tags
 
 
 # ==========================================
@@ -70,7 +71,13 @@ class RxCommandCreate(BaseModel):
     opcode: int = Field(..., ge=0, le=255, description="Opcode byte (0-255 / 0x00-0xFF)")
     name: str
     description: Optional[str] = None
+    tags: Optional[str] = Field(default=None, description="Comma-separated tags, e.g. 'work,hard'")
     payloads: List[RxPayloadCreate] = []
+
+    @field_validator("tags")
+    @classmethod
+    def normalize_tags(cls, value: Optional[str]) -> Optional[str]:
+        return normalize_tags(value)
 
 
 class RxCommandListItem(BaseModel):
@@ -78,6 +85,7 @@ class RxCommandListItem(BaseModel):
     opcode: int
     name: str
     description: Optional[str] = None
+    tags: Optional[str] = None
 
 
 class RxCommandRead(BaseModel):
@@ -85,4 +93,5 @@ class RxCommandRead(BaseModel):
     opcode: int
     name: str
     description: Optional[str] = None
+    tags: Optional[str] = None
     payloads: List[RxPayloadRead] = []

@@ -163,6 +163,21 @@ def test_rx_command_crud_api_lifecycle(client_with_db):
     assert matched_after is None
 
 
+def test_create_normalizes_tags(client_with_db):
+    created = client_with_db.post(
+        "/api/v1/rx-commands/",
+        json={
+            "opcode": 1,
+            "name": "Rx1",
+            "tags": " Home, Normal ,home,",
+            "payloads": [{"name": "status", "type": "INPUT", "size": 1, "options": []}],
+        },
+    )
+
+    assert created.status_code == 201
+    assert created.json()["tags"] == "home,normal"
+
+
 def _create_rx(client, opcode):
     res = client.post(
         "/api/v1/rx-commands/",

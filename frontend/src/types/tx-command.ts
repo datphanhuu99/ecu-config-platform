@@ -22,6 +22,7 @@ export interface TxCommand {
   opcode: number; // Opcode byte (0-255, user-assigned)
   name: string;
   description?: string | null;
+  tags?: string | null; // comma-separated, e.g. "work,hard"
 }
 
 export interface TxCommandWithPayloads extends TxCommand {
@@ -32,5 +33,6 @@ export interface TxCommandCreatePayload {
   opcode: number;
   name: string;
   description?: string | null;
+  tags?: string | null;
   payloads: TxPayload[];
 }

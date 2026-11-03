@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { toast } from 'react-toastify';
 import { commandApi } from '../api/commandApi';
 import { useCommands } from '../hooks/useCommands';
@@ -10,6 +10,8 @@ import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { Checkbox } from '../components/common/Checkbox';
 import { HexDecTriggerButton } from '../components/common/HexDecTriggerButton';
 import { useMultiSelect } from '../hooks/useMultiSelect';
+import { useTags } from '../hooks/useTags';
+import { TagInput } from '../components/common/TagInput';
 import { getErrorMessage } from '../utils/errorUtils';
 import { toHexString } from '../utils/hexUtils';
 import { firstIssueMessage, txCommandFormSchema } from '../validations/txCommand';
@@ -23,17 +25,21 @@ const defaultField = (): FieldForm => ({ name: '', size: '1', description: '', t
 
 type View = 'list' | 'form';
 
-const snapshotOf = (data: { opcode: string; name: string; description: string; fields: FieldForm[] }) =>
+const snapshotOf = (data: { opcode: string; name: string; description: string; tags: string; fields: FieldForm[] }) =>
   JSON.stringify(data);
 
 export const TxCommandPage: React.FC = () => {
   const { commands, fetchCommands } = useCommands();
+  const { tags: knownTags, fetchTags } = useTags();
   const [view, setView] = useState<View>('list');
   const [editingCommandId, setEditingCommandId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [tagFilter, setTagFilter] = useState<Set<string>>(() => new Set());
+  const [tagSearchQuery, setTagSearchQuery] = useState('');
   const [opcode, setOpcode] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [tags, setTags] = useState('');
   const descriptionRef = useAutoResizeTextarea(description);
   const [fields, setFields] = useState<FieldForm[]>([defaultField()]);
   const [draggedFieldIndex, setDraggedFieldIndex] = useState<number | null>(null);
@@ -48,21 +54,23 @@ export const TxCommandPage: React.FC = () => {
 
   useEffect(() => {
     fetchCommands();
-  }, [fetchCommands]);
+    fetchTags();
+  }, [fetchCommands, fetchTags]);
 
   const resetForm = () => {
     setEditingCommandId(null);
     setOpcode('');
     setName('');
     setDescription('');
+    setTags('');
     setFields([defaultField()]);
   };
 
-  const isDirty = () => snapshotOf({ opcode, name, description, fields }) !== initialSnapshot;
+  const isDirty = () => snapshotOf({ opcode, name, description, tags, fields }) !== initialSnapshot;
 
   const handleAddNew = () => {
     resetForm();
-    setInitialSnapshot(snapshotOf({ opcode: '', name: '', description: '', fields: [defaultField()] }));
+    setInitialSnapshot(snapshotOf({ opcode: '', name: '', description: '', tags: '', fields: [defaultField()] }));
     setView('form');
   };
 
@@ -103,13 +111,14 @@ export const TxCommandPage: React.FC = () => {
     try {
       const parsedOpcode = parseInt(cleanOpcode, 10);
       if (editingCommandId !== null) {
-        await commandApi.updateCommand(editingCommandId, { opcode: parsedOpcode, name, description: description || null, payloads });
+        await commandApi.updateCommand(editingCommandId, { opcode: parsedOpcode, name, description: description || null, tags: tags || null, payloads });
         toast.success('Command updated successfully!');
       } else {
-        await commandApi.createCommand({ opcode: parsedOpcode, name, description: description || null, payloads });
+        await commandApi.createCommand({ opcode: parsedOpcode, name, description: description || null, tags: tags || null, payloads });
         toast.success('Command saved successfully!');
       }
       fetchCommands();
+      fetchTags();
       resetForm();
       setView('list');
     } catch (err) {
@@ -123,6 +132,7 @@ export const TxCommandPage: React.FC = () => {
       const full = res.data;
       const loadedOpcode = String(full.opcode);
       const loadedDescription = full.description || '';
+      const loadedTags = full.tags || '';
       const sorted = [...full.payloads].sort((a, b) => a.sequence - b.sequence);
       const loadedFields = sorted.map((p): FieldForm => ({
         id: p.id,
@@ -138,8 +148,9 @@ export const TxCommandPage: React.FC = () => {
       setOpcode(loadedOpcode);
       setName(full.name);
       setDescription(loadedDescription);
+      setTags(loadedTags);
       setFields(loadedFields);
-      setInitialSnapshot(snapshotOf({ opcode: loadedOpcode, name: full.name, description: loadedDescription, fields: loadedFields }));
+      setInitialSnapshot(snapshotOf({ opcode: loadedOpcode, name: full.name, description: loadedDescription, tags: loadedTags, fields: loadedFields }));
       setView('form');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to load command details.'));
@@ -155,6 +166,7 @@ export const TxCommandPage: React.FC = () => {
       const full = res.data;
       const duplicatedName = `${full.name} (Copy)`;
       const duplicatedDescription = full.description || '';
+      const duplicatedTags = full.tags || '';
       const sorted = [...full.payloads].sort((a, b) => a.sequence - b.sequence);
       const duplicatedFields: FieldForm[] = sorted.map(p => ({
         name: p.name,
@@ -170,8 +182,9 @@ export const TxCommandPage: React.FC = () => {
       setOpcode('');
       setName(duplicatedName);
       setDescription(duplicatedDescription);
+      setTags(duplicatedTags);
       setFields(fieldsToLoad);
-      setInitialSnapshot(snapshotOf({ opcode: '', name: duplicatedName, description: duplicatedDescription, fields: fieldsToLoad }));
+      setInitialSnapshot(snapshotOf({ opcode: '', name: duplicatedName, description: duplicatedDescription, tags: duplicatedTags, fields: fieldsToLoad }));
       setView('form');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to load command details.'));
@@ -256,11 +269,38 @@ export const TxCommandPage: React.FC = () => {
     }
   };
 
-  const filteredCommands = commands.filter(c =>
-    c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    c.opcode.toString().includes(searchQuery.toLowerCase()) ||
-    toHexString(c.opcode, 2).toLowerCase().includes(searchQuery.toLowerCase().replace(/^0x/, ''))
-  );
+  const toggleTagFilter = (tag: string) => {
+    setTagFilter(prev => {
+      const next = new Set(prev);
+      if (next.has(tag)) next.delete(tag);
+      else next.add(tag);
+      return next;
+    });
+  };
+
+  const topTags = useMemo(() => {
+    const counts = new Map<string, number>();
+    commands.forEach(c => {
+      (c.tags ? c.tags.split(',').filter(Boolean) : []).forEach(t => {
+        counts.set(t, (counts.get(t) || 0) + 1);
+      });
+    });
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([tag]) => tag);
+  }, [commands]);
+
+  const tagSearchResults = tagSearchQuery.trim()
+    ? knownTags.filter(t => t.includes(tagSearchQuery.trim().toLowerCase()) && !tagFilter.has(t))
+    : [];
+
+  const filteredCommands = commands.filter(c => {
+    const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      c.opcode.toString().includes(searchQuery.toLowerCase()) ||
+      toHexString(c.opcode, 2).toLowerCase().includes(searchQuery.toLowerCase().replace(/^0x/, ''));
+    if (!matchesSearch) return false;
+    if (tagFilter.size === 0) return true;
+    const cmdTags = c.tags ? c.tags.split(',') : [];
+    return cmdTags.some(t => tagFilter.has(t));
+  });
   const filteredIds = filteredCommands.map(c => c.id);
   const headerSelectionState = selection.selectionState(filteredIds);
   const selectedCommands = commands.filter(c => selection.selected.has(c.id));
@@ -340,6 +380,11 @@ export const TxCommandPage: React.FC = () => {
             />
           </div>
 
+          <div className={cx('form-group')}>
+            <label>Tags (Optional)</label>
+            <TagInput value={tags} onChange={setTags} suggestions={knownTags} placeholder="Type or pick a tag..." />
+          </div>
+
           <label className={cx('payload-label')}>Payload Fields</label>
           <div className={cx('payload-container')}>
             {fields.map((f, i) => (
@@ -415,6 +460,56 @@ export const TxCommandPage: React.FC = () => {
             </div>
           )}
         </div>
+
+        {knownTags.length > 0 && (
+          <div className={cx('tag-filter-bar')}>
+            <span className={cx('tag-filter-label')}>Filter by tag:</span>
+            {topTags.map(tag => (
+              <button
+                key={tag}
+                type="button"
+                className={cx('tag-filter-chip', { active: tagFilter.has(tag) })}
+                onClick={() => toggleTagFilter(tag)}
+              >
+                {tag}
+              </button>
+            ))}
+            {[...tagFilter].filter(tag => !topTags.includes(tag)).map(tag => (
+              <button key={tag} type="button" className={cx('tag-filter-chip', 'active')} onClick={() => toggleTagFilter(tag)}>
+                {tag}
+              </button>
+            ))}
+            <div className={cx('tag-filter-search')}>
+              <input
+                type="text"
+                className={cx('tag-filter-search-input')}
+                placeholder="Search tag..."
+                value={tagSearchQuery}
+                onChange={e => setTagSearchQuery(e.target.value)}
+              />
+              {tagSearchResults.length > 0 && (
+                <ul className={cx('tag-filter-search-results')}>
+                  {tagSearchResults.map(tag => (
+                    <li key={tag}>
+                      <button type="button" onClick={() => { toggleTagFilter(tag); setTagSearchQuery(''); }}>
+                        {tag}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {tagFilter.size > 0 && (
+              <button
+                type="button"
+                className={cx('tag-filter-clear')}
+                onClick={() => { setTagFilter(new Set()); setTagSearchQuery(''); }}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        )}
 
         <div
           className={cx('cmd-table', { 'has-selection': selection.selected.size > 0 })}
