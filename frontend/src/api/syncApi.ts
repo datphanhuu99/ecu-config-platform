@@ -1,5 +1,5 @@
 import { httpClient } from './httpClient';
-import { ImportResponse } from '../types';
+import { ImportPreviewResponse, ImportResponse } from '../types';
 
 const API_BASE_V1 = '/api/v1';
 
@@ -16,13 +16,22 @@ export const syncApi = {
     });
   },
 
-  /**
-   * A command id already in the DB gets replaced in place rather than blocking the import.
-   * The response lists every command written, so the caller can turn it into a log file.
-   */
-  importCommands: (file: File) => {
+  /** Dry-run a package: reports new vs. conflicting ids, writes nothing. */
+  checkImport: (file: File) => {
     const formData = new FormData();
     formData.append('file', file);
+    return httpClient.post<ImportPreviewResponse>(`${API_BASE_V1}/sync/import/check`, formData);
+  },
+
+  /**
+   * A command id already in the DB gets replaced in place unless its id is in
+   * `skipIds` (a conflict the user declined to overwrite in the pre-import check).
+   * The response lists every command written, so the caller can turn it into a log file.
+   */
+  importCommands: (file: File, skipIds: string[] = []) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    skipIds.forEach(id => formData.append('skip_ids', id));
     return httpClient.post<ImportResponse>(`${API_BASE_V1}/sync/import`, formData);
   },
 };

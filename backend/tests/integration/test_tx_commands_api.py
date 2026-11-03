@@ -78,6 +78,16 @@ def _create_tx(client, opcode):
     return res.json()["id"]
 
 
+def test_create_normalizes_tags(client_with_db):
+    created = client_with_db.post(
+        "/api/v1/tx-commands/",
+        json={"opcode": 1, "name": "Ping", "tags": " Work, Hard ,work,", "payloads": []},
+    )
+
+    assert created.status_code == 201
+    assert created.json()["tags"] == "work,hard"
+
+
 def test_bulk_delete_removes_all_given_commands(client_with_db):
     ids = [_create_tx(client_with_db, op) for op in (1, 2, 3)]
 

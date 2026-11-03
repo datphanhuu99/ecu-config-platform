@@ -445,6 +445,158 @@ def test_export_unknown_id_returns_404(client_with_db, param):
     assert unknown in res.json()["detail"]
 
 
+def test_check_import_reports_new_command_as_create(client_with_db):
+    new_id = "55555555-5555-5555-5555-555555555555"
+    tx_commands = [{"id": new_id, "opcode": 0x60, "name": "BrandNewTx", "payloads": []}]
+
+    res = client_with_db.post(
+        "/api/v1/sync/import/check",
+        files={"file": ("payload.zip", _make_import_zip_bytes(tx_commands=tx_commands), "application/zip")},
+    )
+
+    assert res.status_code == 200, res.text
+    assert res.json()["entries"] == [
+        {
+            "kind": "TX",
+            "action": "create",
+            "id": new_id,
+            "opcode": 0x60,
+            "name": "BrandNewTx",
+            "existing_name": None,
+            "existing_opcode": None,
+            "field_changes": [],
+            "payload_changes": [],
+        }
+    ]
+    # Preview must not write anything.
+    assert client_with_db.get("/api/v1/tx-commands/").json() == []
+
+
+def test_check_import_reports_existing_id_as_conflict_with_current_values(client_with_db):
+    existing = client_with_db.post(
+        "/api/v1/tx-commands/",
+        json={"opcode": 0x10, "name": "ExistingTx", "payloads": []},
+    )
+    existing_id = existing.json()["id"]
+
+    import_payload = {"id": existing_id, "opcode": 0x11, "name": "IncomingTx", "payloads": []}
+
+    res = client_with_db.post(
+        "/api/v1/sync/import/check",
+        files={"file": ("payload.zip", _make_import_zip_bytes(tx_commands=[import_payload]), "application/zip")},
+    )
+
+    assert res.status_code == 200, res.text
+    assert res.json()["entries"] == [
+        {
+            "kind": "TX",
+            "action": "conflict",
+            "id": existing_id,
+            "opcode": 0x11,
+            "name": "IncomingTx",
+            "existing_name": "ExistingTx",
+            "existing_opcode": 0x10,
+            "field_changes": [
+                {"field": "opcode", "old": 0x10, "new": 0x11},
+                {"field": "name", "old": "ExistingTx", "new": "IncomingTx"},
+            ],
+            "payload_changes": [],
+        }
+    ]
+    # Still a dry run: the existing command must be untouched.
+    assert client_with_db.get(f"/api/v1/tx-commands/{existing_id}").json()["name"] == "ExistingTx"
+
+
+def test_check_import_diffs_payload_level_changes(client_with_db):
+    """
+    Modified/added/removed payloads must each be reported, matched by id so a
+    payload carried over from the original export diffs cleanly against the DB.
+    """
+    existing = client_with_db.post(
+        "/api/v1/tx-commands/",
+        json={
+            "opcode": 0x10,
+            "name": "ExistingTx",
+            "payloads": [
+                {"name": "rpm", "size": 1, "type": "INPUT", "value": "10"},
+                {"name": "mode", "size": 1, "type": "INPUT", "value": "0"},
+            ],
+        },
+    )
+    existing_cmd = client_with_db.get(f"/api/v1/tx-commands/{existing.json()['id']}").json()
+    existing_id = existing_cmd["id"]
+    rpm_id = existing_cmd["payloads"][0]["id"]
+    # "mode" payload (index 1) is intentionally left out of the import package below.
+
+    import_payload = {
+        "id": existing_id,
+        "opcode": 0x10,
+        "name": "ExistingTx",
+        "payloads": [
+            {"id": rpm_id, "name": "rpm", "size": 2, "type": "INPUT", "value": "20"},
+            {"name": "new_field", "size": 1, "type": "INPUT", "value": "1"},
+        ],
+    }
+
+    res = client_with_db.post(
+        "/api/v1/sync/import/check",
+        files={"file": ("payload.zip", _make_import_zip_bytes(tx_commands=[import_payload]), "application/zip")},
+    )
+
+    assert res.status_code == 200, res.text
+    entry = res.json()["entries"][0]
+    assert entry["action"] == "conflict"
+    assert entry["field_changes"] == []
+
+    changes_by_status = {c["status"]: c for c in entry["payload_changes"]}
+    assert changes_by_status.keys() == {"modified", "added", "removed"}
+
+    modified = changes_by_status["modified"]
+    assert modified["name"] == "rpm"
+    assert modified["existing_name"] is None
+    assert {"field": "size", "old": 1, "new": 2} in modified["fields"]
+    assert {"field": "value", "old": "10", "new": "20"} in modified["fields"]
+
+    assert changes_by_status["added"]["name"] == "new_field"
+    assert changes_by_status["removed"]["name"] == "mode"
+
+
+def test_check_import_rejects_invalid_package_same_as_import(client_with_db):
+    res = client_with_db.post(
+        "/api/v1/sync/import/check",
+        files={"file": ("payload.zip", b"not a zip", "application/zip")},
+    )
+    assert res.status_code == 400
+    assert "invalid zip" in res.json()["detail"].lower()
+
+
+def test_import_with_skip_ids_leaves_conflict_untouched(client_with_db):
+    existing = client_with_db.post(
+        "/api/v1/tx-commands/",
+        json={"opcode": 0x10, "name": "ExistingTx", "payloads": []},
+    )
+    existing_id = existing.json()["id"]
+    kept_new_id = "66666666-6666-6666-6666-666666666666"
+
+    commands = [
+        {"id": existing_id, "opcode": 0x11, "name": "IncomingTx", "payloads": []},
+        {"id": kept_new_id, "opcode": 0x12, "name": "BrandNewTx", "payloads": []},
+    ]
+
+    res = client_with_db.post(
+        "/api/v1/sync/import",
+        data={"skip_ids": [existing_id]},
+        files={"file": ("payload.zip", _make_import_zip_bytes(tx_commands=commands), "application/zip")},
+    )
+
+    assert res.status_code == 200, res.text
+    # Skipped conflict: not in the written-entries log, DB value unchanged.
+    names = {e["name"] for e in res.json()["entries"]}
+    assert names == {"BrandNewTx"}
+    assert client_with_db.get(f"/api/v1/tx-commands/{existing_id}").json()["name"] == "ExistingTx"
+    assert client_with_db.get(f"/api/v1/tx-commands/{kept_new_id}").json()["name"] == "BrandNewTx"
+
+
 def test_export_with_ids_queries_by_ids_instead_of_loading_all(client_with_db, monkeypatch):
     from app.repositories import RxCmdRepo, TxCmdRepo
 

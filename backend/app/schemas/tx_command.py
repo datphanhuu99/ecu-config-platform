@@ -1,7 +1,8 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
 from uuid import UUID
 from app.models.tx_command import TxPayloadType
+from app.utils.tags import normalize_tags
 
 
 # ==========================================
@@ -55,6 +56,12 @@ class TxCommandCreate(BaseModel):
     opcode: int = Field(..., ge=0, le=255, description="Opcode byte (0-255 / 0x00-0xFF)")
     name: str
     description: Optional[str] = None
+    tags: Optional[str] = Field(default=None, description="Comma-separated tags, e.g. 'work,hard'")
+
+    @field_validator("tags")
+    @classmethod
+    def normalize_tags(cls, value: Optional[str]) -> Optional[str]:
+        return normalize_tags(value)
 
 
 class TxCommandCreateWithPayloads(TxCommandCreate):
@@ -66,6 +73,7 @@ class TxCommandRead(BaseModel):
     opcode: int
     name: str
     description: Optional[str] = None
+    tags: Optional[str] = None
 
 
 class TxCommandReadWithPayloads(TxCommandRead):

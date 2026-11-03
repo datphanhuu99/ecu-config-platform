@@ -45,7 +45,8 @@
   border-color: var(--ink);
 }
 
-.checkbox input:checked + .checkbox-box {
+.checkbox input:checked + .checkbox-box,
+.checkbox-box.indeterminate {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--on-primary);

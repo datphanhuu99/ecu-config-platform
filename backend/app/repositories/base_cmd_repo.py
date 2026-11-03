@@ -25,6 +25,12 @@ class BaseCmdRepo(Generic[ModelT]):
         return db.exec(statement).all()
 
     @classmethod
+    def get_raw_tags(cls, db: Session) -> List[str]:
+        """Every non-empty `tags` value on this model, for the shared tag-suggestion pool."""
+        statement = select(cls.model.tags).where(cls.model.tags.is_not(None))
+        return [t for t in db.exec(statement).all() if t]
+
+    @classmethod
     def add_commands(cls, db: Session, commands: List[ModelT]) -> None:
         """Stage commands (with their nested tree) without committing."""
         db.add_all(commands)

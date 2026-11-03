@@ -6,7 +6,9 @@ import { useRxCommands } from '../hooks/useRxCommands';
 import { syncApi } from '../api/syncApi';
 import { getErrorMessage } from '../utils/errorUtils';
 import { CommandChecklist } from '../components/sync/CommandChecklist';
+import { ImportConflictList } from '../components/sync/ImportConflictList';
 import { buildImportLogText, importLogFileName } from '../utils/importLog';
+import { ImportPreviewResponse } from '../types';
 import classNames from 'classnames/bind';
 import styles from '../assets/styles/ImportExportPage.module.scss';
 
@@ -35,6 +37,9 @@ export const ImportExportPage: React.FC = () => {
   const [file, setFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [isChecking, setIsChecking] = useState(false);
+  const [preview, setPreview] = useState<ImportPreviewResponse | null>(null);
+  const [overwriteIds, setOverwriteIds] = useState<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -62,17 +67,32 @@ export const ImportExportPage: React.FC = () => {
     }
   };
 
-  const pickFile = (picked: File | undefined) => {
+  const pickFile = async (picked: File | undefined) => {
     if (!picked) return;
     if (!picked.name.toLowerCase().endsWith('.zip')) {
       toast.error('Only .zip files are allowed.');
       return;
     }
     setFile(picked);
+    setPreview(null);
+    // Overwriting is destructive, so nothing is pre-accepted; the user opts in per conflict.
+    setOverwriteIds(new Set());
+    setIsChecking(true);
+    try {
+      const res = await syncApi.checkImport(picked);
+      setPreview(res.data);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not validate the package.'));
+      clearFile();
+    } finally {
+      setIsChecking(false);
+    }
   };
 
   const clearFile = () => {
     setFile(null);
+    setPreview(null);
+    setOverwriteIds(new Set());
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -82,11 +102,15 @@ export const ImportExportPage: React.FC = () => {
     pickFile(e.dataTransfer.files[0]);
   };
 
+  const conflicts = preview?.entries.filter(e => e.action === 'conflict') ?? [];
+  const createCount = preview ? preview.entries.length - conflicts.length : 0;
+
   const handleImport = async () => {
-    if (!file) return;
+    if (!file || !preview) return;
+    const skipIds = conflicts.filter(c => !overwriteIds.has(c.id)).map(c => c.id);
     setIsImporting(true);
     try {
-      const res = await syncApi.importCommands(file);
+      const res = await syncApi.importCommands(file, skipIds);
       toast.success(res.data.message);
       // One log file per import, naming what got created vs. overwritten.
       downloadBlob(
@@ -106,6 +130,79 @@ export const ImportExportPage: React.FC = () => {
     <div className={cx('sync-page')}>
       <section className={cx('card')}>
         <div className={cx('card-header-row', 'spread')}>
+          <h2 className={cx('card-title')}><Upload size={20} /> Import</h2>
+          {file && (
+            <button
+              className={cx('btn', 'btn-primary')}
+              onClick={handleImport}
+              disabled={isImporting || isChecking || !preview}
+            >
+              <Upload size={16} /> {isImporting ? 'Importing…' : 'Import'}
+            </button>
+          )}
+        </div>
+
+        <div
+          className={cx('dropzone', { dragging: isDragging })}
+          onClick={() => fileInputRef.current?.click()}
+          onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={handleDrop}
+          role="button"
+          tabIndex={0}
+          onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click(); }}
+        >
+          {file && (
+            <button
+              type="button"
+              className={cx('btn', 'btn-secondary', 'btn-icon', 'dropzone-remove')}
+              onClick={e => { e.stopPropagation(); clearFile(); }}
+              title="Remove file"
+              disabled={isImporting}
+            >
+              <X size={16} />
+            </button>
+          )}
+          <FileArchive size={28} />
+          {file ? (
+            <>
+              <span className={cx('file-name')}>{file.name}</span>
+              <span className={cx('muted-text')}>{formatSize(file.size)}</span>
+            </>
+          ) : (
+            <span>Drop an exported <b>.zip</b> here, or click to browse</span>
+          )}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".zip,application/zip"
+            className={cx('dropzone-input')}
+            onChange={e => pickFile(e.target.files?.[0])}
+          />
+        </div>
+
+        {file && (
+          <>
+            {isChecking && <p className={cx('muted-text', 'sync-hint')}>Checking for conflicts…</p>}
+            {preview && (
+              <ImportConflictList
+                conflicts={conflicts}
+                createCount={createCount}
+                overwriteIds={overwriteIds}
+                onChange={setOverwriteIds}
+              />
+            )}
+          </>
+        )}
+
+        <p className={cx('sync-warning')}>
+          <AlertTriangle size={16} />
+          Any command in the package whose id already exists will have its data replaced in place. This cannot be undone.
+        </p>
+      </section>
+
+      <section className={cx('card')}>
+        <div className={cx('card-header-row', 'spread')}>
           <h2 className={cx('card-title')}><Download size={20} /> Export</h2>
           <button
             className={cx('btn', 'btn-primary')}
@@ -123,50 +220,6 @@ export const ImportExportPage: React.FC = () => {
 
         <p className={cx('muted-text', 'sync-hint')}>
           Selected: {selectedTx.size} TX · {selectedRx.size} RX
-        </p>
-      </section>
-
-      <section className={cx('card')}>
-        <h2 className={cx('card-title')}><Upload size={20} /> Import</h2>
-
-        <div
-          className={cx('dropzone', { dragging: isDragging })}
-          onClick={() => fileInputRef.current?.click()}
-          onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={handleDrop}
-          role="button"
-          tabIndex={0}
-          onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click(); }}
-        >
-          <FileArchive size={28} />
-          <span>Drop an exported <b>.zip</b> here, or click to browse</span>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".zip,application/zip"
-            className={cx('dropzone-input')}
-            onChange={e => pickFile(e.target.files?.[0])}
-          />
-        </div>
-
-        {file && (
-          <div className={cx('file-row')}>
-            <FileArchive size={18} />
-            <span className={cx('file-name')}>{file.name}</span>
-            <span className={cx('muted-text')}>{formatSize(file.size)}</span>
-            <button className={cx('btn', 'btn-secondary', 'btn-icon')} onClick={clearFile} title="Remove file" disabled={isImporting}>
-              <X size={16} />
-            </button>
-            <button className={cx('btn', 'btn-primary')} onClick={handleImport} disabled={isImporting}>
-              <Upload size={16} /> {isImporting ? 'Importing…' : 'Import'}
-            </button>
-          </div>
-        )}
-
-        <p className={cx('sync-warning')}>
-          <AlertTriangle size={16} />
-          Any command in the package whose id already exists will have its data replaced in place. This cannot be undone.
         </p>
       </section>
     </div>

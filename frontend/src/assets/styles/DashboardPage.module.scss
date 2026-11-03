@@ -184,47 +184,151 @@
   }
 }
 
-.watch-table-wrap {
+.watch-cards {
   min-height: 0;
   overflow: auto;
   border: 1px solid var(--hairline);
   border-radius: var(--rounded-lg);
+  padding: var(--space-sm);
 
   @include bp.unlocked {
     max-height: 60vh;
   }
 }
 
-.watch-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.85rem;
-
-  th,
-  td {
-    padding: 0.5rem var(--space-sm);
-    text-align: left;
-    border-bottom: 1px solid var(--hairline);
-    white-space: nowrap;
-  }
-
-  th {
-    /* Header đứng yên khi danh sách payload dài phải cuộn. */
-    position: sticky;
-    top: 0;
-    background: var(--surface-soft);
-    color: var(--body);
-    font-weight: 500;
-  }
-
-  tbody tr:hover {
-    background: var(--surface-soft);
-  }
+.watch-card {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--rounded-md);
+  background: var(--canvas);
 }
 
-.watch-command {
-  color: var(--ink);
+.watch-card + .watch-card {
+  margin-top: 0.5rem;
+}
+
+.watch-card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.watch-card-header.clickable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.watch-card-title {
+  flex: 1;
   font-weight: 500;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.watch-card-summary {
+  flex-shrink: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.watch-card-chevron {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform 0.2s ease;
+}
+
+.watch-card-chevron.collapsed {
+  transform: rotate(-90deg);
+}
+
+.watch-card-body {
+  max-height: 2000px;
+  overflow: hidden;
+  margin-top: 0.6rem;
+  transition: max-height 0.3s ease, opacity 0.2s ease, margin-top 0.2s ease;
+  opacity: 1;
+}
+
+.watch-card-body.collapsed {
+  max-height: 0;
+  margin-top: 0;
+  opacity: 0;
+}
+
+.watch-field-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 0.3rem 0;
+  font-size: 0.85rem;
+}
+
+.watch-field-label {
+  flex: 1;
+  color: var(--body);
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Section label for a SELECT payload/option, standing in for the shared
+   prefix its children would otherwise each repeat (e.g. "engine_flags" once
+   instead of "engine_flags.FLAGS." on every bit row). */
+.watch-field-group-label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.3rem 0 0.15rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+/* "Payload" / "Option" tag riding along the group label, so the reader
+   doesn't have to infer the tier from indentation alone. */
+.watch-field-group-kind {
+  flex-shrink: 0;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--rounded-sm);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+/* Only top-level payloads get a divider; nested options/bits stay close to
+   their group label instead of each drawing its own line. */
+.watch-field-row.depth-0,
+.watch-field-group-label.depth-0 {
+  margin-top: 0.3rem;
+  padding-top: 0.3rem;
+  border-top: 1px solid var(--hairline);
+}
+
+.watch-card-body > :first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.watch-field-row.depth-1,
+.watch-field-group-label.depth-1 {
+  padding-left: 0.9rem;
+}
+
+/* Bit rows sit inside .watch-bit-panel instead of carrying their own
+   indent, so no depth-2 padding-left here. */
+
+/* Same dashed rule the RX config editor draws down the left of its "Bit
+   fields" panel — sets the bits apart from the option that owns them. */
+.watch-bit-panel {
+  margin: 0 0 0.3rem 0.9rem;
+  padding-left: 0.9rem;
+  border-left: 1px dashed var(--hairline);
 }
 
 .watch-value {

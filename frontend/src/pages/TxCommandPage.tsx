@@ -1,14 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { toast } from 'react-toastify';
 import { commandApi } from '../api/commandApi';
 import { useCommands } from '../hooks/useCommands';
 import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
-import { Save, Plus, Code, Edit2, Search, Trash2, ArrowLeft, List } from 'lucide-react';
+import { Save, Plus, Code, Edit2, Search, Trash2, ArrowLeft, List, X, Copy } from 'lucide-react';
 import { TxCommand, TxPayload, TxPayloadOption } from '../types';
 import { PayloadFieldCard, FieldForm } from '../components/configure/PayloadFieldCard';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { Checkbox } from '../components/common/Checkbox';
 import { HexDecTriggerButton } from '../components/common/HexDecTriggerButton';
-import { useSelection } from '../hooks/useSelection';
+import { useMultiSelect } from '../hooks/useMultiSelect';
+import { useTags } from '../hooks/useTags';
+import { TagInput } from '../components/common/TagInput';
 import { getErrorMessage } from '../utils/errorUtils';
 import { toHexString } from '../utils/hexUtils';
 import { firstIssueMessage, txCommandFormSchema } from '../validations/txCommand';
@@ -22,17 +25,21 @@ const defaultField = (): FieldForm => ({ name: '', size: '1', description: '', t
 
 type View = 'list' | 'form';
 
-const snapshotOf = (data: { opcode: string; name: string; description: string; fields: FieldForm[] }) =>
+const snapshotOf = (data: { opcode: string; name: string; description: string; tags: string; fields: FieldForm[] }) =>
   JSON.stringify(data);
 
 export const TxCommandPage: React.FC = () => {
   const { commands, fetchCommands } = useCommands();
+  const { tags: knownTags, fetchTags } = useTags();
   const [view, setView] = useState<View>('list');
   const [editingCommandId, setEditingCommandId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [tagFilter, setTagFilter] = useState<Set<string>>(() => new Set());
+  const [tagSearchQuery, setTagSearchQuery] = useState('');
   const [opcode, setOpcode] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [tags, setTags] = useState('');
   const descriptionRef = useAutoResizeTextarea(description);
   const [fields, setFields] = useState<FieldForm[]>([defaultField()]);
   const [draggedFieldIndex, setDraggedFieldIndex] = useState<number | null>(null);
@@ -41,27 +48,29 @@ export const TxCommandPage: React.FC = () => {
   const [confirmBackOpen, setConfirmBackOpen] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-  const selection = useSelection(commands.map(c => c.id));
+  const selection = useMultiSelect(commands, c => c.id);
 
   const cleanOpcode = normalizeOpcode(opcode);
 
   useEffect(() => {
     fetchCommands();
-  }, [fetchCommands]);
+    fetchTags();
+  }, [fetchCommands, fetchTags]);
 
   const resetForm = () => {
     setEditingCommandId(null);
     setOpcode('');
     setName('');
     setDescription('');
+    setTags('');
     setFields([defaultField()]);
   };
 
-  const isDirty = () => snapshotOf({ opcode, name, description, fields }) !== initialSnapshot;
+  const isDirty = () => snapshotOf({ opcode, name, description, tags, fields }) !== initialSnapshot;
 
   const handleAddNew = () => {
     resetForm();
-    setInitialSnapshot(snapshotOf({ opcode: '', name: '', description: '', fields: [defaultField()] }));
+    setInitialSnapshot(snapshotOf({ opcode: '', name: '', description: '', tags: '', fields: [defaultField()] }));
     setView('form');
   };
 
@@ -102,13 +111,14 @@ export const TxCommandPage: React.FC = () => {
     try {
       const parsedOpcode = parseInt(cleanOpcode, 10);
       if (editingCommandId !== null) {
-        await commandApi.updateCommand(editingCommandId, { opcode: parsedOpcode, name, description: description || null, payloads });
+        await commandApi.updateCommand(editingCommandId, { opcode: parsedOpcode, name, description: description || null, tags: tags || null, payloads });
         toast.success('Command updated successfully!');
       } else {
-        await commandApi.createCommand({ opcode: parsedOpcode, name, description: description || null, payloads });
+        await commandApi.createCommand({ opcode: parsedOpcode, name, description: description || null, tags: tags || null, payloads });
         toast.success('Command saved successfully!');
       }
       fetchCommands();
+      fetchTags();
       resetForm();
       setView('list');
     } catch (err) {
@@ -122,6 +132,7 @@ export const TxCommandPage: React.FC = () => {
       const full = res.data;
       const loadedOpcode = String(full.opcode);
       const loadedDescription = full.description || '';
+      const loadedTags = full.tags || '';
       const sorted = [...full.payloads].sort((a, b) => a.sequence - b.sequence);
       const loadedFields = sorted.map((p): FieldForm => ({
         id: p.id,
@@ -137,8 +148,43 @@ export const TxCommandPage: React.FC = () => {
       setOpcode(loadedOpcode);
       setName(full.name);
       setDescription(loadedDescription);
+      setTags(loadedTags);
       setFields(loadedFields);
-      setInitialSnapshot(snapshotOf({ opcode: loadedOpcode, name: full.name, description: loadedDescription, fields: loadedFields }));
+      setInitialSnapshot(snapshotOf({ opcode: loadedOpcode, name: full.name, description: loadedDescription, tags: loadedTags, fields: loadedFields }));
+      setView('form');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to load command details.'));
+    }
+  };
+
+  /** Opens the New Command form pre-filled from `c`, opcode left blank —
+   * each opcode must be unique, so the user picks a free one rather than
+   * risking an auto-picked one colliding. */
+  const handleDuplicateCommand = async (c: TxCommand) => {
+    try {
+      const res = await commandApi.getCommand(c.id);
+      const full = res.data;
+      const duplicatedName = `${full.name} (Copy)`;
+      const duplicatedDescription = full.description || '';
+      const duplicatedTags = full.tags || '';
+      const sorted = [...full.payloads].sort((a, b) => a.sequence - b.sequence);
+      const duplicatedFields: FieldForm[] = sorted.map(p => ({
+        name: p.name,
+        size: String(p.size),
+        description: p.description || '',
+        type: p.type,
+        value: p.value || '',
+        options: p.options.map(o => ({ name: o.name, value: o.value })),
+      }));
+      const fieldsToLoad = duplicatedFields.length > 0 ? duplicatedFields : [defaultField()];
+
+      setEditingCommandId(null);
+      setOpcode('');
+      setName(duplicatedName);
+      setDescription(duplicatedDescription);
+      setTags(duplicatedTags);
+      setFields(fieldsToLoad);
+      setInitialSnapshot(snapshotOf({ opcode: '', name: duplicatedName, description: duplicatedDescription, tags: duplicatedTags, fields: fieldsToLoad }));
       setView('form');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to load command details.'));
@@ -223,13 +269,53 @@ export const TxCommandPage: React.FC = () => {
     }
   };
 
-  const filteredCommands = commands.filter(c =>
-    c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    c.opcode.toString().includes(searchQuery.toLowerCase()) ||
-    toHexString(c.opcode, 2).toLowerCase().includes(searchQuery.toLowerCase().replace(/^0x/, ''))
-  );
+  const toggleTagFilter = (tag: string) => {
+    setTagFilter(prev => {
+      const next = new Set(prev);
+      if (next.has(tag)) next.delete(tag);
+      else next.add(tag);
+      return next;
+    });
+  };
+
+  const topTags = useMemo(() => {
+    const counts = new Map<string, number>();
+    commands.forEach(c => {
+      (c.tags ? c.tags.split(',').filter(Boolean) : []).forEach(t => {
+        counts.set(t, (counts.get(t) || 0) + 1);
+      });
+    });
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([tag]) => tag);
+  }, [commands]);
+
+  const tagSearchResults = tagSearchQuery.trim()
+    ? knownTags.filter(t => t.includes(tagSearchQuery.trim().toLowerCase()) && !tagFilter.has(t))
+    : [];
+
+  const filteredCommands = commands.filter(c => {
+    const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      c.opcode.toString().includes(searchQuery.toLowerCase()) ||
+      toHexString(c.opcode, 2).toLowerCase().includes(searchQuery.toLowerCase().replace(/^0x/, ''));
+    if (!matchesSearch) return false;
+    if (tagFilter.size === 0) return true;
+    const cmdTags = c.tags ? c.tags.split(',') : [];
+    return cmdTags.some(t => tagFilter.has(t));
+  });
   const filteredIds = filteredCommands.map(c => c.id);
-  const allFilteredSelected = filteredIds.length > 0 && filteredIds.every(id => selection.selected.has(id));
+  const headerSelectionState = selection.selectionState(filteredIds);
+  const selectedCommands = commands.filter(c => selection.selected.has(c.id));
+  const bulkDeleteMessage = selectedCommands.length <= 5
+    ? `"${selectedCommands.map(c => c.name).join('", "')}" and their payload fields will be permanently deleted, including any hidden by the current search.`
+    : `${selectedCommands.length} selected commands and their payload fields will be permanently deleted, including any hidden by the current search.`;
+
+  const handleListKeyDown = (e: React.KeyboardEvent) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      selection.selectAll(filteredIds);
+    } else if (e.key === 'Escape') {
+      selection.clear();
+    }
+  };
 
   if (view === 'form') {
     return (
@@ -282,6 +368,11 @@ export const TxCommandPage: React.FC = () => {
               onChange={e => setDescription(e.target.value)}
               rows={2}
             />
+          </div>
+
+          <div className={cx('form-group')}>
+            <label>Tags (Optional)</label>
+            <TagInput value={tags} onChange={setTags} suggestions={knownTags} placeholder="Type or pick a tag..." />
           </div>
 
           <label className={cx('payload-label')}>Payload Fields</label>
@@ -337,74 +428,142 @@ export const TxCommandPage: React.FC = () => {
       <div className={cx('card', 'commands-panel-card')}>
         <div className={cx('card-header-row', 'spread')}>
           <h2 className={cx('card-title')}><List size={20} /> Commands</h2>
-          <div className={cx('card-header-actions')}>
-            <div className={cx('search-wrap', 'search-wrap-header')}>
-              <Search size={16} className={cx('search-icon')} />
-              <input type="text" className={cx('form-control')} placeholder="Search commands..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+          {selection.selected.size > 0 ? (
+            <div className={cx('card-header-actions', 'bulk-header-actions')}>
+              <span className={cx('bulk-count')}>{selection.selected.size} selected</span>
+              <button className={cx('btn', 'btn-secondary', 'btn-bulk-delete')} onClick={() => setBulkDeleteOpen(true)}>
+                <Trash2 size={16} /> Delete
+              </button>
+              <button className={cx('btn', 'btn-secondary', 'btn-icon-sm')} onClick={selection.clear} title="Clear selection" aria-label="Clear selection">
+                <X size={16} />
+              </button>
             </div>
-            <button className={cx('btn', 'btn-primary', 'btn-add-command')} onClick={handleAddNew}>
-              <Plus size={16} /> Add Command
-            </button>
-          </div>
-        </div>
-        {/* Chỉ hiện khi đã chọn ít nhất một dòng — chưa chọn thì danh sách
-            sạch sẽ, không có thanh công cụ thừa. */}
-        {selection.selected.size > 0 && (
-          <div className={cx('bulk-bar')}>
-            <button type="button" className={cx('bulk-select-all')} onClick={() => selection.toggleAll(filteredIds)}>
-              {allFilteredSelected ? 'Unselect all' : 'Select all'}
-            </button>
-            {selection.selected.size > 0 && (
-              <div className={cx('bulk-actions')}>
-                <span className={cx('bulk-count')}>{selection.selected.size} selected</span>
-                <button className={cx('btn', 'btn-secondary')} onClick={selection.clear}>
-                  Clear
-                </button>
-                <button className={cx('btn', 'btn-secondary', 'btn-bulk-delete')} onClick={() => setBulkDeleteOpen(true)}>
-                  <Trash2 size={16} /> Delete selected
-                </button>
+          ) : (
+            <div className={cx('card-header-actions')}>
+              <div className={cx('search-wrap', 'search-wrap-header')}>
+                <Search size={16} className={cx('search-icon')} />
+                <input type="text" className={cx('form-control')} placeholder="Search commands..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
               </div>
+              <button className={cx('btn', 'btn-primary', 'btn-add-command')} onClick={handleAddNew}>
+                <Plus size={16} /> Add Command
+              </button>
+            </div>
+          )}
+        </div>
+
+        {knownTags.length > 0 && (
+          <div className={cx('tag-filter-bar')}>
+            <span className={cx('tag-filter-label')}>Filter by tag:</span>
+            {topTags.map(tag => (
+              <button
+                key={tag}
+                type="button"
+                className={cx('tag-filter-chip', { active: tagFilter.has(tag) })}
+                onClick={() => toggleTagFilter(tag)}
+              >
+                {tag}
+              </button>
+            ))}
+            {[...tagFilter].filter(tag => !topTags.includes(tag)).map(tag => (
+              <button key={tag} type="button" className={cx('tag-filter-chip', 'active')} onClick={() => toggleTagFilter(tag)}>
+                {tag}
+              </button>
+            ))}
+            <div className={cx('tag-filter-search')}>
+              <input
+                type="text"
+                className={cx('tag-filter-search-input')}
+                placeholder="Search tag..."
+                value={tagSearchQuery}
+                onChange={e => setTagSearchQuery(e.target.value)}
+              />
+              {tagSearchResults.length > 0 && (
+                <ul className={cx('tag-filter-search-results')}>
+                  {tagSearchResults.map(tag => (
+                    <li key={tag}>
+                      <button type="button" onClick={() => { toggleTagFilter(tag); setTagSearchQuery(''); }}>
+                        {tag}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {tagFilter.size > 0 && (
+              <button
+                type="button"
+                className={cx('tag-filter-clear')}
+                onClick={() => { setTagFilter(new Set()); setTagSearchQuery(''); }}
+              >
+                Clear
+              </button>
             )}
           </div>
         )}
-        <div className={cx('saved-commands-list')}>
-          {filteredCommands.map(c => (
-            /* Cả dòng là nút chọn. Không dùng <button> bọc ngoài được vì bên
-               trong đã có hai nút Edit/Delete — nút lồng nút là HTML không
-               hợp lệ, nên dùng role + xử lý phím thủ công. */
-            <div
-              key={c.id}
-              className={cx('saved-command-item', { selected: selection.selected.has(c.id) })}
-              role="button"
-              tabIndex={0}
-              aria-pressed={selection.selected.has(c.id)}
-              onClick={() => selection.toggle(c.id)}
-              onKeyDown={e => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  selection.toggle(c.id);
-                }
-              }}
-            >
-              <div className={cx('saved-command-main')}>
-                <div>
-                  <div className={cx('cmd-name')}>
-                    {c.name} <span className={cx('cmd-hex')}>(0x{toHexString(c.opcode, 2)})</span>
-                  </div>
-                  {c.description && <div className={cx('cmd-desc')}>{c.description}</div>}
-                </div>
-              </div>
-              <div className={cx('item-actions')}>
-                <button className={cx('btn', 'btn-secondary', 'btn-icon-sm')} onClick={e => { e.stopPropagation(); handleEditCommand(c); }} title="Edit command">
-                  <Edit2 size={16} />
-                </button>
-                <button className={cx('btn', 'btn-secondary', 'btn-delete')} onClick={e => { e.stopPropagation(); setPendingDeleteId(c.id); }} title="Delete command">
-                  <Trash2 size={16} />
-                </button>
-              </div>
+
+        <div
+          className={cx('cmd-table', { 'has-selection': selection.selected.size > 0 })}
+          onKeyDown={handleListKeyDown}
+        >
+          <div className={cx('cmd-table-scroll')}>
+            <div className={cx('cmd-table-header')}>
+              <span className={cx('cmd-table-checkbox-cell')}>
+                <Checkbox
+                  checked={headerSelectionState === 'all'}
+                  indeterminate={headerSelectionState === 'some'}
+                  onChange={() => selection.toggleAll(filteredIds)}
+                  ariaLabel="Select all commands"
+                />
+              </span>
+              <span>ID</span>
+              <span>NAME</span>
+              <span>DESCRIPTION</span>
+              <span aria-hidden="true" />
             </div>
-          ))}
-          {filteredCommands.length === 0 && <div className={cx('list-empty')}>No commands found.</div>}
+
+            {filteredCommands.map((c, index) => {
+              const isSelected = selection.selected.has(c.id);
+              return (
+                <div
+                  key={c.id}
+                  aria-selected={isSelected}
+                  className={cx('cmd-table-row', { selected: isSelected })}
+                >
+                  <span
+                    className={cx('cmd-table-checkbox-cell')}
+                    onClick={e => {
+                      e.stopPropagation();
+                      if (e.shiftKey) {
+                        e.preventDefault();
+                        selection.handleRowClick(filteredIds, index, true);
+                      }
+                    }}
+                  >
+                    <Checkbox
+                      checked={isSelected}
+                      onChange={() => selection.toggle(c.id)}
+                      ariaLabel={`Select ${c.name}`}
+                    />
+                  </span>
+                  <span className={cx('cmd-table-id')}>0x{toHexString(c.opcode, 2)}</span>
+                  <span className={cx('cmd-table-name')}>{c.name}</span>
+                  <span className={cx('cmd-table-desc')}>{c.description}</span>
+                  <span className={cx('cmd-row-actions')} onClick={e => e.stopPropagation()}>
+                    <button className={cx('btn-ghost-icon')} onClick={() => handleDuplicateCommand(c)} title="Duplicate command" aria-label={`Duplicate ${c.name}`}>
+                      <Copy size={18} />
+                    </button>
+                    <button className={cx('btn-ghost-icon')} onClick={() => handleEditCommand(c)} title="Edit command" aria-label={`Edit ${c.name}`}>
+                      <Edit2 size={18} />
+                    </button>
+                    <button className={cx('btn-ghost-icon', 'btn-ghost-delete')} onClick={() => setPendingDeleteId(c.id)} title="Delete command" aria-label={`Delete ${c.name}`}>
+                      <Trash2 size={18} />
+                    </button>
+                  </span>
+                </div>
+              );
+            })}
+            {filteredCommands.length === 0 && <div className={cx('list-empty')}>No commands found.</div>}
+          </div>
         </div>
       </div>
 
@@ -420,8 +579,8 @@ export const TxCommandPage: React.FC = () => {
 
       <ConfirmDialog
         open={bulkDeleteOpen}
-        title={`Delete command${selection.selected.size > 1 ? 's' : ''}?`}
-        message={`${selection.selected.size} selected command${selection.selected.size > 1 ? 's' : ''} and their payload fields will be permanently deleted, including any hidden by the current search.`}
+        title={`Delete ${selectedCommands.length} command${selectedCommands.length > 1 ? 's' : ''}?`}
+        message={bulkDeleteMessage}
         confirmLabel="Delete"
         danger
         onConfirm={handleBulkDelete}

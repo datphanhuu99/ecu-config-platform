@@ -1,35 +1,72 @@
-import { EcuLogEntry, RxCommand } from '../types';
+import { EcuLogEntry, RxCommandWithPayloads, RxPayload, RxPayloadOption } from '../types';
 import { toHexString } from './hexUtils';
 
-export interface PayloadWatchRow {
-  key: string;
-  commandName: string;
-  /** Dotted path for SELECT fields, which decode as nested bit groups. */
-  payload: string;
-  /** null until a decoded frame for the command has been seen. */
+export interface PayloadWatchLeaf {
+  kind: 'leaf';
+  label: string;
   value: string | null;
   receivedAt: string | null;
 }
 
-/** Same label the RX dispatcher writes into `parsed_data.command`. */
-const commandLabelOf = (cmd: RxCommand): string => `${cmd.name} (0x${toHexString(cmd.opcode, 2)})`;
+export interface PayloadWatchGroup {
+  kind: 'group';
+  label: string;
+  children: PayloadWatchNode[];
+}
 
-const flattenDecoded = (data: Record<string, unknown>, prefix = ''): [string, string][] =>
-  Object.entries(data).flatMap(([key, value]): [string, string][] => {
-    const path = prefix ? `${prefix}.${key}` : key;
-    return value !== null && typeof value === 'object'
-      ? flattenDecoded(value as Record<string, unknown>, path)
-      : [[path, String(value)]];
-  });
+export type PayloadWatchNode = PayloadWatchLeaf | PayloadWatchGroup;
+
+export interface PayloadWatchCommand {
+  key: string;
+  commandName: string;
+  /** Top-level payload field count, from the command's own schema. */
+  payloadCount: number;
+  /** How many of those payloads break down into bit flags. */
+  bitFieldCount: number;
+  fields: PayloadWatchNode[];
+}
+
+/** Same label the RX dispatcher writes into `parsed_data.command`. */
+const commandLabelOf = (cmd: RxCommandWithPayloads): string => `${cmd.name} (0x${toHexString(cmd.opcode, 2)})`;
+
+const asRecord = (raw: unknown): Record<string, unknown> =>
+  raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+
+const buildLeaf = (label: string, raw: unknown, receivedAt: string | null): PayloadWatchLeaf =>
+  raw === undefined || raw === null
+    ? { kind: 'leaf', label, value: null, receivedAt: null }
+    : { kind: 'leaf', label, value: String(raw), receivedAt };
+
+const buildOptionNode = (opt: RxPayloadOption, raw: unknown, receivedAt: string | null): PayloadWatchNode =>
+  opt.bits.length === 0
+    ? buildLeaf(opt.name, raw, receivedAt)
+    : { kind: 'group', label: opt.name, children: opt.bits.map(b => buildLeaf(b.name, asRecord(raw)[b.name], receivedAt)) };
 
 /**
- * Latest decoded value of every payload of the watched RX commands.
+ * One node per payload, shaped to match the backend decoder
+ * (`rx_payload_parser.py`): INPUT is a single leaf named after the payload;
+ * SELECT nests one level per option, and again per bit when the option is
+ * split into bit flags. `raw` is the value decoded for this payload, or
+ * undefined before any frame has arrived — either way the same shape comes
+ * out, just with every leaf value null.
+ */
+const buildPayloadNode = (p: RxPayload, raw: unknown, receivedAt: string | null): PayloadWatchNode =>
+  p.type === 'INPUT'
+    ? buildLeaf(p.name, raw, receivedAt)
+    : { kind: 'group', label: p.name, children: p.options.map(o => buildOptionNode(o, asRecord(raw)[o.name], receivedAt)) };
+
+/**
+ * Latest decoded value of every payload of the watched RX commands, grouped
+ * one entry per command so the UI can render a collapsible card per command
+ * instead of a flat row per field. Each command's `fields` is a tree that
+ * mirrors its payload schema, so sibling bit flags (e.g. engine_flags.FLAGS.*)
+ * render once under a shared group label instead of repeating the full path.
  *
  * Matches on the full label rather than the opcode: the registry resolves a
  * command by opcode *and* data length, so two RX commands may share an opcode.
  * Walks the feed newest-first and stops once every watched command is found.
  */
-export const latestPayloadRows = (logs: EcuLogEntry[], watched: RxCommand[]): PayloadWatchRow[] => {
+export const groupedPayloadRows = (logs: EcuLogEntry[], watched: RxCommandWithPayloads[]): PayloadWatchCommand[] => {
   const latestByLabel = new Map<string, EcuLogEntry>();
   const wantedLabels = new Set(watched.map(commandLabelOf));
 
@@ -42,20 +79,17 @@ export const latestPayloadRows = (logs: EcuLogEntry[], watched: RxCommand[]): Pa
     }
   }
 
-  return watched.flatMap((cmd): PayloadWatchRow[] => {
+  return watched.map((cmd): PayloadWatchCommand => {
+    const payloadCount = cmd.payloads.length;
+    const bitFieldCount = cmd.payloads.filter(p => p.type === 'SELECT' && p.options.some(o => o.bits.length > 0)).length;
+
     const log = latestByLabel.get(commandLabelOf(cmd));
     const parsed = log && typeof log.parsed_data === 'object' ? log.parsed_data : null;
+    const data = parsed?.data ?? {};
+    const receivedAt = log?.timestamp ?? null;
 
-    if (!log || !parsed?.data) {
-      return [{ key: cmd.id, commandName: cmd.name, payload: '—', value: null, receivedAt: null }];
-    }
+    const fields = cmd.payloads.map(p => buildPayloadNode(p, data[p.name], receivedAt));
 
-    return flattenDecoded(parsed.data).map(([payload, value]) => ({
-      key: `${cmd.id}:${payload}`,
-      commandName: cmd.name,
-      payload,
-      value,
-      receivedAt: log.timestamp,
-    }));
+    return { key: cmd.id, commandName: cmd.name, payloadCount, bitFieldCount, fields };
   });
 };

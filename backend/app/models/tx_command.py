@@ -19,6 +19,7 @@ class TxCommand(SQLModel, table=True):
     )
     name: str
     description: Optional[str] = None
+    tags: Optional[str] = Field(default=None, description="Comma-separated tags, e.g. 'work,hard'")
 
     payloads: List["TxPayload"] = Relationship(
         back_populates="tx_command",

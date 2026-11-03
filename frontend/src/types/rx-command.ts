@@ -28,6 +28,7 @@ export interface RxCommand {
   opcode: number; // Opcode byte (0-255, user-assigned)
   name: string;
   description?: string | null;
+  tags?: string | null; // comma-separated, e.g. "work,hard"
 }
 
 export interface RxCommandWithPayloads extends RxCommand {
@@ -38,5 +39,6 @@ export interface RxCommandCreatePayload {
   opcode: number;
   name: string;
   description?: string | null;
+  tags?: string | null;
   payloads: RxPayload[];
 }
