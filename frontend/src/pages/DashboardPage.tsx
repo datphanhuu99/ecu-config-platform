@@ -10,10 +10,34 @@ const cx = classNames.bind(styles);
 
 type DashboardTab = 'console' | 'watch';
 
+const WATCHED_IDS_KEY = 'ecu.payload-watch-ids';
+
+const readWatchedIds = (): Set<string> => {
+  try {
+    const raw = localStorage.getItem(WATCHED_IDS_KEY);
+    return raw ? new Set(JSON.parse(raw) as string[]) : new Set();
+  } catch {
+    return new Set();
+  }
+};
+
+const writeWatchedIds = (ids: Set<string>): void => {
+  try {
+    localStorage.setItem(WATCHED_IDS_KEY, JSON.stringify([...ids]));
+  } catch {
+    /* storage blocked or full — selection just won't survive a reload */
+  }
+};
+
 export const DashboardPage: React.FC = () => {
   const { logs, clearLogs } = useLogStreamContext();
   const [activeTab, setActiveTab] = useState<DashboardTab>('console');
-  const [watchedIds, setWatchedIds] = useState<Set<string>>(new Set());
+  const [watchedIds, setWatchedIds] = useState<Set<string>>(() => readWatchedIds());
+
+  const handleWatchedIdsChange = (next: Set<string>) => {
+    setWatchedIds(next);
+    writeWatchedIds(next);
+  };
 
   return (
     <div className={cx('card', 'dashboard')}>
@@ -41,7 +65,7 @@ export const DashboardPage: React.FC = () => {
 
       {activeTab === 'console'
         ? <ConsoleLog logs={logs} onClear={clearLogs} />
-        : <PayloadWatch logs={logs} watchedIds={watchedIds} onWatchedIdsChange={setWatchedIds} />}
+        : <PayloadWatch logs={logs} watchedIds={watchedIds} onWatchedIdsChange={handleWatchedIdsChange} />}
     </div>
   );
 };
