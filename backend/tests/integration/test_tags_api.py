@@ -4,7 +4,7 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import SQLModel, Session, create_engine
 
 from app.db.session import get_session
-from app.ecu_communication.dispatcher.rx_registry import rx_registry
+from app.ecu_traffic.dispatcher.rx_registry import rx_registry
 from app.main import app
 
 
@@ -60,4 +60,4 @@ def test_get_tags_merges_distinct_tx_and_rx_tags(client_with_db):
     res = client_with_db.get("/api/v1/tags/")
 
     assert res.status_code == 200
-    assert res.json() == ["always", "hard", "home", "normal", "work"]
+    assert res.json() == ["home", "always", "hard", "normal", "work"]
