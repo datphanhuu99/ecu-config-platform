@@ -188,6 +188,7 @@
     color: var(--muted);
     padding: var(--space-xs) var(--space-md);
     border-bottom: 1px solid var(--hairline);
+    z-index: 1;
   }
 
   td {
