@@ -282,11 +282,9 @@
   align-items: baseline;
   gap: 0.4rem;
   padding: 0.3rem 0 0.15rem;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--body);
 }
 
 /* "Payload" / "Option" tag riding along the group label, so the reader

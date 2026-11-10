@@ -19,12 +19,13 @@ const depthClass = (depth: number) => DEPTH_CLASSES[Math.min(depth, DEPTH_CLASSE
 
 const FieldNode: React.FC<{ node: PayloadWatchNode; depth: number }> = ({ node, depth }) => {
   if (node.kind === 'group') {
-    // Nesting goes payload > option > bit; without a hint, a bare label at
-    // each level reads the same, so tag which tier this group is.
-    const kind = depth === 0 ? 'Payload' : 'Option';
+    // Nesting goes payload > option > bit. A top-level payload group stays
+    // untagged so its label lines up flush with the plain field rows beside
+    // it; only the nested option tier gets a tag, since that's the one that
+    // could otherwise be mistaken for a bit row.
     const header = (
       <div className={cx('watch-field-group-label', depthClass(depth))}>
-        <span className={cx('watch-field-group-kind')}>{kind}</span>
+        {depth > 0 && <span className={cx('watch-field-group-kind')}>Option</span>}
         {node.label}
       </div>
     );
