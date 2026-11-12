@@ -216,3 +216,47 @@ def test_send_raw_when_disconnected_returns_409(client_with_db):
     res = client_with_db.post("/api/v1/ecu/send-raw", json={"hex": build_frame(0xA1, b"").hex()})
 
     assert res.status_code == 409
+
+
+def test_send_raw_text_sends_literal_bytes_with_no_cobs_or_crc(client_with_db, monkeypatch):
+    uart = _RecordingUart()
+    monkeypatch.setattr(ecu_service, "uart_manager", uart)
+
+    res = client_with_db.post("/api/v1/ecu/send-raw-text", json={"text": "abc"})
+
+    assert res.status_code == 200
+    assert uart.sent == [b"abc"]
+    assert res.json()["frame_hex"] == b"abc".hex().upper()
+
+    entry = log_buffer.list_entries()[-1]
+    assert entry.direction == "TX"
+    assert entry.parsed_data["command"] == "FREE TEXT"
+    assert entry.parsed_data["raw_cmd_hex"] == b"abc".hex().upper()
+
+
+def test_send_raw_text_rejects_empty_text_with_422(client_with_db, monkeypatch):
+    uart = _RecordingUart()
+    monkeypatch.setattr(ecu_service, "uart_manager", uart)
+
+    res = client_with_db.post("/api/v1/ecu/send-raw-text", json={"text": ""})
+
+    assert res.status_code == 422
+    assert uart.sent == []
+
+
+def test_send_raw_text_rejects_oversized_text_with_422(client_with_db, monkeypatch):
+    uart = _RecordingUart()
+    monkeypatch.setattr(ecu_service, "uart_manager", uart)
+
+    res = client_with_db.post(
+        "/api/v1/ecu/send-raw-text", json={"text": "a" * (RAW_COMMAND_MAX_BYTES + 1)}
+    )
+
+    assert res.status_code == 422
+    assert uart.sent == []
+
+
+def test_send_raw_text_when_disconnected_returns_409(client_with_db):
+    res = client_with_db.post("/api/v1/ecu/send-raw-text", json={"text": "abc"})
+
+    assert res.status_code == 409

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Literal, Optional, List, Dict, Union, Any
 from datetime import datetime
 from uuid import UUID
@@ -49,6 +49,18 @@ class EcuRawSendRequest(BaseModel):
         max_length=RAW_COMMAND_MAX_BYTES * 2,
         pattern=r"^(?:[0-9A-Fa-f]{2})+$",
     )
+
+
+class EcuRawTextSendRequest(BaseModel):
+    """Free-style console input: sent as literal bytes, no COBS framing or CRC16 added."""
+    text: str = Field(min_length=1)
+
+    @field_validator("text")
+    @classmethod
+    def _check_byte_length(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > RAW_COMMAND_MAX_BYTES:
+            raise ValueError(f"Max {RAW_COMMAND_MAX_BYTES} bytes.")
+        return value
 
 
 class ParsedDataEnvelope(BaseModel):

@@ -13,6 +13,9 @@ const cx = classNames.bind(styles);
  * Chat-style input under the console: type a full wire frame, press Enter.
  * The frame shows up in the log above through the normal TX feed, so there is
  * no separate success echo here.
+ *
+ * Input that parses as hex is sent as a COBS frame like before; anything else
+ * is sent free-style, as the literal bytes typed, with no COBS/CRC added.
  */
 export const RawCommandComposer: React.FC = () => {
   const { status } = useEcuConnectionContext();
@@ -24,15 +27,17 @@ export const RawCommandComposer: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!input.trim()) return;
+
     const parsed = parseRawCommandHex(input);
-    if (!parsed.ok) {
-      setError(parsed.error);
-      return;
-    }
 
     setIsSending(true);
     try {
-      await ecuApi.sendRawCommand(parsed.hex);
+      if (parsed.ok) {
+        await ecuApi.sendRawCommand(parsed.hex);
+      } else {
+        await ecuApi.sendFreeText(input);
+      }
       setInput('');
       setError(null);
     } catch (err) {
@@ -66,7 +71,7 @@ export const RawCommandComposer: React.FC = () => {
         </button>
       </div>
       <p className={cx('composer-hint', { error })}>
-        {error ?? 'Nhập nguyên frame COBS(CMD + DATA + CRC16); byte 00 cuối có thể bỏ. Frame sai CRC sẽ bị từ chối.'}
+        {error ?? 'Enter a full COBS frame (CMD + DATA + CRC16, trailing 00 optional), or free-style text to send as-is.'}
       </p>
     </form>
   );

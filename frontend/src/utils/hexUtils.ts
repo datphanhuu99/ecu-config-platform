@@ -34,6 +34,16 @@ export type RawCommandResult =
   | { ok: false; error: string };
 
 /**
+ * Smallest possible COBS(CMD + CRC16) frame, before the optional trailing
+ * 0x00 delimiter, is 4 bytes: 1 COBS overhead byte + 1 CMD byte + 2 CRC
+ * bytes. Nothing shorter can ever be a real frame, so short hex-looking
+ * input (e.g. "ab", "dead", "cafe") is free text, not a frame typo — the
+ * composer sends it as-is instead of routing it through COBS/CRC checks
+ * that are guaranteed to reject it.
+ */
+const MIN_FRAME_HEX_CHARS = 8;
+
+/**
  * Format check only for a typed wire frame; COBS/CRC are verified by the backend.
  * Accepts what people actually type for a byte dump — "A1 01 02",
  * "0xA1 0x01", "a10102" — and returns contiguous upper-case hex.
@@ -44,6 +54,9 @@ export const parseRawCommandHex = (input: string): RawCommandResult => {
   if (!hex) return { ok: false, error: 'Nhập frame cần gửi.' };
   if (!/^[0-9A-F]*$/.test(hex)) return { ok: false, error: 'Chỉ chấp nhận ký tự hex 0-9, A-F.' };
   if (hex.length % 2 !== 0) return { ok: false, error: 'Mỗi byte cần đủ 2 ký tự hex.' };
+  if (hex.length < MIN_FRAME_HEX_CHARS) {
+    return { ok: false, error: 'Quá ngắn để là frame COBS, sẽ gửi dạng free-style.' };
+  }
   if (hex.length / 2 > RAW_COMMAND_MAX_BYTES) {
     return { ok: false, error: `Tối đa ${RAW_COMMAND_MAX_BYTES} byte.` };
   }

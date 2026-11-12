@@ -12,7 +12,7 @@ from app.core.exceptions import (
     UartError,
     UartNotConnectedError,
 )
-from app.schemas.ecu import EcuStatusResponse, EcuPortsResponse, EcuStatusData, EcuPayloadSendRequest, EcuRawSendRequest, EcuLogEntry
+from app.schemas.ecu import EcuStatusResponse, EcuPortsResponse, EcuStatusData, EcuPayloadSendRequest, EcuRawSendRequest, EcuRawTextSendRequest, EcuLogEntry
 from app.ecu_traffic.transport.uart_client import uart_manager
 from app.ecu_traffic.streaming.log_buffer import log_buffer
 from app.services.commands.tx_command_service import TxCommandService
@@ -105,6 +105,32 @@ class EcuService:
             command_name="RAW",
             logged_data=None,
         )
+
+    @staticmethod
+    def send_free_text_to_ecu(request: EcuRawTextSendRequest) -> dict:
+        """Write the typed text to UART as-is: no COBS framing, no CRC16, no delimiter."""
+        data = request.text.encode("utf-8")
+
+        try:
+            uart_manager.send_frame(data)
+        except UartNotConnectedError as e:
+            raise EcuNotConnectedError(str(e)) from e
+        except UartError as e:
+            raise EcuCommunicationError(f"Failed to send via UART: {e}") from e
+
+        log_buffer.append(
+            direction="TX",
+            raw_frame_hex=data.hex().upper(),
+            parsed_data={
+                "success": True,
+                "command": "FREE TEXT",
+                "data": {"text": request.text},
+                "message": "Free-style text sent as-is (no COBS/CRC)",
+                "raw_cmd_hex": data.hex().upper(),
+            },
+        )
+
+        return {"success": True, "message": "Command sent", "frame_hex": data.hex().upper()}
 
     @staticmethod
     def _transmit(opcode: int, data: bytes, command_name: str, logged_data: Optional[dict]) -> dict:

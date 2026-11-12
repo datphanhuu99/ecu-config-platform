@@ -11,6 +11,7 @@ from app.schemas.ecu import (
     EcuPortsResponse,
     EcuPayloadSendRequest,
     EcuRawSendRequest,
+    EcuRawTextSendRequest,
     EcuLogEntry,
     EcuSendResponse,
 )
@@ -42,6 +43,11 @@ def disconnect():
 def send_raw(request: EcuRawSendRequest):
     """Validate a user-typed wire frame (COBS + CRC16) and send it via UART."""
     return EcuService.send_raw_to_ecu(request)
+
+@router.post("/send-raw-text", response_model=EcuSendResponse)
+def send_raw_text(request: EcuRawTextSendRequest):
+    """Send free-style console text as literal bytes, with no COBS/CRC framing."""
+    return EcuService.send_free_text_to_ecu(request)
 
 @router.post("/{id}/send", response_model=EcuSendResponse)
 def send_command(id: UUID, request: EcuPayloadSendRequest, db: Session = Depends(get_session)):
