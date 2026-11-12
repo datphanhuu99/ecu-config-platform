@@ -10,8 +10,10 @@ import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { Checkbox } from '../components/common/Checkbox';
 import { HexDecTriggerButton } from '../components/common/HexDecTriggerButton';
 import { useMultiSelect } from '../hooks/useMultiSelect';
+import { useResizableColumn } from '../hooks/useResizableColumn';
 import { useTags } from '../hooks/useTags';
 import { TagInput } from '../components/common/TagInput';
+import { TagsCell } from '../components/common/TagsCell';
 import { getErrorMessage } from '../utils/errorUtils';
 import { toHexString } from '../utils/hexUtils';
 import { firstIssueMessage, txCommandFormSchema } from '../validations/txCommand';
@@ -24,6 +26,10 @@ const cx = classNames.bind(styles);
 const defaultField = (): FieldForm => ({ name: '', size: '1', description: '', type: 'INPUT', value: '', options: [] });
 
 type View = 'list' | 'form';
+
+// Drag-resize caps for the Name/Description table columns.
+const NAME_COL = { initial: 440, min: 120, max: 660 };
+const DESC_COL = { initial: 440, min: 140, max: 680 };
 
 const snapshotOf = (data: { opcode: string; name: string; description: string; tags: string; fields: FieldForm[] }) =>
   JSON.stringify(data);
@@ -49,6 +55,12 @@ export const TxCommandPage: React.FC = () => {
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const selection = useMultiSelect(commands, c => c.id);
+  const nameCol = useResizableColumn(NAME_COL);
+  const descCol = useResizableColumn(DESC_COL);
+  const columnWidthStyle = {
+    '--cmd-name-col-w': `${nameCol.width}px`,
+    '--cmd-desc-col-w': `${descCol.width}px`,
+  } as React.CSSProperties;
 
   const cleanOpcode = normalizeOpcode(opcode);
 
@@ -427,7 +439,7 @@ export const TxCommandPage: React.FC = () => {
     <div className={cx('page-stack', 'full')}>
       <div className={cx('card', 'commands-panel-card')}>
         <div className={cx('card-header-row', 'spread')}>
-          <h2 className={cx('card-title')}><List size={20} /> Commands</h2>
+          <h2 className={cx('card-title')}><List size={20} /> TX Commands</h2>
           {selection.selected.size > 0 ? (
             <div className={cx('card-header-actions', 'bulk-header-actions')}>
               <span className={cx('bulk-count')}>{selection.selected.size} selected</span>
@@ -506,7 +518,7 @@ export const TxCommandPage: React.FC = () => {
           onKeyDown={handleListKeyDown}
         >
           <div className={cx('cmd-table-scroll')}>
-            <div className={cx('cmd-table-header')}>
+            <div className={cx('cmd-table-header', 'with-tags')} style={columnWidthStyle}>
               <span className={cx('cmd-table-checkbox-cell')}>
                 <Checkbox
                   checked={headerSelectionState === 'all'}
@@ -516,8 +528,16 @@ export const TxCommandPage: React.FC = () => {
                 />
               </span>
               <span>ID</span>
-              <span>NAME</span>
-              <span>DESCRIPTION</span>
+              <span className={cx('cmd-table-header-cell')}>
+                NAME
+                <span className={cx('col-resizer')} onMouseDown={nameCol.startResize} />
+              </span>
+              <span className={cx('cmd-table-header-cell')}>
+                DESCRIPTION
+                <span className={cx('col-resizer')} onMouseDown={descCol.startResize} />
+              </span>
+              <span>TAGS</span>
+              <span aria-hidden="true" />
               <span aria-hidden="true" />
             </div>
 
@@ -527,7 +547,8 @@ export const TxCommandPage: React.FC = () => {
                 <div
                   key={c.id}
                   aria-selected={isSelected}
-                  className={cx('cmd-table-row', { selected: isSelected })}
+                  className={cx('cmd-table-row', 'with-tags', { selected: isSelected })}
+                  style={columnWidthStyle}
                 >
                   <span
                     className={cx('cmd-table-checkbox-cell')}
@@ -546,8 +567,12 @@ export const TxCommandPage: React.FC = () => {
                     />
                   </span>
                   <span className={cx('cmd-table-id')}>0x{toHexString(c.opcode, 2)}</span>
-                  <span className={cx('cmd-table-name')}>{c.name}</span>
-                  <span className={cx('cmd-table-desc')}>{c.description}</span>
+                  <span className={cx('cmd-table-name')} title={c.name}>{c.name}</span>
+                  <span className={cx('cmd-table-desc')} title={c.description ?? undefined}>{c.description}</span>
+                  <span className={cx('cmd-table-tags')}>
+                    <TagsCell tags={c.tags} />
+                  </span>
+                  <span aria-hidden="true" />
                   <span className={cx('cmd-row-actions')} onClick={e => e.stopPropagation()}>
                     <button className={cx('btn-ghost-icon')} onClick={() => handleDuplicateCommand(c)} title="Duplicate command" aria-label={`Duplicate ${c.name}`}>
                       <Copy size={18} />

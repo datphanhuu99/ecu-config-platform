@@ -389,6 +389,7 @@
 
 .cmd-table-scroll {
   overflow-y: auto;
+  overflow-x: auto;
   flex: 1;
   min-height: 0;
 
@@ -400,7 +401,7 @@
 .cmd-table-header,
 .cmd-table-row {
   display: grid;
-  grid-template-columns: 40px 88px minmax(120px, 180px) 1fr 124px;
+  grid-template-columns: 40px 88px minmax(140px, 1.1fr) minmax(160px, 1.6fr) 124px;
   align-items: center;
   gap: var(--space-sm);
   padding: 0 var(--space-md);
@@ -408,6 +409,81 @@
   @include bp.below(bp.$sm) {
     grid-template-columns: 40px 76px 1fr 124px;
   }
+}
+
+/* TX commands add a TAGS column; RX stays without it, so only this variant
+   carries the extra track instead of both tables needing matching cells.
+   Name/description widths come from inline custom properties (user drag),
+   with a sane fallback for the first render before JS sets them.
+
+   Every track here is a plain fixed number (no `fr`, no `fit-content`).
+   Each .cmd-table-row is its OWN independent grid (not a shared grid with
+   the header or other rows), so a content-based track size — `fr`'s share
+   of leftover space, or `fit-content`'s hug-the-content width — is computed
+   per row. That misaligns the table: rows with more tags get a wider TAGS
+   track than rows with fewer, so Actions lands at a different x position
+   on every row instead of staying pinned to the right edge. A fixed number
+   is the only track size that resolves identically regardless of content,
+   which is what keeps every row's columns lined up with the header.
+
+   `width: auto` (the default) caps a block box at its container's width —
+   if dragging name/desc makes the track total wider than that, the extra
+   content overflows the row's own box, past where its background/border
+   are painted, showing raw page background instead. `width: max-content`
+   lets the row grow to fit its real content so the background always
+   covers it; `min-width: 100%` keeps it filling the table at normal
+   (non-overflowing) widths, same as before.
+
+   A trailing hidden filler track (`minmax(0, 1fr)`, empty cell in the
+   markup) sits between tags and actions so Actions stays pinned to the
+   table's right edge instead of hugging tags; it has no content, so it
+   collapses to ~0 when name/desc are dragged past the table's own width
+   and doesn't fight the overflow fix above. */
+.cmd-table-header.with-tags,
+.cmd-table-row.with-tags {
+  width: max-content;
+  min-width: 100%;
+  grid-template-columns: 40px 88px var(--cmd-name-col-w, 180px) var(--cmd-desc-col-w, 260px) 180px minmax(0, 1fr) 124px;
+
+  @include bp.below(bp.$sm) {
+    grid-template-columns: 40px 76px 1fr 124px;
+  }
+}
+
+.cmd-table-header-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+/* Grabbable strip straddling the column border; widened past the visual
+   edge so it's easy to hit without widening the gap itself. */
+.col-resizer {
+  position: absolute;
+  top: 0;
+  right: -0.65rem;
+  width: 10px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 2;
+}
+
+.col-resizer::after {
+  content: '';
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: transparent;
+  border-radius: 1px;
+}
+
+.col-resizer:hover::after,
+.col-resizer:active::after {
+  background: var(--accent);
 }
 
 .cmd-table-header {
@@ -494,6 +570,85 @@
   @include bp.below(bp.$sm) {
     display: none;
   }
+}
+
+.cmd-table-tags {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  /* Not clipped: the "+N" chip's hover popover is an absolutely positioned
+     descendant of this cell, and an ancestor `overflow: hidden` would cut
+     it off. The visible chip count is already capped in TSX, so clipping
+     here isn't needed to keep the row from overflowing. */
+
+  @include bp.below(bp.$sm) {
+    display: none;
+  }
+}
+
+.cmd-table-tag-chip {
+  flex-shrink: 0;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--rounded-sm);
+  background: var(--surface-soft);
+  color: var(--body);
+  font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmd-table-tags-empty {
+  color: var(--muted);
+}
+
+/* "+N" chip standing in for tags folded out of view; hovering (or
+   focusing, for keyboard users) reveals the rest in a popover instead of
+   clipping an extra chip mid-word. */
+.cmd-table-tag-more {
+  border-style: dashed;
+  color: var(--muted);
+  cursor: default;
+}
+
+.cmd-table-tag-more-wrap {
+  position: relative;
+  display: inline-flex;
+  outline: none;
+}
+
+.cmd-table-tag-tooltip {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  width: max-content;
+  max-width: 240px;
+  padding: 0.4rem;
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-radius: var(--rounded-lg);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-4px) scale(0.96);
+  transform-origin: top right;
+  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+}
+
+.cmd-table-tag-more-wrap:hover .cmd-table-tag-tooltip,
+.cmd-table-tag-more-wrap:focus-visible .cmd-table-tag-tooltip {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
 }
 
 /* --- Filter list by tag (click a chip to toggle it; OR across selected) --- */
