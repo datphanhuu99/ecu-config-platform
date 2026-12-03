@@ -1,6 +1,7 @@
 import queue
 import time
 
+from app.ecu_traffic.codec.frame_builder import build_frame
 from app.ecu_traffic.transport.uart_receiver import UartReceiver, MAX_FRAME_LEN
 
 
@@ -87,3 +88,56 @@ def test_reader_buffer_exceeds_max_len_resets():
     reader.stop()
 
     assert reader.dropped_count >= 1
+
+
+def test_reader_splits_crlf_free_text_lines():
+    q: "queue.Queue[bytes]" = queue.Queue(maxsize=10)
+    chunks = [b"OK\r\nREADY\r\n", b""]
+    reader = UartReceiver(q)
+    reader.start(FakeSerial(chunks))
+    frames = _drain(q, expected=2)
+    reader.stop()
+
+    assert frames == [b"OK\r\n", b"READY\r\n"]
+
+
+def test_reader_handles_mixed_cobs_and_free_text_stream():
+    q: "queue.Queue[bytes]" = queue.Queue(maxsize=10)
+    cobs_one = build_frame(0x55, b"\x03\xE8")
+    cobs_two = build_frame(0x10, b"\x01\x02")
+    chunks = [cobs_one + b"OK\r\n" + cobs_two, b""]
+    reader = UartReceiver(q)
+    reader.start(FakeSerial(chunks))
+    frames = _drain(q, expected=3)
+    reader.stop()
+
+    assert frames == [cobs_one, b"OK\r\n", cobs_two]
+
+
+def test_reader_does_not_split_cobs_frame_containing_crlf_bytes():
+    q: "queue.Queue[bytes]" = queue.Queue(maxsize=10)
+    # Payload contains 0x0D 0x0A literally inside a COBS frame.
+    cobs_with_crlf_payload = build_frame(0x10, b"\x0D\x0A")
+    # 12 non-zero bytes starting with opcode 0x0A -> COBS wire starts with 0x0D 0x0A.
+    cobs_starting_with_crlf = build_frame(0x0A, bytes(range(1, 10)))
+    assert cobs_starting_with_crlf.startswith(b"\r\n")
+
+    chunks = [cobs_with_crlf_payload, cobs_starting_with_crlf, b""]
+    reader = UartReceiver(q)
+    reader.start(FakeSerial(chunks))
+    frames = _drain(q, expected=2)
+    reader.stop()
+
+    assert frames == [cobs_with_crlf_payload, cobs_starting_with_crlf]
+
+
+def test_reader_discards_idle_bare_crlf_before_next_cobs_frame():
+    q: "queue.Queue[bytes]" = queue.Queue(maxsize=10)
+    cobs_frame = build_frame(0x10, b"\x01\x02")
+    chunks = [b"\r\n", b"", cobs_frame, b""]
+    reader = UartReceiver(q)
+    reader.start(FakeSerial(chunks))
+    frames = _drain(q, expected=1)
+    reader.stop()
+
+    assert frames == [cobs_frame]
