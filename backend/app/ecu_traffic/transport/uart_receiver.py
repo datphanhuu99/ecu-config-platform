@@ -5,6 +5,7 @@ from typing import Optional
 import serial
 
 from app.core.config import get_settings
+from app.ecu_traffic.codec.free_text import FREE_TEXT_DELIMITER, decode_free_text
 from app.utils.worker_thread import WorkerThread
 
 logger = logging.getLogger(__name__)
@@ -18,7 +19,8 @@ MAX_FRAME_LEN = get_settings().rx_max_frame_bytes
 
 class UartReceiver(WorkerThread):
     """
-    Background reader that turns the incoming byte stream into whole COBS frames.
+    Background reader that turns the incoming byte stream into whole COBS (0x00)
+    or CRLF-terminated free-style text frames.
 
     Runs in its own daemon thread so ECU traffic keeps flowing regardless of
     whether any HTTP client is polling. Frames are pushed onto a bounded queue;
@@ -65,6 +67,10 @@ class UartReceiver(WorkerThread):
                 return
 
             if not chunk:
+                # Drop bare CR/LF left idle between transmissions so it cannot
+                # corrupt a subsequent COBS frame starting on the next burst.
+                if buffer and not buffer.strip(FREE_TEXT_DELIMITER):
+                    buffer.clear()
                 continue
 
             for b in chunk:
@@ -76,6 +82,15 @@ class UartReceiver(WorkerThread):
                     # often used for synchronization/padding in COBS.
                     if len(frame) > 1:
                         self._push(frame)
+                elif (
+                    b == 0x0A
+                    and len(buffer) > len(FREE_TEXT_DELIMITER)
+                    and buffer[-2] == 0x0D
+                    and decode_free_text(bytes(buffer)) is not None
+                ):
+                    frame = bytes(buffer)
+                    buffer.clear()
+                    self._push(frame)
                 elif len(buffer) > MAX_FRAME_LEN:
                     self._dropped_count += 1
                     logger.warning(

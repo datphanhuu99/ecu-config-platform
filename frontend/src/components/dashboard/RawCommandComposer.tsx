@@ -15,7 +15,7 @@ const cx = classNames.bind(styles);
  * no separate success echo here.
  *
  * Input that parses as hex is sent as a COBS frame like before; anything else
- * is sent free-style, as the literal bytes typed, with no COBS/CRC added.
+ * is sent free-style with a CRLF (\r\n) terminator and no COBS/CRC added.
  */
 export const RawCommandComposer: React.FC = () => {
   const { status } = useEcuConnectionContext();
@@ -71,7 +71,7 @@ export const RawCommandComposer: React.FC = () => {
         </button>
       </div>
       <p className={cx('composer-hint', { error })}>
-        {error ?? 'Enter a full COBS frame (CMD + DATA + CRC16, trailing 00 optional), or free-style text to send as-is.'}
+        {error ?? 'Enter a full COBS frame (CMD + DATA + CRC16, trailing 00 optional), or free-style text (sent with \\r\\n).'}
       </p>
     </form>
   );
