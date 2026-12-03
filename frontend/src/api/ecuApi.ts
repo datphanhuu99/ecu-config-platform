@@ -37,7 +37,7 @@ export const ecuApi = {
     );
   },
 
-  /** `text` is sent to UART as-is: no COBS framing, no CRC16 added. */
+  /** `text` is sent to UART terminated with CRLF (\r\n): no COBS framing, no CRC16 added. */
   sendFreeText: (text: string) => {
     return httpClient.post<{ success: boolean; message: string; frame_hex: string }>(
       `${API_BASE_V1}/ecu/send-raw-text`, { text },

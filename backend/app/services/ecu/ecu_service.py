@@ -18,6 +18,7 @@ from app.ecu_traffic.streaming.log_buffer import log_buffer
 from app.services.commands.tx_command_service import TxCommandService
 from app.ecu_traffic.codec.frame_builder import build_frame
 from app.ecu_traffic.codec.frame_parser import parse_frame
+from app.ecu_traffic.codec.free_text import encode_free_text
 from app.ecu_traffic.codec.checksum import calc_crc16_ccitt_false
 from app.validators import TxCmdValidator
 
@@ -108,8 +109,8 @@ class EcuService:
 
     @staticmethod
     def send_free_text_to_ecu(request: EcuRawTextSendRequest) -> dict:
-        """Write the typed text to UART as-is: no COBS framing, no CRC16, no delimiter."""
-        data = request.text.encode("utf-8")
+        """Write the typed text to UART terminated by CRLF: no COBS framing, no CRC16."""
+        data = encode_free_text(request.text)
 
         try:
             uart_manager.send_frame(data)
@@ -124,8 +125,8 @@ class EcuService:
             parsed_data={
                 "success": True,
                 "command": "FREE TEXT",
-                "data": {"text": request.text},
-                "message": "Free-style text sent as-is (no COBS/CRC)",
+                "data": {"text": request.text.rstrip("\r\n")},
+                "message": "Free-style text sent with CRLF (no COBS/CRC)",
                 "raw_cmd_hex": data.hex().upper(),
             },
         )

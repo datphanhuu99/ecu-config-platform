@@ -13,8 +13,12 @@ Quản lý vòng đời kết nối tới cổng Serial (UART):
   - **400**: Không mở được cổng (cổng không tồn tại, baudrate không hợp lệ, bị chiếm).
 - **POST /api/v1/ecu/disconnect**: Ngắt kết nối UART. **Response 200**: `{ "success": true, "message": "Disconnected successfully" }`.
 - **POST /api/v1/ecu/{id}/send**: Gửi lệnh TX (xem [tx-commands.md](tx-commands.md)). **409** nếu chưa kết nối UART, **500** nếu ghi xuống cổng lỗi.
+- **POST /api/v1/ecu/send-raw**: Gửi frame COBS thô dạng hex (`{ "hex": "..." }`, trailing `00` tùy chọn). Validate COBS + CRC16 trước khi ghi xuống UART.
+- **POST /api/v1/ecu/send-raw-text**: Gửi chuỗi free-style (`{ "text": "..." }`), không bọc COBS/CRC16 và tự chuẩn hóa kết thúc bằng `\r\n` (`0x0D 0x0A`, tối đa 256 byte tính cả `\r\n`). **422** nếu rỗng hoặc vượt giới hạn, **409** nếu chưa kết nối UART.
 
 - **GET /api/v1/ecu/logs**: Lấy trực tiếp (one-shot fallback) 200 bản ghi log gần nhất (gồm cả chiều TX và RX).
+
+> **Chiều RX:** Hệ thống nhận song song frame COBS (kết thúc bằng `0x00`) và dòng free-style text không COBS (kết thúc bằng `\r\n`, được log dưới `command: "FREE TEXT"` và `data: { "text": "..." }`).
 
 ---
 

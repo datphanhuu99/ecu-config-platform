@@ -2,6 +2,7 @@ import logging
 import queue
 
 from app.ecu_traffic.codec.frame_parser import parse_frame
+from app.ecu_traffic.codec.free_text import decode_free_text
 from app.ecu_traffic.dispatcher.rx_payload_parser import parse_rx_payload
 from app.ecu_traffic.dispatcher.rx_registry import rx_registry
 from app.ecu_traffic.streaming.log_buffer import LogBuffer
@@ -37,6 +38,22 @@ class RxDispatcher(WorkerThread):
                 logger.exception("RxDispatcher failed on frame %s: %s", frame.hex().upper(), e)
 
     def _handle(self, frame: bytes) -> None:
+        free_text = decode_free_text(frame)
+        if free_text is not None:
+            parsed_data = {
+                "success": True,
+                "command": "FREE TEXT",
+                "data": {"text": free_text},
+                "message": None,
+                "raw_cmd_hex": frame.hex().upper(),
+            }
+            self._buffer.append(
+                direction="RX",
+                raw_frame_hex=frame.hex().upper(),
+                parsed_data=parsed_data,
+            )
+            return
+
         parsed = parse_frame(frame)
         if parsed is None:
             parsed_data = {

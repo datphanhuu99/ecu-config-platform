@@ -46,7 +46,7 @@ def send_raw(request: EcuRawSendRequest):
 
 @router.post("/send-raw-text", response_model=EcuSendResponse)
 def send_raw_text(request: EcuRawTextSendRequest):
-    """Send free-style console text as literal bytes, with no COBS/CRC framing."""
+    """Send free-style console text terminated with CRLF, with no COBS/CRC framing."""
     return EcuService.send_free_text_to_ecu(request)
 
 @router.post("/{id}/send", response_model=EcuSendResponse)

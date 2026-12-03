@@ -3,6 +3,7 @@ from typing import Literal, Optional, List, Dict, Union, Any
 from datetime import datetime
 from uuid import UUID
 
+from app.ecu_traffic.codec.free_text import encode_free_text
 from app.schemas.common import ActionResponse
 
 
@@ -52,14 +53,14 @@ class EcuRawSendRequest(BaseModel):
 
 
 class EcuRawTextSendRequest(BaseModel):
-    """Free-style console input: sent as literal bytes, no COBS framing or CRC16 added."""
+    """Free-style console input: sent as UTF-8 bytes terminated by CRLF, no COBS framing or CRC16 added."""
     text: str = Field(min_length=1)
 
     @field_validator("text")
     @classmethod
     def _check_byte_length(cls, value: str) -> str:
-        if len(value.encode("utf-8")) > RAW_COMMAND_MAX_BYTES:
-            raise ValueError(f"Max {RAW_COMMAND_MAX_BYTES} bytes.")
+        if len(encode_free_text(value)) > RAW_COMMAND_MAX_BYTES:
+            raise ValueError(f"Max {RAW_COMMAND_MAX_BYTES} bytes (including CRLF).")
         return value
 
 

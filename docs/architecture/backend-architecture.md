@@ -166,7 +166,7 @@ sequenceDiagram
 ```
 
 ### Flow 4: Receive from ECU (RX, background)
-**Mục đích:** Thread ngầm đọc byte liên tục, parse khung COBS, decode CRC16, và decode telemetry nhờ RAM Registry.
+**Mục đích:** Thread ngầm đọc byte liên tục, tách frame COBS (`0x00`) hoặc dòng free-style text (`\r\n`), decode CRC16/telemetry nhờ RAM Registry hoặc log trực tiếp dạng `FREE TEXT`.
 
 ```mermaid
 sequenceDiagram
@@ -176,30 +176,36 @@ sequenceDiagram
     participant RXR as UartReceiver (thread)
     participant Q as _rx_queue
     participant RXD as RxDispatcher (thread)
-    participant FP as frame_parser
+    participant FP as frame_parser / free_text
     participant REG as rx_registry (RAM)
     participant PP as rx_payload_parser
     participant LB as log_buffer
     participant WB as ws_broadcaster
 
-    ECU->>SR: bytes... 0x00
+    ECU->>SR: bytes... 0x00 (COBS) or text\r\n
     loop reader loop (timeout 100 ms)
-        RXR->>SR: read(1)
+        RXR->>SR: read(n)
         RXR->>RXR: append to buffer
         alt byte == 0x00
-            RXR->>Q: put_nowait(frame)
+            RXR->>Q: put_nowait(cobs_frame)
+        else ends with \r\n (printable UTF-8)
+            RXR->>Q: put_nowait(text_frame)
         end
     end
 
     loop dispatcher loop
         RXD->>Q: get(timeout=100 ms)
-        RXD->>FP: parse_frame(frame)
-        FP-->>RXD: ParsedFrame (cmd, data, crc_ok)
-        RXD->>REG: find_command(opcode, len)
-        REG-->>RXD: schema, warning
-        RXD->>PP: parse_rx_payload(data, schema)
-        PP-->>RXD: decoded dict
-        RXD->>LB: append(direction=RX, ...)
+        alt decode_free_text(frame) != None
+            RXD->>LB: append(direction=RX, command="FREE TEXT", ...)
+        else COBS frame
+            RXD->>FP: parse_frame(frame)
+            FP-->>RXD: ParsedFrame (cmd, data, crc_ok)
+            RXD->>REG: find_command(opcode, len)
+            REG-->>RXD: schema, warning
+            RXD->>PP: parse_rx_payload(data, schema)
+            PP-->>RXD: decoded dict
+            RXD->>LB: append(direction=RX, ...)
+        end
         LB->>WB: notify(entry)
     end
 ```

@@ -166,3 +166,43 @@ def test_dispatcher_warns_on_payload_length_mismatch():
     assert parsed["data"] is None
     assert "received data length (2 bytes) does not match configured length (4 bytes)" in parsed["message"]
     assert parsed["raw_cmd_hex"] == "660102"
+
+
+def test_dispatcher_decodes_crlf_free_text_frame():
+    q: "queue.Queue[bytes]" = queue.Queue(maxsize=10)
+    buf = LogBuffer()
+    dispatcher = RxDispatcher(q, buf)
+    dispatcher.start()
+
+    q.put(b"OK\r\n")
+
+    entries = _drain_buffer(buf, expected=1)
+    dispatcher.stop()
+
+    assert len(entries) == 1
+    entry = entries[0]
+    assert entry.direction == "RX"
+    assert entry.raw_frame_hex == b"OK\r\n".hex().upper()
+    assert entry.parsed_data == {
+        "success": True,
+        "command": "FREE TEXT",
+        "data": {"text": "OK"},
+        "message": None,
+        "raw_cmd_hex": b"OK\r\n".hex().upper(),
+    }
+
+
+def test_dispatcher_does_not_treat_binary_crlf_as_free_text():
+    q: "queue.Queue[bytes]" = queue.Queue(maxsize=10)
+    buf = LogBuffer()
+    dispatcher = RxDispatcher(q, buf)
+    dispatcher.start()
+
+    q.put(b"\x01\x02\r\n")
+
+    entries = _drain_buffer(buf, expected=1)
+    dispatcher.stop()
+
+    assert len(entries) == 1
+    assert entries[0].parsed_data["success"] is False
+    assert entries[0].parsed_data["command"] == "Unknown"
