@@ -53,7 +53,7 @@ class SyncService:
     _ACTION_UPDATED: Literal["updated"] = "updated"
 
     # Preview-diff: which scalar fields are compared, and at what level.
-    _COMMAND_DIFF_FIELDS = ["opcode", "name", "description"]
+    _COMMAND_DIFF_FIELDS = ["opcode", "name", "description", "tags"]
     _TX_PAYLOAD_DIFF_FIELDS = ["name", "size", "description", "type", "value", "sequence"]
     _RX_PAYLOAD_DIFF_FIELDS = ["name", "type", "size", "description", "sequence"]
 
