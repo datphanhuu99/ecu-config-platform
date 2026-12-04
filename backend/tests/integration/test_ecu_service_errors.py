@@ -296,7 +296,6 @@ def test_lifespan_shutdown_disconnects_uart(monkeypatch):
         nonlocal disconnect_calls
         disconnect_calls += 1
 
-    monkeypatch.setattr(main_mod, "init_db", lambda: None)
     monkeypatch.setattr(main_mod.uart_manager, "disconnect", _fake_disconnect)
 
     with TestClient(app):

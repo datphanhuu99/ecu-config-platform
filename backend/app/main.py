@@ -18,7 +18,7 @@ from app.core.exceptions import (
     NotFoundError,
 )
 from app.core.logging import setup_logging
-from app.db.session import init_db, engine
+from app.db.session import engine
 from sqlmodel import Session
 from app.ecu_traffic.dispatcher.rx_registry import rx_registry
 from app.ecu_traffic.streaming.log_buffer import log_buffer
@@ -31,7 +31,6 @@ setup_logging()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    init_db()
     try:
         with Session(engine) as session:
             rx_registry.load_all(session)
