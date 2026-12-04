@@ -4,18 +4,11 @@ from typing import Optional
 
 import serial
 
-from app.core.config import get_settings
+from app.core.config import settings
 from app.ecu_traffic.codec.free_text import FREE_TEXT_DELIMITER, decode_free_text
 from app.utils.worker_thread import WorkerThread
 
 logger = logging.getLogger(__name__)
-
-# Small reads keep the loop responsive to _stop_event without blocking on the
-# port. 100 ms is short enough for a snappy disconnect and long enough that we
-# are not busy-waiting when the ECU is quiet.
-READ_TIMEOUT_S = get_settings().rx_read_timeout_s
-MAX_FRAME_LEN = get_settings().rx_max_frame_bytes
-
 
 class UartReceiver(WorkerThread):
     """
@@ -31,11 +24,18 @@ class UartReceiver(WorkerThread):
     _THREAD_NAME = "ecu-rx-reader"
     _FRAME_DELIMITER = 0x00
 
-    def __init__(self, frame_queue: "queue.Queue[bytes]"):
+    def __init__(
+        self,
+        frame_queue: "queue.Queue[bytes]",
+        read_timeout_s: float = settings.rx_read_timeout_s,
+        max_frame_len: int = settings.rx_max_frame_bytes,
+    ):
         super().__init__()
         self._queue = frame_queue
         self._serial: Optional[serial.Serial] = None
         self._dropped_count = 0
+        self._read_timeout_s = read_timeout_s
+        self._max_frame_len = max_frame_len
 
     @property
     def dropped_count(self) -> int:
@@ -45,7 +45,7 @@ class UartReceiver(WorkerThread):
         if self.is_running():
             return
         self._serial = serial_conn
-        self._serial.timeout = READ_TIMEOUT_S
+        self._serial.timeout = self._read_timeout_s
         self._start_thread()
 
     def _on_stopped(self) -> None:
@@ -57,7 +57,7 @@ class UartReceiver(WorkerThread):
             try:
                 if not self._serial:
                     break
-                to_read = max(1, min(self._serial.in_waiting, MAX_FRAME_LEN))
+                to_read = max(1, min(self._serial.in_waiting, self._max_frame_len))
                 chunk = self._serial.read(to_read)
             except serial.SerialException as e:
                 logger.error("RxReader serial error: %s", e)
@@ -91,11 +91,11 @@ class UartReceiver(WorkerThread):
                     frame = bytes(buffer)
                     buffer.clear()
                     self._push(frame)
-                elif len(buffer) > MAX_FRAME_LEN:
+                elif len(buffer) > self._max_frame_len:
                     self._dropped_count += 1
                     logger.warning(
-                        "RxReader buffer exceeded MAX_FRAME_LEN (%d bytes). Resetting buffer (total dropped=%d).",
-                        MAX_FRAME_LEN,
+                        "RxReader buffer exceeded max_frame_len (%d bytes). Resetting buffer (total dropped=%d).",
+                        self._max_frame_len,
                         self._dropped_count,
                     )
                     buffer.clear()

@@ -8,13 +8,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Optional, Protocol
 
-from app.core.config import get_settings
+from app.core.config import settings
 from app.ecu_traffic.streaming.log_buffer import LogEntry
 
 logger = logging.getLogger(__name__)
-
-SEND_TIMEOUT_S = get_settings().ws_send_timeout_s
-
 
 class WsClientLike(Protocol):
     async def send_text(self, data: str) -> None: ...
@@ -37,10 +34,11 @@ class WsBroadcaster:
     SEND_TIMEOUT_S so the dispatcher never blocks on the network.
     """
 
-    def __init__(self):
+    def __init__(self, send_timeout_s: float = settings.ws_send_timeout_s):
         self._clients: dict[int, _ClientState] = {}
         self._lock = threading.Lock()
         self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._send_timeout_s = send_timeout_s
 
     def attach_loop(self, loop: Optional[asyncio.AbstractEventLoop]) -> None:
         """Called from lifespan startup/shutdown so on_entry knows where to schedule."""
@@ -81,7 +79,7 @@ class WsBroadcaster:
 
     async def _send_one(self, state: _ClientState, payload: str) -> None:
         try:
-            await asyncio.wait_for(state.ws.send_text(payload), timeout=SEND_TIMEOUT_S)
+            await asyncio.wait_for(state.ws.send_text(payload), timeout=self._send_timeout_s)
             state.sent += 1
         except asyncio.TimeoutError:
             await self._drop(state)

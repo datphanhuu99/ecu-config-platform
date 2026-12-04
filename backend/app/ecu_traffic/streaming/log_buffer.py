@@ -6,11 +6,9 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Callable, List, Literal, Optional, Union, Dict, Any
 
-from app.core.config import get_settings
+from app.core.config import settings
 
 logger = logging.getLogger(__name__)
-
-MAX_BUFFER_ENTRIES = get_settings().log_buffer_max_entries
 
 Direction = Literal["TX", "RX"]
 
@@ -36,7 +34,7 @@ class LogBuffer:
     block appenders.
     """
 
-    def __init__(self, max_entries: int = MAX_BUFFER_ENTRIES):
+    def __init__(self, max_entries: int = settings.log_buffer_max_entries):
         self._entries: deque = deque(maxlen=max_entries)
         self._lock = threading.Lock()
         self._subscribers: List[EntrySubscriber] = []

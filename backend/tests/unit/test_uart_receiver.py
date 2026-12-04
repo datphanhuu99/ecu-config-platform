@@ -1,8 +1,9 @@
 import queue
 import time
 
+from app.core.config import settings
 from app.ecu_traffic.codec.frame_builder import build_frame
-from app.ecu_traffic.transport.uart_receiver import UartReceiver, MAX_FRAME_LEN
+from app.ecu_traffic.transport.uart_receiver import UartReceiver
 
 
 class FakeSerial:
@@ -79,9 +80,10 @@ def test_reader_start_is_idempotent():
 
 def test_reader_buffer_exceeds_max_len_resets():
     q: "queue.Queue[bytes]" = queue.Queue(maxsize=10)
-    # We feed MAX_FRAME_LEN + 50 bytes without delimiter.
+    max_frame_len = settings.rx_max_frame_bytes
+    # We feed max_frame_len + 50 bytes without delimiter.
     # Buffer should reset, increasing dropped_count, and no frame is yielded.
-    chunks = [b"\x01" * (MAX_FRAME_LEN + 50), b"\x00"]
+    chunks = [b"\x01" * (max_frame_len + 50), b"\x00"]
     reader = UartReceiver(q)
     reader.start(FakeSerial(chunks))
     time.sleep(0.2)
