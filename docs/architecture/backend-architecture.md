@@ -49,7 +49,7 @@ flowchart TD
     TR <-- "UART bytes" --> ECU["ECU device"]
 ```
 
-Tất cả các luồng dưới đây chạy trong cùng 1 process Uvicorn worker. `UartClient`, `log_buffer` và `rx_registry` là các singleton.
+Tất cả các luồng dưới đây chạy trong cùng 1 process Uvicorn worker (`--workers 1`). `uart_pool` quản lý nhiều `UartClient` + `LogBuffer` độc lập theo từng phiên operator (`ecu_session` cookie), đảm bảo khóa độc quyền từng cổng UART; `rx_registry` là cache singleton dùng chung. Schema DB được quản lý qua **Alembic** (`alembic/`).
 
 ---
 
@@ -249,4 +249,5 @@ sequenceDiagram
 - **Queue Overflow:** Queue có `maxsize=1000`. Nếu ECU bắn dữ liệu quá nhanh, RXDispatcher xử lý không kịp, UartReceiver sẽ drop frame (lỗi không chặn thread đọc).
 - **Client treo WebSocket:** Nếu UI ngắt kết nối không sạch, WebSocket broadcaster áp dụng timeout `asyncio.wait_for`. Nếu không gửi được trong vòng 1s, socket đó bị drop silently để không nghẽn các clients khác.
 - **N+1 Prevention:** Các thao tác truy vấn CSDL 4 cấp độ đều dùng `selectinload` để xử lý eager load.
-- **Non-blocking Traffic File Logging:** `TrafficFileLogger` đăng ký làm subscriber của `log_buffer` nhưng chỉ đẩy bản ghi vào `queue.Queue` trên RAM (`put_nowait`) và dùng `QueueListener` chạy ở background thread riêng để ghi xuống `RotatingFileHandler` (10 MB/file, 19 file backup). Nhờ vậy việc ghi đĩa hay đổi tên 19 file khi xoay vòng không bao giờ làm nghẽn luồng `RxDispatcher` hay HTTP TX.
+- **Multi-ECU Port Locking & Auto-Release:** `UartPool` khóa độc quyền từng cổng theo `ecu_session` cookie (`409 Conflict` nếu trùng cổng, hỗ trợ `force=True` takeover). Cổng tự động được giải phóng trong 3 trường hợp: (1) operator gọi `/ecu/disconnect`, (2) background reaper phát hiện idle quá `ECU_SESSION_IDLE_TTL_S` (30 phút) hoặc mất WebSocket quá `ECU_WS_DISCONNECT_GRACE_S` (60s), và (3) `UartReceiver` gặp `SerialException` (rút cáp USB đột ngột) — tự nhả khóa ngay lập tức và dọn dẹp trên thread riêng. Khi server shutdown, `lifespan` gọi `uart_pool.disconnect_all()`.
+- **Non-blocking Traffic File Logging:** `TrafficFileLogger` đăng ký làm subscriber của từng `LogBuffer` (ghi kèm nhãn `port=...` vào chung 1 file xoay vòng `logs/ecu_traffic.log`), đẩy bản ghi vào `queue.Queue` trên RAM (`put_nowait`) và dùng `QueueListener` chạy ở background thread riêng để ghi xuống `RotatingFileHandler` (10 MB/file, 19 file backup). Nhờ vậy việc ghi đĩa hay đổi tên 19 file khi xoay vòng không bao giờ làm nghẽn luồng `RxDispatcher` hay HTTP TX.
