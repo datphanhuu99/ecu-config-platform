@@ -53,7 +53,7 @@ cp .env.example .env
 
 docker compose -f docker-compose.prod.yml up -d --build
 ```
-Nginx là điểm vào duy nhất (`http://<host>`), phục vụ Frontend SPA và reverse-proxy `/api/` + WebSocket sang Backend nội bộ.
+Nginx là điểm vào duy nhất (`http://<host>:${NGINX_PORT:-80}`), phục vụ Frontend SPA và reverse-proxy `/api/` + WebSocket sang Backend nội bộ.
 
 ```bash
 # Tắt các dịch vụ
