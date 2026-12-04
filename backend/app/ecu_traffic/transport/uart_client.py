@@ -47,7 +47,8 @@ class UartClient:
         else:
             self._uart_receiver.set_on_error(lambda _exc: callback())
 
-    def get_ports(self):
+    @staticmethod
+    def get_ports():
         """Get list of available COM ports"""
         try:
             return [port.device for port in serial.tools.list_ports.comports()]
@@ -134,8 +135,3 @@ class UartClient:
                 self._rx_queue.get_nowait()
             except queue.Empty:
                 break
-
-
-# One UART link per backend process: the port stays open across requests, so
-# every caller shares this instance.
-uart_manager = UartClient()
