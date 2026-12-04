@@ -29,7 +29,7 @@ class Settings(BaseSettings):
 
     # --- CORS ---
     # Only browser clients are affected; non-browser callers (curl, Postman) bypass CORS.
-    cors_origins: list[str] = Field(default_factory=lambda: ["*"])
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
 
     # --- Upload / sync limits ---
     max_upload_bytes: int = 5 * 1024 * 1024

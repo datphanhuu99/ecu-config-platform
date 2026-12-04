@@ -42,6 +42,5 @@ npm run lint
 ## 5. Configuration
 Ứng dụng frontend cần biết địa chỉ backend. Biến môi trường thường được config qua các file `.env` (ví dụ `.env.development`):
 ```bash
-VITE_API_BASE_URL=http://localhost:8000
-VITE_WS_BASE_URL=ws://localhost:8000
+VITE_API_URL=http://localhost:8000
 ```

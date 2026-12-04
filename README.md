@@ -13,12 +13,15 @@ Dự án cung cấp một nền tảng Web-based để cấu hình và theo dõi
 ## 2. Cấu trúc thư mục
 ```
 ecu-config-platform/
-├── backend/       # FastAPI, Pydantic, SQLModel, pyserial
-├── frontend/      # React, Vite, TypeScript
-├── docs/          # Tài liệu API, thiết kế kiến trúc, Changelog
-├── scripts/       # Các script chạy tự động cho CI/CD và local dev
-├── docker-compose.yml
-└── README.md      # Tài liệu tổng quan (bạn đang đọc file này)
+├── backend/                # FastAPI, Pydantic, SQLModel, Alembic, pyserial
+├── frontend/               # React, Vite, TypeScript
+├── nginx/                  # Reverse proxy config cho production
+├── docs/                   # Tài liệu API, thiết kế kiến trúc, Changelog
+├── scripts/                # Các script chạy tự động cho CI/CD và local dev
+├── docker-compose.yml      # Dev (DB + migrate + Backend; Frontend chạy npm run dev)
+├── docker-compose.prod.yml # Production (DB + migrate + Backend + Frontend + Nginx)
+├── .env.example            # Mẫu biến môi trường
+└── README.md               # Tài liệu tổng quan (bạn đang đọc file này)
 ```
 
 ## 3. Setup & Installation
@@ -29,18 +32,35 @@ cp .env.example .env
 *(Nếu phát triển local không dùng docker, vui lòng xem README của từng module frontend/backend).*
 
 ## 4. Running / Scripts
-Để khởi động toàn bộ dự án (Database + Backend + Frontend) bằng Docker Compose:
 
+### Development (Windows/WSL + `npm run dev`)
 ```bash
-# Khởi động ở chế độ background (detached)
+# Chạy Database + Alembic migration + Backend
 docker compose up -d --build
 
-# Tắt các dịch vụ
-docker compose down
+# Chạy Frontend ở thư mục frontend/
+cd frontend && npm run dev
 ```
-Sau khi khởi động, bạn có thể truy cập:
+Truy cập:
 - Frontend Dashboard: `http://localhost:5173`
 - Backend API Docs: `http://localhost:8000/docs`
+- Health check: `http://localhost:8000/health`
+
+### Production (Linux — Full stack qua Nginx)
+```bash
+cp .env.example .env
+# Cập nhật POSTGRES_PASSWORD, CORS_ORIGINS trong .env
+
+docker compose -f docker-compose.prod.yml up -d --build
+```
+Nginx là điểm vào duy nhất (`http://<host>`), phục vụ Frontend SPA và reverse-proxy `/api/` + WebSocket sang Backend nội bộ.
+
+```bash
+# Tắt các dịch vụ
+docker compose down
+# hoặc production:
+docker compose -f docker-compose.prod.yml down
+```
 
 ## 5. Configuration (Môi trường)
 ```bash

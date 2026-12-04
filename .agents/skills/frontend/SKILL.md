@@ -108,7 +108,7 @@ Phải tạo API wrapper:
 ```ts
 // api/httpClient.ts
 export const httpClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL,
+  baseURL: import.meta.env.VITE_API_URL,
   timeout: 10000,
 });
 ```

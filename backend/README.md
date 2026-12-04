@@ -10,6 +10,8 @@ Dịch vụ Backend (FastAPI) cho nền tảng ECU Configurator. Quản lý cấ
 ## 2. Cấu trúc thư mục chính
 ```text
 backend/
+├── alembic/                # Database schema migrations (Alembic)
+├── alembic.ini             # Cấu hình Alembic
 ├── app/
 │   ├── api/v1/routes/      # Route HTTP (REST) và WebSocket, chỉ nhận/trả request
 │   ├── core/               # Settings (config.py), logging, exception nghiệp vụ (exceptions.py)
@@ -52,13 +54,19 @@ pip install -r requirements.txt
 ```
 
 ## 4. Running / Scripts
+Chạy migration tạo bảng lần đầu (hoặc khi có migration mới) tại thư mục `backend/`:
+
+```bash
+alembic upgrade head
+```
+
 Để chạy server backend phục vụ dev (tự reload khi sửa code), chạy:
 
 ```bash
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 --workers 1
 ```
 > [!WARNING]
-> Bắt buộc phải để `--workers 1`. Hai worker không thể cùng lúc giành quyền điều khiển một cổng Serial vật lý.
+> Bắt buộc phải để `--workers 1`. Hai worker không thể cùng lúc giành quyền điều khiển các cổng Serial vật lý trong `UartPool`.
 
 ## 5. Testing
 Chạy tại thư mục `backend/` (đã kích hoạt môi trường ảo):
@@ -88,6 +96,11 @@ TRAFFIC_LOG_ENABLED=true
 TRAFFIC_LOG_PATH="logs/ecu_traffic.log"
 TRAFFIC_LOG_MAX_BYTES=10485760
 TRAFFIC_LOG_BACKUP_COUNT=19
+
+# Tuỳ chọn: Cấu hình Multi-ECU session cookie & tự động nhả cổng
+ECU_SESSION_COOKIE_NAME="ecu_session"
+ECU_SESSION_IDLE_TTL_S=1800
+ECU_WS_DISCONNECT_GRACE_S=60
 ```
 
 ---
