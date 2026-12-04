@@ -285,3 +285,21 @@ def test_send_raw_text_when_disconnected_returns_409(client_with_db):
     res = client_with_db.post("/api/v1/ecu/send-raw-text", json={"text": "abc"})
 
     assert res.status_code == 409
+
+
+def test_lifespan_shutdown_disconnects_uart(monkeypatch):
+    import app.main as main_mod
+
+    disconnect_calls = 0
+
+    def _fake_disconnect():
+        nonlocal disconnect_calls
+        disconnect_calls += 1
+
+    monkeypatch.setattr(main_mod, "init_db", lambda: None)
+    monkeypatch.setattr(main_mod.uart_manager, "disconnect", _fake_disconnect)
+
+    with TestClient(app):
+        assert disconnect_calls == 0
+
+    assert disconnect_calls == 1
