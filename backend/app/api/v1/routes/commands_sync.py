@@ -6,7 +6,7 @@ from fastapi.responses import StreamingResponse
 from uuid import UUID
 from sqlmodel import Session
 
-from app.core.config import get_settings
+from app.core.config import settings
 from app.db.session import get_session
 from app.schemas.sync import ImportPreviewResponse, ImportResponse
 from app.services.sync.sync_service import SyncService
@@ -14,7 +14,7 @@ from app.services.sync.sync_service import SyncService
 router = APIRouter()
 
 # Module-level so tests can monkey-patch without clearing the Settings cache.
-MAX_UPLOAD_BYTES = get_settings().max_upload_bytes
+MAX_UPLOAD_BYTES = settings.max_upload_bytes
 ALLOWED_UPLOAD_CONTENT_TYPES = {
     "application/zip",
     "application/x-zip-compressed",

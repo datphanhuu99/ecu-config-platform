@@ -2,7 +2,7 @@ import logging
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from app.core.config import get_settings
+from app.core.config import settings
 from app.ecu_traffic.streaming.log_buffer import log_buffer
 from app.ecu_traffic.streaming.ws_broadcaster import snapshot_payload, ws_broadcaster
 
@@ -18,7 +18,7 @@ def _origin_allowed(origin: str | None) -> bool:
     """Non-browser clients send no Origin; auth will gate them in a later commit."""
     if origin is None:
         return True
-    allowed = get_settings().cors_origins
+    allowed = settings.cors_origins
     return "*" in allowed or origin in allowed
 
 

@@ -8,7 +8,7 @@ import zipfile
 from pydantic import BaseModel, ValidationError
 from sqlmodel import Session
 
-from app.core.config import get_settings
+from app.core.config import settings
 from app.core.exceptions import DomainValidationError, NotFoundError
 from app.ecu_traffic.dispatcher.rx_registry import rx_registry
 from app.repositories import RxCmdRepo, TxCmdRepo
@@ -27,7 +27,7 @@ from app.validators import RxCmdValidator, TxCmdValidator
 from app.validators.base_cmd_validator import BaseCmdValidator
 
 # Module-level so tests can monkey-patch without clearing the Settings cache.
-MAX_UNCOMPRESSED_BYTES = get_settings().max_uncompressed_bytes
+MAX_UNCOMPRESSED_BYTES = settings.max_uncompressed_bytes
 
 
 class SyncService:
