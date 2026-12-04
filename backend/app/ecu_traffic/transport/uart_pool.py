@@ -67,7 +67,7 @@ class UartPool:
             self._file_entry_handler = file_entry_handler
 
     def get_ports(self) -> List[str]:
-        return UartClient().get_ports()
+        return UartClient.get_ports()
 
     def get_busy_ports(self, exclude_session_id: Optional[str] = None) -> List[str]:
         with self._lock:
