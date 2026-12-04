@@ -139,6 +139,8 @@ class UartPool:
             client=client,
             log_buffer=buf,
         )
+        if hasattr(client, "set_on_disconnect"):
+            client.set_on_disconnect(lambda _sid=session_id, _port=port: self._on_hardware_disconnect(_sid, _port))
         self._attach_sinks(session)
 
         try:
@@ -161,6 +163,23 @@ class UartPool:
             sess = self._detach_locked(session_id)
         if sess is not None:
             self._teardown_session(sess, close_ws=False)
+
+    def _on_hardware_disconnect(self, session_id: str, port: str) -> None:
+        """Release port lock immediately when the serial device drops (e.g. USB unplugged)."""
+        with self._lock:
+            sess = self._sessions_by_id.get(session_id)
+            if sess is None or sess.port != port:
+                return
+            detached = self._detach_locked(session_id)
+        if detached is not None:
+            logger.warning("Serial link lost on port %s (session %s); releasing port.", port, session_id)
+            # Teardown on a separate thread because this callback runs on UartReceiver's thread.
+            threading.Thread(
+                target=self._teardown_session,
+                args=(detached, True),
+                name=f"ecu-cleanup-{port}",
+                daemon=True,
+            ).start()
 
     def send_frame(self, session_id: str, data: bytes) -> str:
         with self._lock:

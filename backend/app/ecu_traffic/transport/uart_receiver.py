@@ -1,6 +1,6 @@
 import logging
 import queue
-from typing import Optional
+from typing import Callable, Optional
 
 import serial
 
@@ -29,6 +29,7 @@ class UartReceiver(WorkerThread):
         frame_queue: "queue.Queue[bytes]",
         read_timeout_s: float = settings.rx_read_timeout_s,
         max_frame_len: int = settings.rx_max_frame_bytes,
+        on_error: Optional[Callable[[Exception], None]] = None,
     ):
         super().__init__()
         self._queue = frame_queue
@@ -36,6 +37,10 @@ class UartReceiver(WorkerThread):
         self._dropped_count = 0
         self._read_timeout_s = read_timeout_s
         self._max_frame_len = max_frame_len
+        self._on_error = on_error
+
+    def set_on_error(self, callback: Optional[Callable[[Exception], None]]) -> None:
+        self._on_error = callback
 
     @property
     def dropped_count(self) -> int:
@@ -61,6 +66,11 @@ class UartReceiver(WorkerThread):
                 chunk = self._serial.read(to_read)
             except serial.SerialException as e:
                 logger.error("RxReader serial error: %s", e)
+                if not self._stop_event.is_set() and self._on_error is not None:
+                    try:
+                        self._on_error(e)
+                    except Exception:
+                        logger.exception("Error in RxReader on_error callback")
                 return
             except Exception as e:
                 logger.exception("RxReader unexpected error: %s", e)

@@ -13,6 +13,10 @@ class _FakeUartClient:
         self.connected = False
         self.sent = []
         self.disconnect_calls = 0
+        self._on_disconnect = None
+
+    def set_on_disconnect(self, callback):
+        self._on_disconnect = callback
 
     def connect(self, port: str, baudrate: int) -> None:
         self.port = port
@@ -103,3 +107,31 @@ def test_reap_expired_releases_idle_and_ws_disconnected_sessions():
     assert reaped_2 == ["COM3"]
     assert pool.get_status("op-idle")["connected"] is False
     assert set(closed_channels) == {"op-ws", "op-idle"}
+
+
+def test_hardware_disconnect_releases_port_lock_immediately():
+    import time
+
+    closed_channels = []
+    created_clients = []
+
+    def _factory(buf):
+        c = _FakeUartClient(buf)
+        created_clients.append(c)
+        return c
+
+    pool = UartPool(client_factory=_factory)
+    pool.configure_sinks(ws_close_channel=closed_channels.append)
+    pool.connect("op-a", "COM3", 115200)
+
+    # Simulate USB cable unplugged triggering on_disconnect from UartReceiver
+    created_clients[0]._on_disconnect()
+
+    # Lock is released immediately so another operator can connect right away
+    assert pool.get_busy_ports() == []
+    assert pool.get_status("op-a")["connected"] is False
+
+    # Teardown runs on a background thread; give it a moment to close WS & disconnect client
+    time.sleep(0.1)
+    assert created_clients[0].disconnect_calls == 1
+    assert closed_channels == ["op-a"]

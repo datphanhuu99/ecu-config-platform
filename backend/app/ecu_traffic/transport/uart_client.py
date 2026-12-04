@@ -2,7 +2,7 @@ import logging
 import queue
 import threading
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Callable, Optional
 
 import serial
 import serial.tools.list_ports
@@ -39,6 +39,13 @@ class UartClient:
         self._log_buffer = buffer if buffer is not None else log_buffer
         self._uart_receiver = UartReceiver(self._rx_queue)
         self._rx_dispatcher = RxDispatcher(self._rx_queue, self._log_buffer)
+
+    def set_on_disconnect(self, callback: Optional[Callable[[], None]]) -> None:
+        """Register a callback fired when the serial link drops unexpectedly."""
+        if callback is None:
+            self._uart_receiver.set_on_error(None)
+        else:
+            self._uart_receiver.set_on_error(lambda _exc: callback())
 
     def get_ports(self):
         """Get list of available COM ports"""

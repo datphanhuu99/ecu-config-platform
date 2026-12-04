@@ -143,3 +143,24 @@ def test_reader_discards_idle_bare_crlf_before_next_cobs_frame():
     reader.stop()
 
     assert frames == [cobs_frame]
+
+
+def test_reader_invokes_on_error_when_serial_disconnects():
+    import serial as pyserial
+
+    class _UnpluggedSerial:
+        timeout = None
+        in_waiting = 1
+
+        def read(self, size):
+            raise pyserial.SerialException("USB device unplugged")
+
+    errors = []
+    q: "queue.Queue[bytes]" = queue.Queue(maxsize=10)
+    reader = UartReceiver(q, on_error=errors.append)
+    reader.start(_UnpluggedSerial())
+    time.sleep(0.15)
+    reader.stop()
+
+    assert len(errors) == 1
+    assert isinstance(errors[0], pyserial.SerialException)
