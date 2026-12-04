@@ -23,6 +23,7 @@ from sqlmodel import Session
 from app.ecu_traffic.dispatcher.rx_registry import rx_registry
 from app.ecu_traffic.streaming.log_buffer import log_buffer
 from app.ecu_traffic.streaming.ws_broadcaster import ws_broadcaster
+from app.ecu_traffic.transport.uart_client import uart_manager
 from app.loggers import traffic_file_logger
 
 setup_logging()
@@ -44,6 +45,10 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        try:
+            uart_manager.disconnect()
+        except Exception:
+            logging.getLogger(__name__).exception("Failed to disconnect UART on shutdown")
         log_buffer.unsubscribe(ws_broadcaster.on_entry)
         log_buffer.unsubscribe(traffic_file_logger.on_entry)
         traffic_file_logger.stop()
