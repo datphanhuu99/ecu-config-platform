@@ -617,3 +617,53 @@ def test_export_with_ids_queries_by_ids_instead_of_loading_all(client_with_db, m
         "tx_commands": [f"tx-command-data/{tx_id}.json"],
         "rx_commands": [],
     }
+
+
+def test_check_import_diffs_command_tags(client_with_db):
+    existing = client_with_db.post(
+        "/api/v1/tx-commands/",
+        json={"opcode": 0x10, "name": "TaggedTx", "tags": "work", "payloads": []},
+    )
+    existing_id = existing.json()["id"]
+
+    incoming = {
+        "id": existing_id,
+        "opcode": 0x10,
+        "name": "TaggedTx",
+        "tags": "work,ecu",
+        "payloads": [],
+    }
+    res = client_with_db.post(
+        "/api/v1/sync/import/check",
+        files={"file": ("payload.zip", _make_import_zip_bytes(tx_commands=[incoming]), "application/zip")},
+    )
+
+    assert res.status_code == 200, res.text
+    entry = res.json()["entries"][0]
+    assert entry["action"] == "conflict"
+    assert entry["field_changes"] == [{"field": "tags", "old": "work", "new": "work,ecu"}]
+
+
+def test_check_import_ignores_normalized_equivalent_tags(client_with_db):
+    existing = client_with_db.post(
+        "/api/v1/tx-commands/",
+        json={"opcode": 0x10, "name": "TaggedTx", "tags": "work,ecu", "payloads": []},
+    )
+    existing_id = existing.json()["id"]
+
+    incoming = {
+        "id": existing_id,
+        "opcode": 0x10,
+        "name": "TaggedTx",
+        "tags": " WORK , ecu, work ",
+        "payloads": [],
+    }
+    res = client_with_db.post(
+        "/api/v1/sync/import/check",
+        files={"file": ("payload.zip", _make_import_zip_bytes(tx_commands=[incoming]), "application/zip")},
+    )
+
+    assert res.status_code == 200, res.text
+    entry = res.json()["entries"][0]
+    assert entry["action"] == "conflict"
+    assert entry["field_changes"] == []
