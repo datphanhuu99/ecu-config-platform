@@ -108,16 +108,19 @@ class EcuService:
         )
 
     @staticmethod
-    def send_free_text_to_ecu(request: EcuRawTextSendRequest) -> dict:
-        """Write the typed text to UART terminated by CRLF: no COBS framing, no CRC16."""
-        data = encode_free_text(request.text)
-
+    def _send_bytes(data: bytes) -> None:
         try:
             uart_manager.send_frame(data)
         except UartNotConnectedError as e:
             raise EcuNotConnectedError(str(e)) from e
         except UartError as e:
             raise EcuCommunicationError(f"Failed to send via UART: {e}") from e
+
+    @staticmethod
+    def send_free_text_to_ecu(request: EcuRawTextSendRequest) -> dict:
+        """Write the typed text to UART terminated by CRLF: no COBS framing, no CRC16."""
+        data = encode_free_text(request.text)
+        EcuService._send_bytes(data)
 
         log_buffer.append(
             direction="TX",
@@ -136,13 +139,7 @@ class EcuService:
     @staticmethod
     def _transmit(opcode: int, data: bytes, command_name: str, logged_data: Optional[dict]) -> dict:
         final_frame = build_frame(opcode, data)
-
-        try:
-            uart_manager.send_frame(final_frame)
-        except UartNotConnectedError as e:
-            raise EcuNotConnectedError(str(e)) from e
-        except UartError as e:
-            raise EcuCommunicationError(f"Failed to send via UART: {e}") from e
+        EcuService._send_bytes(final_frame)
 
         raw_cmd_bytes = opcode.to_bytes(1, byteorder='big') + data
 

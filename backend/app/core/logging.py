@@ -1,11 +1,10 @@
 import logging
 
-from app.core.config import get_settings
+from app.core.config import settings
 
 
 def setup_logging() -> None:
     """Configure the root logger once at app startup."""
-    settings = get_settings()
     level = getattr(logging, settings.log_level.upper(), logging.INFO)
 
     logging.basicConfig(

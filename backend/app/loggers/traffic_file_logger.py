@@ -5,7 +5,7 @@ from logging.handlers import QueueListener, RotatingFileHandler
 from pathlib import Path
 from typing import Optional
 
-from app.core.config import get_settings
+from app.core.config import settings
 from app.ecu_traffic.streaming.log_buffer import LogEntry
 
 logger = logging.getLogger(__name__)
@@ -44,7 +44,6 @@ class TrafficFileLogger:
         enabled: Optional[bool] = None,
         queue_maxsize: Optional[int] = None,
     ):
-        settings = get_settings()
         self._enabled = settings.traffic_log_enabled if enabled is None else enabled
         self._log_path = Path(log_path or settings.traffic_log_path)
         self._max_bytes = settings.traffic_log_max_bytes if max_bytes is None else max_bytes

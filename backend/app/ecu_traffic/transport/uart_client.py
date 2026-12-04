@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 import serial
 import serial.tools.list_ports
 
-from app.core.config import get_settings
+from app.core.config import settings
 from app.ecu_traffic.streaming.log_buffer import log_buffer
 from app.core.exceptions import (
     UartConnectError,
@@ -19,12 +19,8 @@ from app.ecu_traffic.transport.uart_receiver import UartReceiver
 
 logger = logging.getLogger(__name__)
 
-# Bounded so a chatty ECU cannot balloon memory; drops are surfaced by UartReceiver.
-RX_QUEUE_MAXSIZE = get_settings().rx_queue_maxsize
-
-
 class UartClient:
-    def __init__(self):
+    def __init__(self, rx_queue_maxsize: int = settings.rx_queue_maxsize):
         self.serial_conn = None
         self.port = None
         self.baudrate = None
@@ -33,7 +29,8 @@ class UartClient:
         # Only guards writes and connect/disconnect; UartReceiver owns reads
         # independently so TX is never blocked by a slow RX byte.
         self._writer_lock = threading.Lock()
-        self._rx_queue: "queue.Queue[bytes]" = queue.Queue(maxsize=RX_QUEUE_MAXSIZE)
+        # Bounded so a chatty ECU cannot balloon memory; drops are surfaced by UartReceiver.
+        self._rx_queue: "queue.Queue[bytes]" = queue.Queue(maxsize=rx_queue_maxsize)
         self._uart_receiver = UartReceiver(self._rx_queue)
         self._rx_dispatcher = RxDispatcher(self._rx_queue, log_buffer)
 

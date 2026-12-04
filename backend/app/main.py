@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
-from app.core.config import get_settings
+from app.core.config import settings
 from app.core.exceptions import (
     ConflictError,
     DomainError,
@@ -26,7 +26,6 @@ from app.ecu_traffic.streaming.ws_broadcaster import ws_broadcaster
 from app.loggers import traffic_file_logger
 
 setup_logging()
-settings = get_settings()
 
 
 @asynccontextmanager

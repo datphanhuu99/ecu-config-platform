@@ -146,7 +146,7 @@ async def test_client_that_raises_is_dropped():
 
 @pytest.mark.asyncio
 async def test_slow_client_times_out_and_is_dropped():
-    broadcaster = WsBroadcaster()
+    broadcaster = WsBroadcaster(send_timeout_s=0.05)
     broadcaster.attach_loop(asyncio.get_running_loop())
 
     async def sleeper(_: str) -> None:
@@ -156,14 +156,7 @@ async def test_slow_client_times_out_and_is_dropped():
     slow.send_text.side_effect = sleeper
     broadcaster.subscribe(slow)
 
-    # Patch the module-level timeout so the test does not have to wait a real second.
-    import app.ecu_traffic.streaming.ws_broadcaster as ws_mod
-    original_timeout = ws_mod.SEND_TIMEOUT_S
-    ws_mod.SEND_TIMEOUT_S = 0.05
-    try:
-        _run_broadcaster_from_worker(broadcaster, _make_entry())
-        await asyncio.sleep(0.2)
-    finally:
-        ws_mod.SEND_TIMEOUT_S = original_timeout
+    _run_broadcaster_from_worker(broadcaster, _make_entry())
+    await asyncio.sleep(0.2)
 
     assert broadcaster.client_count == 0
