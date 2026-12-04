@@ -45,13 +45,16 @@ class _FakeUart:
     def get_ports(self):
         raise self._error
 
-    def connect(self, port, baudrate):
+    def get_busy_ports(self, exclude_session_id=None):
+        return []
+
+    def connect(self, session_id, port, baudrate, force=False):
         raise self._error
 
-    def disconnect(self):
+    def disconnect(self, session_id):
         raise self._error
 
-    def send_frame(self, data):
+    def send_frame(self, session_id, data):
         raise self._error
 
 
@@ -110,7 +113,7 @@ def test_send_when_disconnected_returns_409_with_specific_message(client_with_db
 
 def test_send_write_failure_returns_500(client_with_db, monkeypatch):
     command_id = _create_tx_command(client_with_db)
-    monkeypatch.setattr(ecu_service, "uart_manager", _FakeUart(UartWriteError("device reset")))
+    monkeypatch.setattr(ecu_service, "uart_pool", _FakeUart(UartWriteError("device reset")))
 
     res = client_with_db.post(f"/api/v1/ecu/{command_id}/send", json={"payload": {"Value": 1}})
 
@@ -119,7 +122,7 @@ def test_send_write_failure_returns_500(client_with_db, monkeypatch):
 
 
 def test_connect_failure_returns_400(client_with_db, monkeypatch):
-    monkeypatch.setattr(ecu_service, "uart_manager", _FakeUart(UartConnectError("no such port")))
+    monkeypatch.setattr(ecu_service, "uart_pool", _FakeUart(UartConnectError("no such port")))
 
     res = client_with_db.post("/api/v1/ecu/connect", json={"port": "COM99", "baudrate": 115200})
 
@@ -128,7 +131,7 @@ def test_connect_failure_returns_400(client_with_db, monkeypatch):
 
 
 def test_ports_failure_returns_500_and_logs_exception(client_with_db, monkeypatch, caplog):
-    monkeypatch.setattr(ecu_service, "uart_manager", _FakeUart(UartError("enumeration failed")))
+    monkeypatch.setattr(ecu_service, "uart_pool", _FakeUart(UartError("enumeration failed")))
 
     with caplog.at_level("ERROR"):
         res = client_with_db.get("/api/v1/ecu/ports")
@@ -138,7 +141,7 @@ def test_ports_failure_returns_500_and_logs_exception(client_with_db, monkeypatc
 
 
 def test_unexpected_error_is_not_swallowed(client_with_db, monkeypatch):
-    monkeypatch.setattr(ecu_service, "uart_manager", _FakeUart(RuntimeError("bug")))
+    monkeypatch.setattr(ecu_service, "uart_pool", _FakeUart(RuntimeError("bug")))
 
     with TestClient(app, raise_server_exceptions=True) as raw_client:
         with pytest.raises(RuntimeError):
@@ -148,14 +151,19 @@ def test_unexpected_error_is_not_swallowed(client_with_db, monkeypatch):
 class _RecordingUart:
     def __init__(self):
         self.sent = []
+        self.logs = []
 
-    def send_frame(self, data):
+    def send_frame(self, session_id, data):
         self.sent.append(data)
+
+    def append_tx_log(self, session_id, raw_frame_hex, parsed_data):
+        log_buffer.append(direction="TX", raw_frame_hex=raw_frame_hex, parsed_data=parsed_data)
+        self.logs.append((session_id, raw_frame_hex, parsed_data))
 
 
 def test_send_raw_frames_bytes_and_logs_tx_entry(client_with_db, monkeypatch):
     uart = _RecordingUart()
-    monkeypatch.setattr(ecu_service, "uart_manager", uart)
+    monkeypatch.setattr(ecu_service, "uart_pool", uart)
 
     expected = build_frame(0xA1, bytes([0x01, 0x02]))
     res = client_with_db.post("/api/v1/ecu/send-raw", json={"hex": expected.hex().upper()})
@@ -173,7 +181,7 @@ def test_send_raw_frames_bytes_and_logs_tx_entry(client_with_db, monkeypatch):
 @pytest.mark.parametrize("bad_hex", ["", "A", "A1 01", "ZZ", "AB" * (RAW_COMMAND_MAX_BYTES + 1)])
 def test_send_raw_rejects_malformed_hex_with_422(client_with_db, monkeypatch, bad_hex):
     uart = _RecordingUart()
-    monkeypatch.setattr(ecu_service, "uart_manager", uart)
+    monkeypatch.setattr(ecu_service, "uart_pool", uart)
 
     res = client_with_db.post("/api/v1/ecu/send-raw", json={"hex": bad_hex})
 
@@ -183,7 +191,7 @@ def test_send_raw_rejects_malformed_hex_with_422(client_with_db, monkeypatch, ba
 
 def test_send_raw_accepts_frame_without_trailing_delimiter(client_with_db, monkeypatch):
     uart = _RecordingUart()
-    monkeypatch.setattr(ecu_service, "uart_manager", uart)
+    monkeypatch.setattr(ecu_service, "uart_pool", uart)
 
     res = client_with_db.post("/api/v1/ecu/send-raw", json={"hex": "071002012C27D8"})
 
@@ -204,7 +212,7 @@ def test_send_raw_accepts_frame_without_trailing_delimiter(client_with_db, monke
 )
 def test_send_raw_rejects_invalid_frame_with_400(client_with_db, monkeypatch, bad_frame):
     uart = _RecordingUart()
-    monkeypatch.setattr(ecu_service, "uart_manager", uart)
+    monkeypatch.setattr(ecu_service, "uart_pool", uart)
 
     res = client_with_db.post("/api/v1/ecu/send-raw", json={"hex": bad_frame})
 
@@ -220,7 +228,7 @@ def test_send_raw_when_disconnected_returns_409(client_with_db):
 
 def test_send_raw_text_appends_crlf_with_no_cobs_or_crc(client_with_db, monkeypatch):
     uart = _RecordingUart()
-    monkeypatch.setattr(ecu_service, "uart_manager", uart)
+    monkeypatch.setattr(ecu_service, "uart_pool", uart)
 
     res = client_with_db.post("/api/v1/ecu/send-raw-text", json={"text": "abc"})
 
@@ -238,7 +246,7 @@ def test_send_raw_text_appends_crlf_with_no_cobs_or_crc(client_with_db, monkeypa
 
 def test_send_raw_text_does_not_double_existing_crlf(client_with_db, monkeypatch):
     uart = _RecordingUart()
-    monkeypatch.setattr(ecu_service, "uart_manager", uart)
+    monkeypatch.setattr(ecu_service, "uart_pool", uart)
 
     res = client_with_db.post("/api/v1/ecu/send-raw-text", json={"text": "abc\r\n"})
 
@@ -249,7 +257,7 @@ def test_send_raw_text_does_not_double_existing_crlf(client_with_db, monkeypatch
 
 def test_send_raw_text_rejects_empty_text_with_422(client_with_db, monkeypatch):
     uart = _RecordingUart()
-    monkeypatch.setattr(ecu_service, "uart_manager", uart)
+    monkeypatch.setattr(ecu_service, "uart_pool", uart)
 
     res = client_with_db.post("/api/v1/ecu/send-raw-text", json={"text": ""})
 
@@ -259,7 +267,7 @@ def test_send_raw_text_rejects_empty_text_with_422(client_with_db, monkeypatch):
 
 def test_send_raw_text_allows_max_bytes_including_crlf(client_with_db, monkeypatch):
     uart = _RecordingUart()
-    monkeypatch.setattr(ecu_service, "uart_manager", uart)
+    monkeypatch.setattr(ecu_service, "uart_pool", uart)
 
     text = "a" * (RAW_COMMAND_MAX_BYTES - 2)
     res = client_with_db.post("/api/v1/ecu/send-raw-text", json={"text": text})
@@ -271,7 +279,7 @@ def test_send_raw_text_allows_max_bytes_including_crlf(client_with_db, monkeypat
 
 def test_send_raw_text_rejects_oversized_text_including_crlf_with_422(client_with_db, monkeypatch):
     uart = _RecordingUart()
-    monkeypatch.setattr(ecu_service, "uart_manager", uart)
+    monkeypatch.setattr(ecu_service, "uart_pool", uart)
 
     res = client_with_db.post(
         "/api/v1/ecu/send-raw-text", json={"text": "a" * (RAW_COMMAND_MAX_BYTES - 1)}
@@ -296,7 +304,7 @@ def test_lifespan_shutdown_disconnects_uart(monkeypatch):
         nonlocal disconnect_calls
         disconnect_calls += 1
 
-    monkeypatch.setattr(main_mod.uart_manager, "disconnect", _fake_disconnect)
+    monkeypatch.setattr(main_mod.uart_pool, "disconnect_all", _fake_disconnect)
 
     with TestClient(app):
         assert disconnect_calls == 0

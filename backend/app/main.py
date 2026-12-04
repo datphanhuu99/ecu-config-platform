@@ -23,10 +23,22 @@ from sqlmodel import Session
 from app.ecu_traffic.dispatcher.rx_registry import rx_registry
 from app.ecu_traffic.streaming.log_buffer import log_buffer
 from app.ecu_traffic.streaming.ws_broadcaster import ws_broadcaster
-from app.ecu_traffic.transport.uart_client import uart_manager
+from app.ecu_traffic.transport.uart_pool import uart_pool
 from app.loggers import traffic_file_logger
 
 setup_logging()
+
+
+_REAPER_INTERVAL_S = 15.0
+
+
+async def _session_reaper_loop() -> None:
+    while True:
+        await asyncio.sleep(_REAPER_INTERVAL_S)
+        try:
+            uart_pool.reap_expired()
+        except Exception:
+            logging.getLogger(__name__).exception("Error in UART session reaper")
 
 
 @asynccontextmanager
@@ -38,16 +50,28 @@ async def lifespan(app: FastAPI):
         logging.getLogger(__name__).warning("Failed to preload RX registry: %s", e)
 
     ws_broadcaster.attach_loop(asyncio.get_running_loop())
-    if traffic_file_logger.start():
+    file_logger_started = traffic_file_logger.start()
+    if file_logger_started:
         log_buffer.subscribe(traffic_file_logger.on_entry)
     log_buffer.subscribe(ws_broadcaster.on_entry)
+    uart_pool.configure_sinks(
+        ws_entry_handler=ws_broadcaster.on_entry,
+        ws_close_channel=ws_broadcaster.close_channel,
+        file_entry_handler=traffic_file_logger.on_entry if file_logger_started else None,
+    )
+    reaper_task = asyncio.create_task(_session_reaper_loop())
     try:
         yield
     finally:
+        reaper_task.cancel()
         try:
-            uart_manager.disconnect()
+            await reaper_task
+        except asyncio.CancelledError:
+            pass
+        try:
+            uart_pool.disconnect_all()
         except Exception:
-            logging.getLogger(__name__).exception("Failed to disconnect UART on shutdown")
+            logging.getLogger(__name__).exception("Failed to disconnect UART sessions on shutdown")
         log_buffer.unsubscribe(ws_broadcaster.on_entry)
         log_buffer.unsubscribe(traffic_file_logger.on_entry)
         traffic_file_logger.stop()

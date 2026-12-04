@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     rx_max_frame_bytes: int = 8192
     log_buffer_max_entries: int = 200
     ws_send_timeout_s: float = 1.0
+    ecu_session_cookie_name: str = "ecu_session"
+    ecu_session_idle_ttl_s: float = 1800.0
+    ecu_ws_disconnect_grace_s: float = 60.0
 
     # --- ECU traffic file logging ---
     traffic_log_enabled: bool = True

@@ -1,5 +1,6 @@
 import logging
 import queue
+from typing import Optional
 
 from app.ecu_traffic.codec.frame_parser import parse_frame
 from app.ecu_traffic.codec.free_text import decode_free_text
@@ -21,10 +22,14 @@ class RxDispatcher(WorkerThread):
     _THREAD_NAME = "ecu-rx-dispatcher"
     _QUEUE_POLL_TIMEOUT_S = 0.1
 
-    def __init__(self, frame_queue: "queue.Queue[bytes]", buffer: LogBuffer):
+    def __init__(self, frame_queue: "queue.Queue[bytes]", buffer: LogBuffer, port: Optional[str] = None):
         super().__init__()
         self._queue = frame_queue
         self._buffer = buffer
+        self._port = port
+
+    def set_port(self, port: Optional[str]) -> None:
+        self._port = port
 
     def _run(self) -> None:
         while not self._stop_event.is_set():
@@ -51,6 +56,7 @@ class RxDispatcher(WorkerThread):
                 direction="RX",
                 raw_frame_hex=frame.hex().upper(),
                 parsed_data=parsed_data,
+                port=self._port,
             )
             return
 
@@ -111,4 +117,5 @@ class RxDispatcher(WorkerThread):
             direction="RX",
             raw_frame_hex=frame.hex().upper(),
             parsed_data=parsed_data,
+            port=self._port,
         )

@@ -14,6 +14,7 @@ class EcuSendResponse(ActionResponse):
 class EcuConnectRequest(BaseModel):
     port: str
     baudrate: int
+    force: bool = False
 
 
 class EcuStatusData(BaseModel):
@@ -32,6 +33,7 @@ class EcuStatusResponse(BaseModel):
 class EcuPortsResponse(BaseModel):
     success: bool
     ports: List[str]
+    busy_ports: List[str] = Field(default_factory=list)
 
 
 class EcuPayloadSendRequest(BaseModel):
