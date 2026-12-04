@@ -20,8 +20,9 @@ def format_traffic_entry(entry: LogEntry) -> str:
     data_json = json.dumps(parsed.get("data"), ensure_ascii=False)
     message_json = json.dumps(parsed.get("message"), ensure_ascii=False)
 
+    port_part = f" | port={entry.port}" if entry.port else ""
     return (
-        f"{entry.timestamp.isoformat()} | {entry.direction} | {status_label} | "
+        f"{entry.timestamp.isoformat()} | {entry.direction} | {status_label}{port_part} | "
         f"cmd={json.dumps(command, ensure_ascii=False)} | "
         f"frame={entry.raw_frame_hex} | raw_cmd={raw_cmd_hex} | "
         f"data={data_json} | msg={message_json} | id={entry.id}"

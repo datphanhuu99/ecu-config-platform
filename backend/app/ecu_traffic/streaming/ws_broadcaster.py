@@ -21,6 +21,7 @@ class WsClientLike(Protocol):
 @dataclass
 class _ClientState:
     ws: WsClientLike
+    channel: str = "default"
     sent: int = 0
     dropped: int = 0
 
@@ -44,10 +45,10 @@ class WsBroadcaster:
         """Called from lifespan startup/shutdown so on_entry knows where to schedule."""
         self._loop = loop
 
-    def subscribe(self, ws: WsClientLike) -> None:
+    def subscribe(self, ws: WsClientLike, channel: str = "default") -> None:
         with self._lock:
-            self._clients[id(ws)] = _ClientState(ws=ws)
-        logger.info("WS client %d subscribed (total=%d)", id(ws), self.client_count)
+            self._clients[id(ws)] = _ClientState(ws=ws, channel=channel)
+        logger.info("WS client %d subscribed to channel=%s (total=%d)", id(ws), channel, self.client_count)
 
     def unsubscribe(self, ws: WsClientLike) -> None:
         with self._lock:
@@ -63,19 +64,37 @@ class WsBroadcaster:
         with self._lock:
             return len(self._clients)
 
-    def on_entry(self, entry: LogEntry) -> None:
+    def on_entry(self, entry: LogEntry, channel: str = "default") -> None:
         """Log buffer subscriber; runs on the thread that called append."""
         loop = self._loop
         if loop is None or loop.is_closed():
             return
         with self._lock:
-            targets = list(self._clients.values())
+            targets = [s for s in self._clients.values() if s.channel == channel]
         if not targets:
             return
 
         payload = json.dumps({"type": "entry", "entry": entry_to_dict(entry)})
         for state in targets:
             asyncio.run_coroutine_threadsafe(self._send_one(state, payload), loop)
+
+    def close_channel(self, channel: str) -> None:
+        """Close and unsubscribe all WS clients attached to a channel (e.g. on force takeover)."""
+        loop = self._loop
+        with self._lock:
+            targets = [s for s in self._clients.values() if s.channel == channel]
+            for s in targets:
+                self._clients.pop(id(s.ws), None)
+        if loop is None or loop.is_closed():
+            return
+        for state in targets:
+            asyncio.run_coroutine_threadsafe(self._close_only(state.ws), loop)
+
+    async def _close_only(self, ws: WsClientLike) -> None:
+        try:
+            await ws.close()
+        except Exception:
+            logger.debug("WS client %d already gone while closing channel", id(ws))
 
     async def _send_one(self, state: _ClientState, payload: str) -> None:
         try:

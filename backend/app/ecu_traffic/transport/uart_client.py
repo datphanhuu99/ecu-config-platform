@@ -2,12 +2,13 @@ import logging
 import queue
 import threading
 from datetime import datetime, timezone
+from typing import Optional
 
 import serial
 import serial.tools.list_ports
 
 from app.core.config import settings
-from app.ecu_traffic.streaming.log_buffer import log_buffer
+from app.ecu_traffic.streaming.log_buffer import LogBuffer, log_buffer
 from app.core.exceptions import (
     UartConnectError,
     UartError,
@@ -20,7 +21,11 @@ from app.ecu_traffic.transport.uart_receiver import UartReceiver
 logger = logging.getLogger(__name__)
 
 class UartClient:
-    def __init__(self, rx_queue_maxsize: int = settings.rx_queue_maxsize):
+    def __init__(
+        self,
+        rx_queue_maxsize: int = settings.rx_queue_maxsize,
+        buffer: Optional[LogBuffer] = None,
+    ):
         self.serial_conn = None
         self.port = None
         self.baudrate = None
@@ -31,8 +36,9 @@ class UartClient:
         self._writer_lock = threading.Lock()
         # Bounded so a chatty ECU cannot balloon memory; drops are surfaced by UartReceiver.
         self._rx_queue: "queue.Queue[bytes]" = queue.Queue(maxsize=rx_queue_maxsize)
+        self._log_buffer = buffer if buffer is not None else log_buffer
         self._uart_receiver = UartReceiver(self._rx_queue)
-        self._rx_dispatcher = RxDispatcher(self._rx_queue, log_buffer)
+        self._rx_dispatcher = RxDispatcher(self._rx_queue, self._log_buffer)
 
     def get_ports(self):
         """Get list of available COM ports"""
@@ -107,6 +113,7 @@ class UartClient:
                 raise UartWriteError(str(e)) from e
 
     def _start_rx_pipeline(self) -> None:
+        self._rx_dispatcher.set_port(self.port)
         self._rx_dispatcher.start()
         self._uart_receiver.start(self.serial_conn)
 

@@ -22,6 +22,7 @@ class LogEntry:
     raw_frame_hex: str
     parsed_data: Optional[Union[Dict[str, Any], str]]
     timestamp: datetime
+    port: Optional[str] = None
 
 
 class LogBuffer:
@@ -45,6 +46,7 @@ class LogBuffer:
         direction: Direction,
         raw_frame_hex: str,
         parsed_data: Optional[Union[Dict[str, Any], str]] = None,
+        port: Optional[str] = None,
     ) -> LogEntry:
         with self._lock:
             entry = LogEntry(
@@ -53,6 +55,7 @@ class LogBuffer:
                 raw_frame_hex=raw_frame_hex,
                 parsed_data=parsed_data,
                 timestamp=datetime.now(timezone.utc),
+                port=port,
             )
             self._entries.append(entry)
         self._notify(entry)
