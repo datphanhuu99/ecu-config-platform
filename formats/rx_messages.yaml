@@ -1091,7 +1091,7 @@
 - name: RESP_FOC_NODE_NODE
   msg_id: 14
   direction: rx
-  payload_len: 53
+  payload_len: 54
   selector: {response_op: 129}
   payload:
   - name: response_op
@@ -1178,6 +1178,9 @@
   - name: reject_count
     type: uint16
     endian: big
+  - name: owned
+    type: uint8
+    enum: {0: RELEASED, 1: CAN_OWNED}
 - name: RESP_FOC_NODE_CONFIG
   msg_id: 14
   direction: rx

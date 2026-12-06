@@ -229,7 +229,7 @@ class TestFocNodeProtocol(unittest.TestCase):
         self.assertEqual(fields["last_stop_cause"], 1)
         self.assertEqual(fields["rx_invalid_count"], 6)
 
-        node = bytearray(53)
+        node = bytearray(54)
         node[0:3] = bytes.fromhex("81 01 00")
         node[3] = 1
         node[10:14] = (-300).to_bytes(4, "big", signed=True)
@@ -237,6 +237,7 @@ class TestFocNodeProtocol(unittest.TestCase):
         node[30:32] = (-1200).to_bytes(2, "big", signed=True)
         node[32:34] = (24000).to_bytes(2, "big")
         node[51:53] = (9).to_bytes(2, "big")
+        node[53] = 1
         name, fields = self.parse(bytes(node))
         self.assertEqual(name, "RESP_FOC_NODE_NODE")
         self.assertEqual(
@@ -244,6 +245,7 @@ class TestFocNodeProtocol(unittest.TestCase):
             (1, -300, -250, -1200, 24000),
         )
         self.assertEqual(fields["reject_count"], 9)
+        self.assertEqual(fields["owned"], 1)
 
         self.assertEqual(self.parse(bytes.fromhex("81 08 00 0F")), ("RESP_FOC_NODE_CONFIG",
                          {"response_op": 129, "param_id": 8, "status": 0, "configured_mask": 15}))
