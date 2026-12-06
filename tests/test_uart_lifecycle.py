@@ -107,7 +107,24 @@ class TestSerialManager(unittest.TestCase):
                 rtscts=False,
                 timeout=0.1,
                 write_timeout=0.5,
+                exclusive=True,
             )
+
+    def test_second_instance_cannot_open_locked_port(self):
+        master_fd, slave_fd = os.openpty()
+        port = os.ttyname(slave_fd)
+        with tempfile.TemporaryDirectory() as log_dir:
+            first = SerialManager(port, log_dir=log_dir)
+            second = SerialManager(port, log_dir=log_dir)
+            try:
+                self.assertTrue(first.connect()[0])
+                success, message = second.connect()
+                self.assertFalse(success)
+                self.assertIn("lock", message.lower())
+            finally:
+                first.disconnect()
+                os.close(slave_fd)
+                os.close(master_fd)
 
     def test_send_raw_rejects_disconnected_transport(self):
         with tempfile.TemporaryDirectory() as log_dir:

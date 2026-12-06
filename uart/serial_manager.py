@@ -50,6 +50,9 @@ class SerialManager:
                 rtscts=self.rtscts,
                 timeout=0.1,
                 write_timeout=self.write_timeout,
+                # Lock the device so a second tool instance fails to open it
+                # instead of silently splitting the RX bytes with this one.
+                exclusive=True,
             )
             self.is_connected = True
             try:
