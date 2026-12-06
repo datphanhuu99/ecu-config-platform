@@ -49,18 +49,10 @@
   - name: desired_bitmap
     type: uint8
     default: 0
-    enum:
-      0: ALL_OFF
-      1: 5V_USB
-      3: 5V_USB + USB_HUB
-      7: 5V_USB + USB_HUB + HUB2
-      11: 5V_USB + USB_HUB + HUB3
-      15: 5V_USB + USB_HUB + HUB2 + HUB3
-      19: 5V_USB + USB_HUB + HUB4
-      23: 5V_USB + USB_HUB + HUB2 + HUB4
-      27: 5V_USB + USB_HUB + HUB3 + HUB4
-      31: ALL_ON
-    description: Valid F4 USB power combinations; HUB2/3/4 require 5V_USB and USB_HUB.
+    description: >-
+      F4 USB power bitmap (0x00..0x1F): bit0=5V_USB (1), bit1=USB_HUB (2),
+      bit2=HUB2 (4), bit3=HUB3 (8), bit4=HUB4 (16). 0=ALL_OFF, 31=ALL_ON.
+      HUB2/3/4 require 5V_USB and USB_HUB.
 - name: F4_RESTART_GET
   msg_id: 3
   direction: tx
@@ -88,18 +80,12 @@
   - name: requested_bitmap
     type: uint16
     endian: big
-    enum:
-      1: ECU_SYSTEM_RESET
-      2: MCU2
-      4: IMU
-      8: LR
-      16: EEPROM
-      32: UART2
-      64: UART1
-      128: CAN1
-      256: CAN2
-      511: ALL_TARGETS
-    description: F4 restart target bitmap. ECU_SYSTEM_RESET drops the current UART session.
+    default: 0
+    description: >-
+      Big-endian restart target bitmap: bit0=ECU_SYSTEM_RESET (1), bit1=MCU2 (2),
+      bit2=IMU (4), bit3=LR (8), bit4=EEPROM (16), bit5=UART2 (32),
+      bit6=UART1 (64), bit7=CAN1 (128), bit8=CAN2 (256), ALL_TARGETS (511 / 0x01FF).
+      ECU_SYSTEM_RESET drops the current UART session.
 - name: F1_POWER_GET
   msg_id: 3
   direction: tx
@@ -233,6 +219,40 @@
     type: uint8
     default: 0
     enum: {0: ALL, 1: SNAPSHOT, 2: HEALTH, 3: IDENTITY, 4: RUNTIME}
+- name: LIGHT_CONTROL_GET
+  msg_id: 13
+  direction: tx
+  payload:
+  - name: op
+    type: uint8
+    default: 1
+    enum: {1: GET}
+  - name: param_id
+    type: uint8
+    default: 0
+    enum: {0: LIGHT_CONTROL}
+- name: LIGHT_CONTROL_SET
+  msg_id: 13
+  direction: tx
+  payload:
+  - name: op
+    type: uint8
+    default: 2
+    enum: {2: SET}
+  - name: param_id
+    type: uint8
+    default: 0
+    enum: {0: LIGHT_CONTROL}
+  - name: mask
+    type: uint16
+    endian: big
+    default: 0
+    description: >-
+      Big-endian mask (valid range 0x0000..0x01FF):
+      bit0=RGB1 (0x0001), bit1=RGB2 (0x0002), bit2=RGB3 (0x0004),
+      bit3=PATROL (0x0008), bit4=BLINKER1 (0x0010), bit5=BLINKER2 (0x0020),
+      bit6=BLINKER3 (0x0040), bit7=BLINKER4 (0x0080), bit8=CAM_LED (0x0100).
+      0x0000=ALL_OFF, 0x01FF=ALL_ON.
 - name: CONFIG_IMU_GET
   msg_id: 32
   direction: tx

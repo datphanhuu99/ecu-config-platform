@@ -56,18 +56,8 @@ class TestProtocol(unittest.TestCase):
         command = loader.get_command("F4_POWER_SET")
         bitmap_field = command["payload"][2]
 
-        self.assertEqual(bitmap_field["enum"], {
-            0: "ALL_OFF",
-            1: "5V_USB",
-            3: "5V_USB + USB_HUB",
-            7: "5V_USB + USB_HUB + HUB2",
-            11: "5V_USB + USB_HUB + HUB3",
-            15: "5V_USB + USB_HUB + HUB2 + HUB3",
-            19: "5V_USB + USB_HUB + HUB4",
-            23: "5V_USB + USB_HUB + HUB2 + HUB4",
-            27: "5V_USB + USB_HUB + HUB3 + HUB4",
-            31: "ALL_ON",
-        })
+        self.assertNotIn("enum", bitmap_field)
+        self.assertIn("F4 USB power bitmap", bitmap_field["description"])
         self.assertEqual(Packer().pack(command, {"op": 2, "param_id": 1, "desired_bitmap": 31}), b"\x02\x01\x1F")
 
     def test_f4_restart_target_options_pack_as_big_endian_mask(self):
@@ -76,8 +66,8 @@ class TestProtocol(unittest.TestCase):
         command = loader.get_command("F4_RESTART_EXEC")
         target_field = command["payload"][2]
 
-        self.assertEqual(target_field["enum"][0x0100], "CAN2")
-        self.assertEqual(target_field["enum"][0x01FF], "ALL_TARGETS")
+        self.assertNotIn("enum", target_field)
+        self.assertIn("CAN2 (256)", target_field["description"])
         self.assertEqual(
             Packer().pack(command, {"op": 3, "param_id": 2, "requested_bitmap": 0x0100}),
             bytes.fromhex("03 02 01 00"),
@@ -141,3 +131,52 @@ class TestProtocol(unittest.TestCase):
                 ],
             },
         )
+
+    def test_light_control_commands_pack_expected_vectors(self):
+        loader = FormatLoader("formats")
+        loader.load_all()
+        packer = Packer()
+
+        cmd_get = loader.get_command("LIGHT_CONTROL_GET")
+        self.assertIsNotNone(cmd_get)
+        self.assertEqual(packer.pack(cmd_get, {"op": 1, "param_id": 0}), bytes.fromhex("01 00"))
+
+        cmd_set = loader.get_command("LIGHT_CONTROL_SET")
+        self.assertIsNotNone(cmd_set)
+        self.assertEqual(
+            packer.pack(cmd_set, {"op": 2, "param_id": 0, "mask": 0x0101}),
+            bytes.fromhex("02 00 01 01"),
+        )
+
+    def test_light_control_responses_parse_expected_variants(self):
+        loader = FormatLoader("formats")
+        loader.load_all()
+        parser = Parser()
+
+        # Success response (5 bytes: op=0x81, param=0x00, status=0x00, mask=0x0101)
+        resp_ok_raw = bytes.fromhex("81 00 00 01 01")
+        variant_ok = loader.get_rx_message(13, payload_len=len(resp_ok_raw), payload=resp_ok_raw)
+        self.assertEqual(variant_ok["name"], "RESP_LIGHT_CONTROL")
+        self.assertEqual(
+            parser.parse(variant_ok, resp_ok_raw),
+            {"response_op": 129, "param_id": 0, "status": 0, "commanded_mask": 0x0101},
+        )
+
+        # Timeout detail error response (4 bytes: op=0x82, param=0x00, status=0x04, detail=0x02 TIMEOUT)
+        resp_detail_raw = bytes.fromhex("82 00 04 02")
+        variant_detail = loader.get_rx_message(13, payload_len=len(resp_detail_raw), payload=resp_detail_raw)
+        self.assertEqual(variant_detail["name"], "RESP_LIGHT_CONTROL_DETAIL")
+        self.assertEqual(
+            parser.parse(variant_detail, resp_detail_raw),
+            {"response_op": 130, "param_id": 0, "status": 4, "error_detail": 2},
+        )
+
+        # BUSY error response (3 bytes: op=0x82, param=0x00, status=0x07 BUSY)
+        resp_err_raw = bytes.fromhex("82 00 07")
+        variant_err = loader.get_rx_message(13, payload_len=len(resp_err_raw), payload=resp_err_raw)
+        self.assertEqual(variant_err["name"], "RESP_LIGHT_CONTROL_ERROR")
+        self.assertEqual(
+            parser.parse(variant_err, resp_err_raw),
+            {"response_op": 130, "param_id": 0, "status": 7},
+        )
+

@@ -176,6 +176,38 @@ class TestUARTControllerLifecycle(unittest.TestCase):
             },
         )
 
+    def test_light_control_roundtrip_through_controller(self):
+        controller = UARTController(formats_dir="formats")
+        transport = FakeSerialManager()
+        controller.serial_manager = transport
+
+        # TX: LIGHT_CONTROL_SET with mask 0x0101 (RGB1 + CAM_LED)
+        success = controller.send_command(
+            "LIGHT_CONTROL_SET",
+            {"op": 2, "param_id": 0, "mask": 0x0101},
+        )
+        self.assertTrue(success)
+        # Wire: CMD=0x0D, OP=0x02, PARAM=0x00, MASK=0x01 0x01
+        self.assertEqual(cobs_decode(transport.sent_data[0][1:])[:-2], bytes.fromhex("0D 02 00 01 01"))
+
+        # RX: response with commanded_mask 0x0101
+        received = []
+        controller.on_message_received_cb = lambda *message: received.append(message)
+        payload = bytes.fromhex("81 00 00 01 01")
+        controller._internal_on_message_received(0x0D, payload)
+
+        self.assertEqual(received[0][0], 0x0D)
+        self.assertEqual(
+            received[0][2],
+            {
+                "response_op": "RESP_OK",
+                "param_id": "LIGHT_CONTROL",
+                "status": "OK",
+                "commanded_mask": 0x0101,
+            },
+        )
+
+
     def test_successful_send_emits_one_tx_status(self):
         with tempfile.TemporaryDirectory() as formats_dir:
             controller = make_controller(formats_dir)

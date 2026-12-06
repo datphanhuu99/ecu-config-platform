@@ -82,3 +82,33 @@
     từ các F4 commits `c209d56`, `38928b7`, và `d56ac51`.
 *   **Verification gap:** Unit tests xác minh golden vectors và parsing; chưa có ECU F4 hoặc serial loopback để xác
     nhận wiring/baudrate và phản hồi trên phần cứng thực.
+
+---
+
+## 7. Cập nhật phiên 2026-10-03
+
+*   **Light control protocol:** Đồng bộ cấu hình tool theo F4 commit `6464f05` (`feat: add UART-to-CAN light control transactions`):
+    *   `formats/commands.yaml`: Bổ sung `LIGHT_CONTROL_GET` (op=1, param=0) và `LIGHT_CONTROL_SET` (op=2, param=0, mask=uint16 big-endian) với `msg_id: 13` (`0x0D`), hỗ trợ 9 kênh đèn (RGB1–3, PATROL, BLINKER1–4, CAM_LED) trong dải `0x0000..0x01FF`.
+    *   `formats/rx_messages.yaml`: Bổ sung 3 biến thể phản hồi cho `msg_id: 13`:
+        *   `RESP_LIGHT_CONTROL`: payload_len 5 (`op=129`, `param_id=0`, `status=0`, `commanded_mask=uint16 BE`).
+        *   `RESP_LIGHT_CONTROL_DETAIL`: payload_len 4 (`op=130`, `param_id=0`, `status=4`, `error_detail` enum 1..6: TX_ERROR, TIMEOUT, REMOTE_INVALID, APPLY_FAILED, MASK_MISMATCH, CAN_RESTART).
+        *   `RESP_LIGHT_CONTROL_ERROR`: payload_len 3 (`op=130`, `status` enum cho các lỗi validation và BUSY).
+*   **Verification:**
+    *   Bổ sung test đóng gói vector và bóc tách các biến thể RX trong `tests/test_protocol.py`.
+    *   Bổ sung test round-trip controller trong `tests/test_uart_lifecycle.py`.
+    *   Chạy toàn bộ test suite: 33/33 tests pass.
+*   **Verification gap:**
+    *   Chưa kiểm thử trực tiếp trên phần cứng ECU F4 / CAN bus F1 và terminal TUI thực tế.
+
+---
+
+## 8. Cập nhật phiên 2026-10-04
+
+*   **Command UI input customization:**
+    *   `formats/commands.yaml`: Chuyển trường `desired_bitmap` trong `F4_POWER_SET` và `requested_bitmap` trong `F4_RESTART_EXEC` từ dropdown cố định (`enum:`) sang ô nhập tay (`Input`), đưa toàn bộ thông tin ánh xạ bit vào `description`.
+    *   Giữ nguyên các trường định danh giao thức cố định (`op`, `param_id`) để đảm bảo không gửi nhầm opcode/param sai giao thức.
+*   **Verification:**
+    *   Cập nhật `tests/test_protocol.py` để xác nhận các trường trên không còn bị ràng buộc enum và đóng gói nhị phân (Packer) chính xác.
+    *   Chạy toàn bộ test suite: 33/33 tests pass.
+
+

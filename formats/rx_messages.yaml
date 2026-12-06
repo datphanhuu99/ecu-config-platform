@@ -979,3 +979,59 @@
   - name: status
     type: uint8
     enum: {1: UNSUPPORTED, 2: INVALID_LENGTH, 3: INVALID_OP, 4: ERROR, 5: UNKNOWN_CMD, 6: INVALID_PARAM, 7: BUSY, 8: DEPENDENCY}
+- name: RESP_LIGHT_CONTROL
+  msg_id: 13
+  direction: rx
+  payload_len: 5
+  selector: {response_op: 129, param_id: 0}
+  payload:
+  - name: response_op
+    type: uint8
+    enum: {129: RESP_OK}
+  - name: param_id
+    type: uint8
+    enum: {0: LIGHT_CONTROL}
+  - name: status
+    type: uint8
+    enum: {0: OK, 1: UNSUPPORTED, 2: INVALID_LENGTH, 3: INVALID_OP, 4: ERROR, 5: UNKNOWN_CMD, 6: INVALID_PARAM, 7: BUSY}
+  - name: commanded_mask
+    type: uint16
+    endian: big
+- name: RESP_LIGHT_CONTROL_DETAIL
+  msg_id: 13
+  direction: rx
+  payload_len: 4
+  selector: {response_op: 130, param_id: 0}
+  payload:
+  - name: response_op
+    type: uint8
+    enum: {130: RESP_ERROR}
+  - name: param_id
+    type: uint8
+    enum: {0: LIGHT_CONTROL}
+  - name: status
+    type: uint8
+    enum: {0: OK, 1: UNSUPPORTED, 2: INVALID_LENGTH, 3: INVALID_OP, 4: ERROR, 5: UNKNOWN_CMD, 6: INVALID_PARAM, 7: BUSY}
+  - name: error_detail
+    type: uint8
+    enum:
+      1: TX_ERROR
+      2: TIMEOUT
+      3: REMOTE_INVALID
+      4: APPLY_FAILED
+      5: MASK_MISMATCH
+      6: CAN_RESTART
+- name: RESP_LIGHT_CONTROL_ERROR
+  msg_id: 13
+  direction: rx
+  payload_len: 3
+  selector: {response_op: 130}
+  payload:
+  - name: response_op
+    type: uint8
+    enum: {130: RESP_ERROR}
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum: {0: OK, 1: UNSUPPORTED, 2: INVALID_LENGTH, 3: INVALID_OP, 4: ERROR, 5: UNKNOWN_CMD, 6: INVALID_PARAM, 7: BUSY}
