@@ -154,6 +154,36 @@ class UARTController:
         self._notify_status("TX", f"Command: {cmd_name} | Values: {values}", "blue")
         return True
 
+    def send_command_line(self, line: str) -> bool:
+        """
+        Send '/send NAME field=value ...' typed in the terminal input.
+        Omitted fields take the YAML default; values accept decimal or 0x hex.
+        """
+        parts = line.split()
+        if len(parts) < 2 or parts[0] != "/send":
+            self._notify_status("ERROR", "Usage: /send COMMAND_NAME field=value ...", "red")
+            return False
+        cmd_def = self.format_loader.get_command(parts[1])
+        if not cmd_def:
+            self._notify_status("ERROR", f"Command definition '{parts[1]}' not found", "red")
+            return False
+        values = {
+            field["name"]: field["default"]
+            for field in cmd_def.get("payload", [])
+            if field.get("default") is not None
+        }
+        for token in parts[2:]:
+            name, sep, raw = token.partition("=")
+            if not sep or not name or not raw:
+                self._notify_status("ERROR", f"Bad argument '{token}', expected field=value", "red")
+                return False
+            try:
+                values[name] = int(raw, 0)
+            except ValueError:
+                self._notify_status("ERROR", f"Bad number '{raw}' for field '{name}'", "red")
+                return False
+        return self.send_command(parts[1], values)
+
     def set_protocol_config(self, mode: str, crc_type: str, endian: str) -> None:
         """
         Update FrameCodec settings dynamically.

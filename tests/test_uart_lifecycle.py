@@ -172,6 +172,27 @@ class TestUARTControllerLifecycle(unittest.TestCase):
         self.assertTrue(success)
         self.assertEqual(cobs_decode(transport.sent_data[0][1:])[:-2], bytes.fromhex("03 02 01 1F"))
 
+    def test_send_command_line_fills_defaults_and_parses_numbers(self):
+        controller = UARTController(formats_dir="formats")
+        transport = FakeSerialManager()
+        controller.serial_manager = transport
+
+        self.assertTrue(controller.send_command_line("/send FOC_NODE_SPEED_RUN target_rpm=-300 limit_rpm=0x3E8"))
+
+        self.assertEqual(
+            cobs_decode(transport.sent_data[0][1:])[:-2],
+            bytes.fromhex("0E 03 01 01 FE D4 01 F4 03 E8"),
+        )
+
+    def test_send_command_line_rejects_bad_input_without_sending(self):
+        controller = UARTController(formats_dir="formats")
+        transport = FakeSerialManager()
+        controller.serial_manager = transport
+
+        for line in ("/send", "/send NO_SUCH_CMD", "/send FOC_NODE_STOP param_id", "/send FOC_NODE_STOP param_id=x"):
+            self.assertFalse(controller.send_command_line(line))
+        self.assertEqual(transport.sent_data, [])
+
     def test_f4_power_response_parses_without_wire_target_id(self):
         controller = UARTController(formats_dir="formats")
         received = []

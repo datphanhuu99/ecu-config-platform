@@ -60,7 +60,10 @@ class TerminalScreen(Screen):
     def send_terminal_input(self):
         tx_input = self.query_one("#tx_input")
         text = tx_input.value
-        if text:
+        if text.startswith("/send"):
+            self.app.controller.send_command_line(text)
+            tx_input.value = ""
+        elif text:
             self.app.send_text(text)
             tx_input.value = ""
 
