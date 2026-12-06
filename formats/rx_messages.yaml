@@ -1035,3 +1035,193 @@
   - name: status
     type: uint8
     enum: {0: OK, 1: UNSUPPORTED, 2: INVALID_LENGTH, 3: INVALID_OP, 4: ERROR, 5: UNKNOWN_CMD, 6: INVALID_PARAM, 7: BUSY}
+- name: RESP_FOC_NODE_SYSTEM
+  msg_id: 14
+  direction: rx
+  payload_len: 25
+  selector: {response_op: 129, param_id: 0}
+  payload:
+  - name: response_op
+    type: uint8
+    enum: {129: RESP_OK, 130: RESP_ERROR}
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum: {0: OK, 1: UNSUPPORTED, 2: INVALID_LENGTH, 3: INVALID_OP, 4: ERROR, 5: UNKNOWN_CMD, 6: INVALID_PARAM, 7: BUSY, 8: DEPENDENCY}
+  - name: enabled
+    type: uint8
+    enum: {0: DISABLED, 1: ENABLED}
+  - name: estop_latched
+    type: uint8
+  - name: configured_mask
+    type: uint8
+  - name: online_mask
+    type: uint8
+  - name: faulted_mask
+    type: uint8
+  - name: heartbeat_sequence
+    type: uint8
+  - name: session_nonce
+    type: uint16
+    endian: big
+  - name: last_stop_cause
+    type: uint8
+    enum: {0: NONE, 1: NODE_LOST, 2: NODE_FAULT, 3: START_REJECTED, 4: RUN_DROPPED}
+  - name: last_stop_node
+    type: uint8
+  - name: pair_stop_count
+    type: uint16
+    endian: big
+  - name: estop_count
+    type: uint16
+    endian: big
+  - name: bus_off_count
+    type: uint16
+    endian: big
+  - name: tx_error_count
+    type: uint16
+    endian: big
+  - name: tx_overrun_count
+    type: uint16
+    endian: big
+  - name: rx_invalid_count
+    type: uint16
+    endian: big
+- name: RESP_FOC_NODE_NODE
+  msg_id: 14
+  direction: rx
+  payload_len: 53
+  selector: {response_op: 129}
+  payload:
+  - name: response_op
+    type: uint8
+    enum: {129: RESP_OK, 130: RESP_ERROR}
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum: {0: OK, 1: UNSUPPORTED, 2: INVALID_LENGTH, 3: INVALID_OP, 4: ERROR, 5: UNKNOWN_CMD, 6: INVALID_PARAM, 7: BUSY, 8: DEPENDENCY}
+  - name: node_id
+    type: uint8
+  - name: configured
+    type: uint8
+  - name: steering
+    type: uint8
+  - name: online
+    type: uint8
+  - name: faulted
+    type: uint8
+  - name: request_mode
+    type: uint8
+  - name: phase
+    type: uint8
+    enum: {0: IDLE, 1: ARMING, 2: STARTING, 3: RUNNING}
+  - name: target
+    type: int32
+    endian: big
+  - name: ramp_rpm_per_s
+    type: uint16
+    endian: big
+  - name: limit_rpm
+    type: uint16
+    endian: big
+  - name: seen_mask
+    type: uint8
+  - name: status_age_ms
+    type: uint16
+    endian: big
+  - name: generation
+    type: uint8
+  - name: state
+    type: uint8
+  - name: fault
+    type: uint8
+  - name: measured
+    type: int32
+    endian: big
+  - name: flags
+    type: uint8
+  - name: can_health
+    type: uint8
+  - name: iq_ma
+    type: int16
+    endian: big
+  - name: vbus_mv
+    type: uint16
+    endian: big
+  - name: id_ma
+    type: int16
+    endian: big
+  - name: encoder_rejects
+    type: uint8
+  - name: late_loops
+    type: uint8
+  - name: identity_position
+    type: uint8
+  - name: firmware_commit
+    type: uint32
+    endian: big
+  - name: last_event_reason
+    type: uint8
+  - name: last_event_state
+    type: uint8
+  - name: event_count
+    type: uint16
+    endian: big
+  - name: lost_count
+    type: uint16
+    endian: big
+  - name: fault_count
+    type: uint16
+    endian: big
+  - name: reject_count
+    type: uint16
+    endian: big
+- name: RESP_FOC_NODE_CONFIG
+  msg_id: 14
+  direction: rx
+  payload_len: 4
+  selector: {response_op: 129, param_id: 8}
+  payload:
+  - name: response_op
+    type: uint8
+    enum: {129: RESP_OK, 130: RESP_ERROR}
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum: {0: OK, 1: UNSUPPORTED, 2: INVALID_LENGTH, 3: INVALID_OP, 4: ERROR, 5: UNKNOWN_CMD, 6: INVALID_PARAM, 7: BUSY, 8: DEPENDENCY}
+  - name: configured_mask
+    type: uint8
+- name: RESP_FOC_NODE_DEPENDENCY
+  msg_id: 14
+  direction: rx
+  payload_len: 4
+  selector: {response_op: 130}
+  payload:
+  - name: response_op
+    type: uint8
+    enum: {129: RESP_OK, 130: RESP_ERROR}
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum: {0: OK, 1: UNSUPPORTED, 2: INVALID_LENGTH, 3: INVALID_OP, 4: ERROR, 5: UNKNOWN_CMD, 6: INVALID_PARAM, 7: BUSY, 8: DEPENDENCY}
+  - name: manager_error
+    type: uint8
+    enum: {0: NONE, 1: INVALID_NODE, 2: INVALID_TARGET, 3: WRONG_ROLE, 4: NOT_CONFIGURED, 5: NOT_ENABLED, 6: NODE_UNAVAILABLE, 7: ENABLED}
+- name: RESP_FOC_NODE_ACK
+  msg_id: 14
+  direction: rx
+  payload_len: 3
+  selector: {}
+  payload:
+  - name: response_op
+    type: uint8
+    enum: {129: RESP_OK, 130: RESP_ERROR}
+  - name: param_id
+    type: uint8
+  - name: status
+    type: uint8
+    enum: {0: OK, 1: UNSUPPORTED, 2: INVALID_LENGTH, 3: INVALID_OP, 4: ERROR, 5: UNKNOWN_CMD, 6: INVALID_PARAM, 7: BUSY, 8: DEPENDENCY}

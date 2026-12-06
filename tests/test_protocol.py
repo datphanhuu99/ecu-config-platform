@@ -180,3 +180,73 @@ class TestProtocol(unittest.TestCase):
             {"response_op": 130, "param_id": 0, "status": 7},
         )
 
+
+
+class TestFocNodeProtocol(unittest.TestCase):
+    def setUp(self):
+        self.loader = FormatLoader("formats")
+        self.loader.load_all()
+
+    def pack(self, name, values):
+        return Packer().pack(self.loader.get_command(name), values)
+
+    def test_foc_node_commands_pack_f4_cli_vectors(self):
+        self.assertEqual(self.pack("FOC_NODE_SYSTEM_GET", {"op": 1, "param_id": 0}), bytes.fromhex("01 00"))
+        self.assertEqual(
+            self.pack("FOC_NODE_SYSTEM_ENABLE", {"op": 2, "param_id": 0, "enable": 1}), bytes.fromhex("02 00 01")
+        )
+        self.assertEqual(self.pack("FOC_NODE_GET", {"op": 1, "param_id": 3}), bytes.fromhex("01 03"))
+        self.assertEqual(
+            self.pack(
+                "FOC_NODE_SPEED_RUN",
+                {"op": 3, "param_id": 1, "action": 1, "target_rpm": -300, "ramp_rpm_per_s": 500, "limit_rpm": 3000},
+            ),
+            bytes.fromhex("03 01 01 FE D4 01 F4 0B B8"),
+        )
+        self.assertEqual(
+            self.pack("FOC_NODE_STEER_MOVE", {"op": 3, "param_id": 4, "action": 1, "target_mdeg": -45000}),
+            bytes.fromhex("03 04 01 FF FF 50 38"),
+        )
+        self.assertEqual(self.pack("FOC_NODE_STOP", {"op": 3, "param_id": 2, "action": 2}), bytes.fromhex("03 02 02"))
+        self.assertEqual(self.pack("FOC_NODE_CONFIG_GET", {"op": 1, "param_id": 8}), bytes.fromhex("01 08"))
+        self.assertEqual(
+            self.pack("FOC_NODE_CONFIG_SET", {"op": 2, "param_id": 8, "configured_mask": 0x0F}),
+            bytes.fromhex("02 08 0F"),
+        )
+        self.assertEqual(self.pack("FOC_NODE_ESTOP", {"op": 3, "param_id": 15}), bytes.fromhex("03 0F"))
+
+    def parse(self, raw):
+        variant = self.loader.get_rx_message(14, payload_len=len(raw), payload=raw)
+        return variant["name"], Parser().parse(variant, raw)
+
+    def test_foc_node_responses_select_and_parse(self):
+        system = bytes.fromhex("81 00 00") + bytes([1, 0, 0x0F, 0x03, 0, 7]) + bytes.fromhex(
+            "12 34 01 02 00 01 00 02 00 03 00 04 00 05 00 06"
+        )
+        name, fields = self.parse(system)
+        self.assertEqual(name, "RESP_FOC_NODE_SYSTEM")
+        self.assertEqual(fields["session_nonce"], 0x1234)
+        self.assertEqual(fields["last_stop_cause"], 1)
+        self.assertEqual(fields["rx_invalid_count"], 6)
+
+        node = bytearray(53)
+        node[0:3] = bytes.fromhex("81 01 00")
+        node[3] = 1
+        node[10:14] = (-300).to_bytes(4, "big", signed=True)
+        node[24:28] = (-250).to_bytes(4, "big", signed=True)
+        node[30:32] = (-1200).to_bytes(2, "big", signed=True)
+        node[32:34] = (24000).to_bytes(2, "big")
+        node[51:53] = (9).to_bytes(2, "big")
+        name, fields = self.parse(bytes(node))
+        self.assertEqual(name, "RESP_FOC_NODE_NODE")
+        self.assertEqual(
+            (fields["node_id"], fields["target"], fields["measured"], fields["iq_ma"], fields["vbus_mv"]),
+            (1, -300, -250, -1200, 24000),
+        )
+        self.assertEqual(fields["reject_count"], 9)
+
+        self.assertEqual(self.parse(bytes.fromhex("81 08 00 0F")), ("RESP_FOC_NODE_CONFIG",
+                         {"response_op": 129, "param_id": 8, "status": 0, "configured_mask": 15}))
+        self.assertEqual(self.parse(bytes.fromhex("82 01 08 05")), ("RESP_FOC_NODE_DEPENDENCY",
+                         {"response_op": 130, "param_id": 1, "status": 8, "manager_error": 5}))
+        self.assertEqual(self.parse(bytes.fromhex("81 0F 00"))[0], "RESP_FOC_NODE_ACK")

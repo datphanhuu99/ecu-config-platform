@@ -362,3 +362,153 @@
     type: uint8
     default: 0
     enum: {0: CAN_PING_PONG_STATUS}
+- name: FOC_NODE_SYSTEM_GET
+  msg_id: 14
+  direction: tx
+  payload:
+  - name: op
+    type: uint8
+    default: 1
+    enum: {1: GET}
+  - name: param_id
+    type: uint8
+    default: 0
+    enum: {0: SYSTEM}
+- name: FOC_NODE_SYSTEM_ENABLE
+  msg_id: 14
+  direction: tx
+  payload:
+  - name: op
+    type: uint8
+    default: 2
+    enum: {2: SET}
+  - name: param_id
+    type: uint8
+    default: 0
+    enum: {0: SYSTEM}
+  - name: enable
+    type: uint8
+    default: 0
+    enum: {0: DISABLE, 1: ENABLE}
+- name: FOC_NODE_GET
+  msg_id: 14
+  direction: tx
+  payload:
+  - name: op
+    type: uint8
+    default: 1
+    enum: {1: GET}
+  - name: param_id
+    type: uint8
+    default: 1
+    enum: {1: NODE1_SPEED, 2: NODE2_SPEED, 3: NODE3_STEER, 4: NODE4_STEER}
+- name: FOC_NODE_SPEED_RUN
+  msg_id: 14
+  direction: tx
+  payload:
+  - name: op
+    type: uint8
+    default: 3
+    enum: {3: EXEC}
+  - name: param_id
+    type: uint8
+    default: 1
+    enum: {1: NODE1_SPEED, 2: NODE2_SPEED}
+  - name: action
+    type: uint8
+    default: 1
+    enum: {1: RUN}
+  - name: target_rpm
+    type: int16
+    endian: big
+    default: 0
+    description: Signed target speed in rpm, vehicle frame (|rpm| <= 3000).
+  - name: ramp_rpm_per_s
+    type: uint16
+    endian: big
+    default: 500
+    description: Ramp in rpm/s (max 10000).
+  - name: limit_rpm
+    type: uint16
+    endian: big
+    default: 3000
+    description: Speed limit in rpm (max 3000).
+- name: FOC_NODE_STEER_MOVE
+  msg_id: 14
+  direction: tx
+  payload:
+  - name: op
+    type: uint8
+    default: 3
+    enum: {3: EXEC}
+  - name: param_id
+    type: uint8
+    default: 3
+    enum: {3: NODE3_STEER, 4: NODE4_STEER}
+  - name: action
+    type: uint8
+    default: 1
+    enum: {1: RUN}
+  - name: target_mdeg
+    type: int32
+    endian: big
+    default: 0
+    description: Signed steering target in millidegrees, vehicle frame.
+- name: FOC_NODE_STOP
+  msg_id: 14
+  direction: tx
+  payload:
+  - name: op
+    type: uint8
+    default: 3
+    enum: {3: EXEC}
+  - name: param_id
+    type: uint8
+    default: 1
+    enum: {1: NODE1_SPEED, 2: NODE2_SPEED, 3: NODE3_STEER, 4: NODE4_STEER}
+  - name: action
+    type: uint8
+    default: 2
+    enum: {2: STOP}
+- name: FOC_NODE_CONFIG_GET
+  msg_id: 14
+  direction: tx
+  payload:
+  - name: op
+    type: uint8
+    default: 1
+    enum: {1: GET}
+  - name: param_id
+    type: uint8
+    default: 8
+    enum: {8: CONFIG}
+- name: FOC_NODE_CONFIG_SET
+  msg_id: 14
+  direction: tx
+  payload:
+  - name: op
+    type: uint8
+    default: 2
+    enum: {2: SET}
+  - name: param_id
+    type: uint8
+    default: 8
+    enum: {8: CONFIG}
+  - name: configured_mask
+    type: uint8
+    default: 0
+    description: >-
+      Configured node mask (0x00..0x0F), bit n-1 = node n. Only while the system
+      is disabled; saved to EEPROM (status ERROR = applied for this boot, not saved).
+- name: FOC_NODE_ESTOP
+  msg_id: 14
+  direction: tx
+  payload:
+  - name: op
+    type: uint8
+    default: 3
+    enum: {3: EXEC}
+  - name: param_id
+    type: uint8
+    default: 15
+    enum: {15: ESTOP}
