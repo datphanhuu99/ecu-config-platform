@@ -9,8 +9,8 @@ const cx = classNames.bind(styles);
 
 export const ParametersPage: React.FC = () => {
   const {
-    status, ports, savedPorts, isScanning, scanPorts, connect, disconnect,
-    baudrateByPort, setPortBaudrate, forgetPort,
+    status, ports, busyPorts, savedPorts, isScanning, scanPorts, connect, disconnect,
+    baudrateByPort, lastUsedByPort, setPortBaudrate, forgetPort,
   } = useEcuConnectionContext();
 
   return (
@@ -18,10 +18,12 @@ export const ParametersPage: React.FC = () => {
       <ConnectionStatus status={status} />
       <PortList
         ports={ports}
+        busyPorts={busyPorts}
         savedPorts={savedPorts}
         status={status}
         isScanning={isScanning}
         baudrateByPort={baudrateByPort}
+        lastUsedByPort={lastUsedByPort}
         onScan={scanPorts}
         onSetPortBaudrate={setPortBaudrate}
         onConnect={connect}

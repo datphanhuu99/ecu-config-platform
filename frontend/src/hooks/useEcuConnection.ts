@@ -9,6 +9,7 @@ const POLL_HEALTHY_MS = 2000;
 const POLL_UNREACHABLE_MS = 15000;
 const SAVED_PORTS_KEY = 'ecu.saved-ports';
 const PORT_BAUDRATES_KEY = 'ecu.port-baudrates';
+const PORT_LAST_USED_KEY = 'ecu.port-last-used';
 
 const readStored = <T>(key: string, fallback: T): T => {
   try {
@@ -34,6 +35,8 @@ const writeStored = (key: string, value: unknown): void => {
 export const useEcuConnection = () => {
   const [status, setStatus] = useState<EcuStatusData | null>(null);
   const [ports, setPorts] = useState<string[]>([]);
+  // Ports another operator (another browser/tab session) already holds.
+  const [busyPorts, setBusyPorts] = useState<string[]>([]);
   const [isScanning, setIsScanning] = useState(false);
   // Ports a scan cannot see (virtual PTYs, remote adapters) are remembered once
   // they connect, the way a phone keeps a Wi-Fi network it has joined.
@@ -48,10 +51,20 @@ export const useEcuConnection = () => {
   useEffect(() => { writeStored(SAVED_PORTS_KEY, savedPorts); }, [savedPorts]);
   useEffect(() => { writeStored(PORT_BAUDRATES_KEY, baudrateByPort); }, [baudrateByPort]);
 
+  // When each port last connected (epoch ms) — lets the list put the ones in
+  // regular use first.
+  const [lastUsedByPort, setLastUsedByPort] = useState<Record<string, number>>(
+    () => readStored<Record<string, number>>(PORT_LAST_USED_KEY, {}),
+  );
+  useEffect(() => { writeStored(PORT_LAST_USED_KEY, lastUsedByPort); }, [lastUsedByPort]);
+
   const fetchStatus = useCallback(async (): Promise<boolean> => {
     try {
       const res = await ecuApi.getStatus();
       setStatus(res.data.status);
+      // Someone else may take or release a port at any time; keep the rows
+      // honest. A failed lookup must not blank the status pill, so it is separate.
+      ecuApi.getPorts().then(portsRes => setBusyPorts(portsRes.data.busy_ports)).catch(() => undefined);
       return true;
     } catch {
       // Losing the backend must not leave a stale "CONNECTED" pill on screen —
@@ -66,6 +79,7 @@ export const useEcuConnection = () => {
     try {
       const res = await ecuApi.getPorts();
       setPorts(res.data.ports);
+      setBusyPorts(res.data.busy_ports);
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to load available ports'));
     } finally {
@@ -97,6 +111,7 @@ export const useEcuConnection = () => {
       await ecuApi.connect(port, baudrate);
       // Only a port that actually opened is worth remembering.
       setSavedPorts(previous => (previous.includes(port) ? previous : [...previous, port]));
+      setLastUsedByPort(previous => ({ ...previous, [port]: Date.now() }));
       toast.success(`Connected to ${port} @ ${baudrate} bps`);
     } catch (err) {
       toast.error(getErrorMessage(err, 'Connection failed'));
@@ -126,11 +141,15 @@ export const useEcuConnection = () => {
       const { [port]: _forgotten, ...rest } = previous;
       return rest;
     });
+    setLastUsedByPort(previous => {
+      const { [port]: _forgotten, ...rest } = previous;
+      return rest;
+    });
   }, []);
 
   return {
-    status, ports, savedPorts, isScanning, scanPorts, connect, disconnect,
-    baudrateByPort, setPortBaudrate, forgetPort,
+    status, ports, busyPorts, savedPorts, isScanning, scanPorts, connect, disconnect,
+    baudrateByPort, lastUsedByPort, setPortBaudrate, forgetPort,
   };
 };
 
