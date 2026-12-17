@@ -9,7 +9,7 @@ export const ecuApi = {
   },
 
   getPorts: () => {
-    return httpClient.get<{success: boolean, ports: string[]}>(`${API_BASE_V1}/ecu/ports`);
+    return httpClient.get<{success: boolean, ports: string[], busy_ports: string[]}>(`${API_BASE_V1}/ecu/ports`);
   },
 
   connect: (port: string, baudrate: number) => {

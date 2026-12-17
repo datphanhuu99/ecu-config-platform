@@ -16,10 +16,12 @@ const baudRateOptions = BAUD_RATES.map(rate => ({ label: `${rate} bps`, value: S
 
 interface Props {
   ports: string[];
+  busyPorts: string[];
   savedPorts: string[];
   status: EcuStatusData | null;
   isScanning: boolean;
   baudrateByPort: Record<string, number>;
+  lastUsedByPort: Record<string, number>;
   onScan: () => Promise<void>;
   onSetPortBaudrate: (port: string, baudrate: number) => void;
   onConnect: (port: string, baudrate: number) => Promise<void>;
@@ -29,10 +31,12 @@ interface Props {
 
 export const PortList: React.FC<Props> = ({
   ports,
+  busyPorts,
   savedPorts,
   status,
   isScanning,
   baudrateByPort,
+  lastUsedByPort,
   onScan,
   onSetPortBaudrate,
   onConnect,
@@ -45,16 +49,22 @@ export const PortList: React.FC<Props> = ({
   const [pendingSwitch, setPendingSwitch] = useState<{ port: string; baudrate: number } | null>(null);
 
   const activePort = status?.connected ? status.port : null;
-  // Detected ports first, then the remembered ones a scan cannot see. A port
-  // connected from outside this screen joins the list too, so it always has a
-  // row to press Disconnect on.
+  // Most recently connected first; ports never connected from here keep their
+  // natural order after them (detected, then remembered ones a scan cannot see —
+  // Array.sort is stable). A port connected from outside this screen joins the
+  // list too, so it always has a row to press Disconnect on.
   const knownPorts = [
     ...ports,
     ...savedPorts.filter(port => !ports.includes(port)),
   ];
   if (activePort && !knownPorts.includes(activePort)) knownPorts.push(activePort);
+  knownPorts.sort((a, b) => (lastUsedByPort[b] ?? 0) - (lastUsedByPort[a] ?? 0));
 
   const visiblePorts = knownPorts.filter(port => port.toLowerCase().includes(keyword.trim().toLowerCase()));
+  // The connected port is pinned to the head of the port rows, just under the manual row,
+  // so it stays easy to find however long the list is.
+  const pinnedPort = visiblePorts.find(port => port === activePort);
+  const otherVisiblePorts = visiblePorts.filter(port => port !== activePort);
 
   const baudrateFor = (port: string): number => baudrateByPort[port] ?? DEFAULT_BAUD_RATE;
 
@@ -85,6 +95,81 @@ export const PortList: React.FC<Props> = ({
     const target = pendingSwitch;
     setPendingSwitch(null);
     if (target) onConnect(target.port, target.baudrate);
+  };
+
+  const renderPort = (port: string) => {
+    const isActive = port === activePort;
+    const isExpanded = expandedPort === port;
+    const isDetected = ports.includes(port);
+    const isBusyElsewhere = !isActive && busyPorts.includes(port);
+
+    return (
+      <div key={port} className={cx('port-entry', { active: isActive })}>
+        <div className={cx('port-row')}>
+          <span className={cx('port-row-icon')}><Usb size={18} /></span>
+          <div className={cx('port-row-info')}>
+            <div className={cx('port-row-name')}>{port}</div>
+            <div className={cx('port-row-meta')}>
+              {isActive
+                ? `Connected @ ${status?.baudrate} bps`
+                : isBusyElsewhere
+                  ? 'In use by another operator'
+                  : isDetected
+                    ? `${baudrateFor(port)} bps`
+                    : `Saved · ${baudrateFor(port)} bps · not detected`}
+            </div>
+          </div>
+          {isActive ? (
+            <button className={cx('btn', 'btn-secondary', 'btn-disconnect')} onClick={onDisconnect}>
+              Disconnect
+            </button>
+          ) : (
+            <button
+              className={cx('btn', 'btn-secondary')}
+              onClick={() => requestConnect(port, baudrateFor(port))}
+              disabled={isBusyElsewhere}
+            >
+              {isBusyElsewhere ? 'In use elsewhere' : 'Connect'}
+            </button>
+          )}
+          {savedPorts.includes(port) && !isActive && (
+            <button
+              className={cx('port-expand-btn', 'port-forget-btn')}
+              onClick={() => onForgetPort(port)}
+              aria-label={`Forget ${port}`}
+              title="Forget this port"
+            >
+              <X size={16} />
+            </button>
+          )}
+          <button
+            className={cx('port-expand-btn')}
+            onClick={() => setExpandedPort(isExpanded ? null : port)}
+            aria-expanded={isExpanded}
+            aria-label={`Settings for ${port}`}
+          >
+            <ChevronDown size={18} className={cx('port-chevron', { open: isExpanded })} />
+          </button>
+        </div>
+
+        <div className={cx('port-detail', { collapsed: !isExpanded })}>
+          <div className={cx('port-detail-inner')}>
+            <label className={cx('port-detail-label')}>Baudrate</label>
+            <div className={cx('port-baudrate-select')}>
+              <CustomSelect
+                value={String(baudrateFor(port))}
+                onChange={v => onSetPortBaudrate(port, Number(v))}
+                options={baudRateOptions}
+                disabled={isActive}
+              />
+            </div>
+            <p className={cx('port-detail-hint')}>
+              Must match the rate this ECU runs at — the link stays silent otherwise.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -137,73 +222,8 @@ export const PortList: React.FC<Props> = ({
           </div>
         </div>
 
-        {visiblePorts.map(port => {
-          const isActive = port === activePort;
-          const isExpanded = expandedPort === port;
-          const isDetected = ports.includes(port);
-
-          return (
-            <div key={port} className={cx('port-entry', { active: isActive })}>
-              <div className={cx('port-row')}>
-                <span className={cx('port-row-icon')}><Usb size={18} /></span>
-                <div className={cx('port-row-info')}>
-                  <div className={cx('port-row-name')}>{port}</div>
-                  <div className={cx('port-row-meta')}>
-                    {isActive
-                      ? `Connected @ ${status?.baudrate} bps`
-                      : isDetected
-                        ? `${baudrateFor(port)} bps`
-                        : `Saved · ${baudrateFor(port)} bps · not detected`}
-                  </div>
-                </div>
-                {isActive ? (
-                  <button className={cx('btn', 'btn-secondary', 'btn-disconnect')} onClick={onDisconnect}>
-                    Disconnect
-                  </button>
-                ) : (
-                  <button className={cx('btn', 'btn-secondary')} onClick={() => requestConnect(port, baudrateFor(port))}>
-                    Connect
-                  </button>
-                )}
-                {savedPorts.includes(port) && !isActive && (
-                  <button
-                    className={cx('port-expand-btn', 'port-forget-btn')}
-                    onClick={() => onForgetPort(port)}
-                    aria-label={`Forget ${port}`}
-                    title="Forget this port"
-                  >
-                    <X size={16} />
-                  </button>
-                )}
-                <button
-                  className={cx('port-expand-btn')}
-                  onClick={() => setExpandedPort(isExpanded ? null : port)}
-                  aria-expanded={isExpanded}
-                  aria-label={`Settings for ${port}`}
-                >
-                  <ChevronDown size={18} className={cx('port-chevron', { open: isExpanded })} />
-                </button>
-              </div>
-
-              <div className={cx('port-detail', { collapsed: !isExpanded })}>
-                <div className={cx('port-detail-inner')}>
-                  <label className={cx('port-detail-label')}>Baudrate</label>
-                  <div className={cx('port-baudrate-select')}>
-                    <CustomSelect
-                      value={String(baudrateFor(port))}
-                      onChange={v => onSetPortBaudrate(port, Number(v))}
-                      options={baudRateOptions}
-                      disabled={isActive}
-                    />
-                  </div>
-                  <p className={cx('port-detail-hint')}>
-                    Must match the rate this ECU runs at — the link stays silent otherwise.
-                  </p>
-                </div>
-              </div>
-            </div>
-          );
-        })}
+        {pinnedPort && renderPort(pinnedPort)}
+        {otherVisiblePorts.map(renderPort)}
 
         {knownPorts.length === 0 && (
           <div className={cx('ports-empty')}>
