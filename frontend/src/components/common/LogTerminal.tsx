@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowDown, Trash2 } from 'lucide-react';
+import { ArrowDown, Eye, EyeOff, Trash2 } from 'lucide-react';
 import { EcuLogEntry, ParsedFrameData } from '../../types';
 import classNames from 'classnames/bind';
 import styles from '../../assets/styles/common/LogTerminal.module.scss';
@@ -8,6 +8,16 @@ const cx = classNames.bind(styles);
 
 /** Slack a user is allowed to have from the bottom and still count as pinned. */
 const STICK_TO_BOTTOM_PX = 40;
+
+const HIDE_HEX_KEY = 'ecu.log-hide-hex';
+
+const readHideHex = (): boolean => {
+  try {
+    return localStorage.getItem(HIDE_HEX_KEY) === 'true';
+  } catch {
+    return false;
+  }
+};
 
 interface Props {
   logs: EcuLogEntry[];
@@ -57,6 +67,17 @@ export const LogTerminal: React.FC<Props> = ({ logs, className, onClear }) => {
   const seenIdRef = useRef<string>('');
   const [isFollowing, setIsFollowing] = useState(true);
   const [unread, setUnread] = useState(0);
+  const [isHexHidden, setIsHexHidden] = useState(readHideHex);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(HIDE_HEX_KEY, String(isHexHidden));
+    } catch {
+      /* storage blocked or full — the choice just won't survive a reload */
+    }
+  }, [isHexHidden]);
+
+  const hexToggleLabel = isHexHidden ? 'Show raw frames' : 'Hide raw frames';
 
   const scrollToBottom = useCallback(() => {
     const scroller = scrollRef.current;
@@ -106,17 +127,30 @@ export const LogTerminal: React.FC<Props> = ({ logs, className, onClear }) => {
 
   return (
     <div className={cx('chat', className)}>
-      {/* Chỉ hiện khi có log để dọn — khung rỗng thì nút chẳng làm được gì. */}
-      {onClear && logs.length > 0 && (
-        <button
-          type="button"
-          className={cx('clear-btn')}
-          onClick={onClear}
-          title="Clear console"
-          aria-label="Clear console"
-        >
-          <Trash2 size={14} />
-        </button>
+      {/* Chỉ hiện khi có log — khung rỗng thì các nút chẳng làm được gì. */}
+      {logs.length > 0 && (
+        <div className={cx('chat-actions')}>
+          <button
+            type="button"
+            className={cx('action-btn')}
+            onClick={() => setIsHexHidden(hidden => !hidden)}
+            title={hexToggleLabel}
+            aria-label={hexToggleLabel}
+          >
+            {isHexHidden ? <EyeOff size={14} /> : <Eye size={14} />}
+          </button>
+          {onClear && (
+            <button
+              type="button"
+              className={cx('action-btn', 'clear-btn')}
+              onClick={onClear}
+              title="Clear console"
+              aria-label="Clear console"
+            >
+              <Trash2 size={14} />
+            </button>
+          )}
+        </div>
       )}
 
       <div className={cx('chat-scroll')} ref={scrollRef} onScroll={handleScroll}>
@@ -130,7 +164,7 @@ export const LogTerminal: React.FC<Props> = ({ logs, className, onClear }) => {
               <span className={cx('chat-badge', `badge-${log.direction.toLowerCase()}`)}>{log.direction}</span>
               <span className={cx('chat-body')}>
                 <span className={cx('chat-command', { failed: !parsed?.success })}>{headlineOf(parsed)}</span>
-                <span className={cx('chat-hex')}>{log.raw_frame_hex}</span>
+                {!isHexHidden && <span className={cx('chat-hex')}>{log.raw_frame_hex}</span>}
                 {decoded && <span className={cx('chat-data')}>{decoded}</span>}
               </span>
             </div>

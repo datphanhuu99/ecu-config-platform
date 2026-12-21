@@ -100,11 +100,16 @@
 
 /* Góc trên phải khung chat. z-index trên .chat-scroll để log cuộn qua bên
    dưới nút chứ không đè lên nó. */
-.clear-btn {
+.chat-actions {
   position: absolute;
   top: var(--space-xs);
   right: var(--space-sm);
   z-index: 2;
+  display: flex;
+  gap: 0.25rem;
+}
+
+.action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -120,14 +125,18 @@
   transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
-.chat:hover .clear-btn {
+.chat:hover .action-btn {
   opacity: 1;
 }
 
-.clear-btn:hover {
+.action-btn:hover {
   opacity: 1;
-  color: var(--error);
+  color: var(--body-strong);
   background: var(--surface-elevated);
+}
+
+.action-btn.clear-btn:hover {
+  color: var(--error);
 }
 
 /* Nổi trên khung chat khi người dùng cuộn lên đọc lại. */
