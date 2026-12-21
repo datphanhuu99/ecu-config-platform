@@ -54,7 +54,7 @@ export const RawCommandComposer: React.FC = () => {
           className={cx('form-control', 'composer-input', { invalid: error })}
           value={input}
           onChange={e => { setInput(e.target.value); setError(null); }}
-          placeholder={isConnected ? 'Frame… vd: 07 10 02 01 2C 27 D8 00' : 'Chưa kết nối ECU'}
+          placeholder={isConnected ? 'Frame… e.g. 07 10 02 01 2C 27 D8 00' : 'ECU not connected'}
           disabled={!isConnected}
           spellCheck={false}
           autoComplete="off"

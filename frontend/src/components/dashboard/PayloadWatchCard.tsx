@@ -57,7 +57,7 @@ const FieldNode: React.FC<{ node: PayloadWatchNode; depth: number }> = ({ node, 
       <span className={cx('watch-field-label')}>{node.label}</span>
       <span className={cx('watch-value')}>
         {node.value === null ? (
-          <span className={cx('watch-waiting')}>Chưa nhận frame</span>
+          <span className={cx('watch-waiting')}>No frame received yet</span>
         ) : (
           // Keyed by the timestamp so the flash replays on every new frame.
           <span key={node.receivedAt} className={cx('watch-flash')}>{node.value}</span>
@@ -91,7 +91,7 @@ export const PayloadWatchCard: React.FC<Props> = ({ commandName, payloadCount, b
         <span className={cx('watch-card-title')}>{commandName}</span>
         {isMulti && (
           <span className={cx('watch-card-summary')}>
-            {payloadCount} payloads{bitFieldCount > 0 ? ` · ${bitFieldCount} có bit fields` : ''}
+            {payloadCount} payloads{bitFieldCount > 0 ? ` · ${bitFieldCount} with bit fields` : ''}
           </span>
         )}
         {isMulti && <ChevronDown size={18} className={cx('watch-card-chevron', { collapsed })} />}

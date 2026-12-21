@@ -51,14 +51,14 @@ const MIN_FRAME_HEX_CHARS = 8;
 export const parseRawCommandHex = (input: string): RawCommandResult => {
   const hex = input.replace(/0x/gi, '').replace(/[\s,]+/g, '').toUpperCase();
 
-  if (!hex) return { ok: false, error: 'Nhập frame cần gửi.' };
-  if (!/^[0-9A-F]*$/.test(hex)) return { ok: false, error: 'Chỉ chấp nhận ký tự hex 0-9, A-F.' };
-  if (hex.length % 2 !== 0) return { ok: false, error: 'Mỗi byte cần đủ 2 ký tự hex.' };
+  if (!hex) return { ok: false, error: 'Enter a frame to send.' };
+  if (!/^[0-9A-F]*$/.test(hex)) return { ok: false, error: 'Only hex characters 0-9 and A-F are allowed.' };
+  if (hex.length % 2 !== 0) return { ok: false, error: 'Each byte needs exactly 2 hex characters.' };
   if (hex.length < MIN_FRAME_HEX_CHARS) {
-    return { ok: false, error: 'Quá ngắn để là frame COBS, sẽ gửi dạng free-style.' };
+    return { ok: false, error: 'Too short to be a COBS frame; it will be sent as free-style.' };
   }
   if (hex.length / 2 > RAW_COMMAND_MAX_BYTES) {
-    return { ok: false, error: `Tối đa ${RAW_COMMAND_MAX_BYTES} byte.` };
+    return { ok: false, error: `Maximum ${RAW_COMMAND_MAX_BYTES} bytes.` };
   }
   return { ok: true, hex };
 };
