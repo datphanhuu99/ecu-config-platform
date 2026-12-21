@@ -79,10 +79,10 @@ export const PayloadWatch: React.FC<Props> = ({ logs, watchedIds, onWatchedIdsCh
           />
         ))}
         {watchedCommands.length === 0 && (
-          <p className={cx('watch-empty')}>Chọn một hoặc nhiều RX command để theo dõi giá trị payload.</p>
+          <p className={cx('watch-empty')}>Select one or more RX commands to watch their payload values.</p>
         )}
         {watchedCommands.length > 0 && groups.length < watchedCommands.length && (
-          <p className={cx('watch-empty')}>Đang tải thông tin payload…</p>
+          <p className={cx('watch-empty')}>Loading payload details…</p>
         )}
       </div>
     </div>

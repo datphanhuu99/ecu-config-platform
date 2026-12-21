@@ -142,7 +142,7 @@ export const LogTerminal: React.FC<Props> = ({ logs, className, onClear }) => {
       {!isFollowing && (
         <button type="button" className={cx('jump-pill')} onClick={jumpToLatest}>
           <ArrowDown size={14} />
-          {unread > 0 ? `${unread} frame mới` : 'Xuống mới nhất'}
+          {unread > 0 ? `${unread} new frames` : 'Jump to latest'}
         </button>
       )}
     </div>
